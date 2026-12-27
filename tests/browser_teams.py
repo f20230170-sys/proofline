@@ -81,5 +81,23 @@ with sync_playwright() as pw:
         row = page.locator("p").filter(has_text=order).filter(has_text="Qty 1")
         expect(row).to_have_count(1)
         expect(row).to_contain_text("50,000")
+
+    button("Procurement").first.click()
+    expect(button("Check balances")).to_have_count(0)
+    button("Switch user").click()
+    login("asha", "south")
+    button("Procurement").first.click()
+    button("Check balances").click()
+    expect(page.get_by_text("Balances match", exact=True)).to_be_visible()
+    page.get_by_text("Balance breakdown", exact=True).click()
+    table = page.get_by_role("table", name="Balance breakdown")
+    expect(table.get_by_role("row").filter(has_text="PO-101")).to_contain_text("250000")
+    expect(table.get_by_role("row").filter(has_text="PO-102")).to_contain_text("450000")
+    page.set_viewport_size({"width": 390, "height": 844})
+    expect(button("Check balances")).to_be_visible()
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+    expect(
+        table.get_by_role("columnheader", name="Ordered", exact=True)
+    ).to_be_visible()
     assert not errors, errors
     browser.close()

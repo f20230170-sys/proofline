@@ -36,7 +36,7 @@ def store(tmp_path, monkeypatch):
         with db.begin() as c:
             a.sql(
                 c,
-                "truncate review_actions,item_allocations,settings,procurement,jobs,outbox,files,cache,members,organisations",
+                "truncate po_openings,review_actions,item_allocations,settings,procurement,jobs,outbox,files,cache,members,organisations",
             )
             a.sql(c, "insert into organisations values('local')")
             a.sql(c, "insert into members values('local','demo','demo',0)")

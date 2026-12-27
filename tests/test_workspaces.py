@@ -9,6 +9,7 @@ from test_core import raw
 
 import app
 import demo_access
+import reconciliation
 import storage
 from access import load_directory
 
@@ -116,6 +117,12 @@ def test_company_policies(team):
             == 403
         )
     assert team("asha", "PUT", "rules", json={"tolerance": "5"}).status_code == 200
+    url = "procurement/reconciliation"
+    for user in ("maya", "ravi"):
+        assert (
+            team(user, "GET", url, headers={"X-Manager-Key": "forged"}).status_code
+            == 403
+        )
     north = submit(team, 7)
     south = submit(team, 7, "south")
     for _ in range(2):
@@ -124,6 +131,14 @@ def test_company_policies(team):
     assert lookup(team, south, org="south")["status"] == "REVIEW"
     assert balance(team) == (5, 4750)
     assert balance(team, "south") == (10, 10000)
+    for company, count, left in [("north", 1, "4750"), ("south", 0, "10000")]:
+        report = team("asha", "GET", url, company).json()
+        assert report["status"] == "BALANCED" and report["postings"] == count
+        (lamp,) = [item for item in report["lines"] if item["po"] == "PO-707"]
+        # The northern posting consumed 5250, not the nominal 5000.
+        assert lamp["expected"]["net"] == left
+        assert lamp["recorded"] == lamp["expected"]
+        assert "org" not in lamp and "actor" not in lamp
 
 
 def pending(team):
@@ -230,7 +245,8 @@ def test_invalid_directory(tmp_path, monkeypatch):
         assert original[0]["key"] not in str(e.value)
 
 
-def test_upgrade_without_spending_twice(store):
+@pytest.mark.parametrize("full", [True, False])
+def test_upgrade_without_spending_twice(store, full):
     """Recreate a pre-Alembic ledger in a private schema or in-memory engine."""
     from uuid import uuid4
 
@@ -257,6 +273,16 @@ def test_upgrade_without_spending_twice(store):
             ):
                 c.execute(text("create table " + ddl))
             line = dict(po="PO-707", sku="LAMP", qty_left="5", net_left="5000")
+            if full:
+                # 14 ordered, 4 consumed before onboarding, 5 posted since.
+                line.update(
+                    vendor_id="V007",
+                    currency="INR",
+                    quantity="14",
+                    price="1000",
+                    prior_qty="4",
+                    prior_net="4000",
+                )
             body = json.dumps(
                 dict(
                     id="old",
@@ -281,6 +307,23 @@ def test_upgrade_without_spending_twice(store):
             for _ in range(2):
                 storage.migrate(c)
                 assert app.lines(c) == [line]
+                summary = reconciliation.snapshot(c, "local")
+                assert summary["status"] == ("BALANCED" if full else "UNVERIFIED")
+                (evidence,) = summary["lines"]
+                assert evidence["posted"] == {"qty": "5", "net": "5000"}
+                if full:
+                    assert (
+                        evidence["expected"]
+                        == evidence["recorded"]
+                        == {"qty": "5", "net": "5000"}
+                    )
+                else:
+                    assert evidence["expected"] == {"qty": None, "net": None}
+                    assert evidence["issues"] == ["INCOMPLETE_LEGACY"]
+                assert (
+                    c.execute(text("select count(*) from po_openings")).scalar_one()
+                    == 1
+                )
                 assert app.settings(c) == dict(version=3)
                 assert app.read(c, "old")["submitted_by"] == "demo"
                 assert c.execute(
@@ -295,6 +338,17 @@ def test_upgrade_without_spending_twice(store):
                 )
                 assert c.execute(text("select sent from outbox")).scalar() == 1
                 assert c.execute(text("select key_id from cache")).scalar() == "digest"
+            if full:
+                # Re-upgrading must not use a subsequently modified balance as an opening.
+                c.execute(
+                    text("update procurement set body=:v"),
+                    {"v": json.dumps(dict(line, net_left="6000"))},
+                )
+                storage.migrate(c)
+                report = reconciliation.snapshot(c, "local")
+                assert report["status"] == "DRIFT"
+                assert report["lines"][0]["difference"]["net"] == "1000"
+                assert app.lines(c)[0]["net_left"] == "6000"
             tx.rollback()
     if engine is not store:
         engine.dispose()

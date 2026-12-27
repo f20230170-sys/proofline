@@ -7,6 +7,7 @@ import pytest
 
 import app
 from generate import header, pdf, rows
+from reconciliation import reconcile
 
 
 def boxes(number, quantity):
@@ -71,6 +72,11 @@ def test_exact_partial_sequence(store):
         job = run(boxes(f"EX-{i}", qty))
         assert job["status"] == ("REVIEW" if i == 2 else "APPROVED")
         assert ledger(store)[key] == (remaining, remaining * 1000)
+        audit = reconcile(store, app.org())
+        assert audit["status"] == "BALANCED" and audit["postings"] == min(i + 1, 2)
+        (box,) = [line for line in audit["lines"] if (line["po"], line["sku"]) == key]
+        assert Decimal(box["expected"]["net"]) == remaining * 1000
+        assert Decimal(box["expected"]["qty"]) == remaining
     assert not job["alloc"]
     assert "15000" in job["reason"]
 
@@ -91,6 +97,8 @@ def test_race_consumes_once(store):
     held = next(r for r in decisions if r["status"] == "REVIEW")
     assert app.review(held["id"], "approve", {"note": "Recheck balance"}) == "REVIEW"
     assert ledger(store)["PO-404", "INK"] == (4, 10000)
+    audit = reconcile(store, app.org())
+    assert audit["postings"] == 1 and audit["exceptions"] == 0
 
 
 @pytest.mark.parametrize(

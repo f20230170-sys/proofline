@@ -182,6 +182,150 @@ type Delivery = {
   }[];
 };
 
+type Balance = { qty: string | null; net: string | null };
+type CheckedLine = {
+  ref: number;
+  po: string | null;
+  sku: string | null;
+  currency: string | null;
+  status: "BALANCED" | "UNVERIFIED" | "DRIFT";
+  issues: string[];
+  ordered: Balance;
+  prior: Balance;
+  posted: Balance;
+  expected: Balance;
+  recorded: Balance;
+  difference: Balance;
+};
+type Reconciliation = {
+  lines: CheckedLine[];
+  status: CheckedLine["status"];
+  exceptions: number;
+  postings: number;
+  unassigned: Record<string, number>;
+};
+
+function OrderCheck() {
+  const [report, show] = state<Reconciliation>();
+  const [failure, fail] = state("");
+  const [pending, busy] = state(false);
+
+  async function check() {
+    busy(true);
+    show(undefined);
+    fail("");
+    try {
+      show(await api("/procurement/reconciliation"));
+    } catch (err) {
+      fail(err instanceof Error ? err.message : "Balance check unavailable");
+    } finally {
+      busy(false);
+    }
+  }
+
+  const labels = {
+    BALANCED: "Balances match",
+    UNVERIFIED: "Opening evidence needed",
+    DRIFT: "Investigate differences",
+  };
+  const exceptions =
+    report?.lines.filter((row) => row.status !== "BALANCED") || [];
+  const figures = (v: Balance) => (
+    <>
+      {v.qty ?? "—"}
+      <small>{v.net ?? "—"}</small>
+    </>
+  );
+  return (
+    <div className="reconcile">
+      <div className="bar">
+        <button onClick={check} disabled={pending}>
+          <ShieldCheck size={16} />
+          {pending ? "Checking…" : "Check balances"}
+        </button>
+        <span role="status">
+          {report ? (
+            <>
+              <strong>{labels[report.status]}</strong> · {report.lines.length}{" "}
+              lines · {report.postings} postings · {report.exceptions}{" "}
+              exceptions
+            </>
+          ) : !pending && !failure ? (
+            "Compare PO quantities and net amounts with posted invoices."
+          ) : null}
+        </span>
+      </div>
+      {failure && <p role="alert">{failure}</p>}
+      {report && (
+        <>
+          {Object.entries(report.unassigned).map(([code, n]) => (
+            <p key={code}>
+              {code.replaceAll("_", " ").toLowerCase()}: {n}
+            </p>
+          ))}
+          <details open={report.status !== "BALANCED"}>
+            <summary>Balance breakdown</summary>
+            <p>
+              Each column shows units, then net in the order currency.
+              Difference is recorded minus expected. A dash means the value
+              could not be verified. This check does not change balances.
+            </p>
+            <div className="scroll">
+              <table aria-label="Balance breakdown">
+                <thead>
+                  <tr>
+                    {[
+                      "Order / SKU",
+                      "Ordered",
+                      "Prior use",
+                      "Posted",
+                      "Expected left",
+                      "Recorded left",
+                      "Difference",
+                      "Result",
+                    ].map((x) => (
+                      <th key={x}>{x}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {[
+                    ...exceptions,
+                    ...report.lines.filter((r) => r.status === "BALANCED"),
+                  ].map((row) => (
+                    <tr key={row.ref}>
+                      <td>
+                        {row.po || "Unknown PO"} · {row.currency || "—"}
+                        <small>{row.sku || "Unknown item"}</small>
+                      </td>
+                      <td>{figures(row.ordered)}</td>
+                      <td>{figures(row.prior)}</td>
+                      <td>{figures(row.posted)}</td>
+                      <td>{figures(row.expected)}</td>
+                      <td>{figures(row.recorded)}</td>
+                      <td>{figures(row.difference)}</td>
+                      <td>
+                        {row.status === "BALANCED"
+                          ? "Matched"
+                          : row.issues.map((issue) => (
+                              <small key={issue}>
+                                {issue.toLowerCase().replaceAll("_", " ")}
+                              </small>
+                            ))}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </details>
+          <small>Snapshot only. Check again after a posting or import.</small>
+        </>
+      )}
+    </div>
+  );
+}
+
 function App() {
   const [delivery, setDelivery] = state<Delivery | null>(null);
   const [page, go] = state(0),
@@ -608,6 +752,7 @@ function App() {
               can add tax_id as the last column. Use text to preserve leading
               zeros.
             </p>
+            {manage && <OrderCheck key={JSON.stringify(d.pos)} />}
             <div className="scroll">
               <table>
                 <thead>

@@ -29,6 +29,7 @@ from starlette.exceptions import HTTPException as StarletteError
 import diagnostics
 import intake
 import operations
+import reconciliation
 from access import LOCAL, authenticate, current, load_directory
 from disclosure import advisory
 from evidence import stamp_checks
@@ -189,6 +190,7 @@ def register(c, records, columns=None):
         ).scalar()
     ):
         raise ValueError("Import before the first approval to preserve allocations")
+    sql(c, "delete from po_openings where org=:org")
     sql(c, "delete from procurement where org=:org")
     for k, d in enumerate(parsed):
         sql(
@@ -197,6 +199,8 @@ def register(c, records, columns=None):
             k=k,
             b=json.dumps(d),
         )
+    # Same transaction as register replacement. No later posting updates these facts.
+    reconciliation.capture(c, org(), parsed)
 
 
 def init():
@@ -1074,6 +1078,13 @@ def review(i: str, action: str, body: dict, x_manager_key: str = Header("")):
         final(c, r, r["ex"], action)
     record_committed_decision(r)
     return r["status"]
+
+
+@api.get("/procurement/reconciliation")
+def balance_report(x_manager_key: str = Header("")):
+    """Compare a single workspace snapshot; no repair, approval or change of read source."""
+    current.get().require_manager(x_manager_key)
+    return reconciliation.reconcile(db, org())
 
 
 @api.post("/procurement/import")
