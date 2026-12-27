@@ -1,0 +1,7 @@
+{
+  "suite": "quay-v1",
+  "modes": ["cold", "warm"],
+  "floors_percent": {"decisions": 80, "approved_recall": 80, "fields": 90, "orders": 80},
+  "limits": {"false_approvals": 0, "failed_jobs": 0, "provider_calls": 0},
+  "allow_lost_correct_answers": false
+}

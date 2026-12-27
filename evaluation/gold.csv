@@ -1,0 +1,15 @@
+case,decision,orders,vendor,number,date,currency,total,items,basis
+H01,APPROVED,PO-731,V731,PQ-327,2026-10-15,INR,708,TRAY:3:200:600,Within remaining eight
+H02,APPROVED,PO-761,V761,J-7231,2026-10-20,INR,354,RULER:5:60:300,Only one matching open order
+H03,REVIEW,,V790,LN-433,2026-10-24,INR,1062,LABEL:3:300:900,Two identical orders and unfamiliar payment label
+H04,REJECTED,,V731,PQ-327,2026-10-15,INR,708,TRAY:3:200:600,New bytes repeat approved H01 before order lookup
+H05,APPROVED,PO-731 PO-732,V731,PQ-541,2026-11-08,INR,1416,MAT:4:250:1000:PO-732 TRAY:1:200:200:PO-731,Two line orders in reverse key order
+H06,REVIEW,PO-731,V731,PQ-550,2026-11-09,INR,1180,TRAY:5:200:1000,Ten less prior two less H01 three less H05 one leaves four
+H07,REVIEW,PO-817,V817,OCH-773,2026-10-12,INR,123.90,CARD:21:5:105,Closed order still identifiable
+H08,REVIEW,PO-878,V878,RH-382,2026-10-09,INR,1447.86,STAND:3:409:1227,Price is 2.25 percent above contract
+H09,APPROVED,PO-945,V945,WF-402,2026-11-04,INR,1770,TOTE:2:750:1500,Exact separate tax
+H10,REVIEW,PO-761,V761,J-7900,2026-11-05,INR,212.40,RULER:3:60:180,Unverified bill date label requires review
+H11,REVIEW,PO-791,V790,LN-471,2026-10-22,INR,1415,LABEL:4:300:1200,Printed payable one short
+H12,APPROVED,PO-878,V878,RH-433,2026-11-11,INR,962.88,STAND:2:408:816,Exactly two percent over within net
+H13,REVIEW,,V945,WF-451,2026-11-24,INR,2655,TOTE:3:750:2250,Referenced order belongs to another supplier
+H14,APPROVED,PO-790,V790,LN-520,2026-11-10,INR,354,LABEL:1:300:300,Explicit order breaks tie

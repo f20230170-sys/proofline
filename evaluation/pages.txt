@@ -1,0 +1,192 @@
+Pebble Quay     /     Supplier invoice
+Invoice No: PQ-327
+Vendor: Pebble Quay
+Vendor ID: V731
+Invoice Date: 2026-10-15
+PO: PO-731
+Currency: INR
+SKU / Description / Qty / Unit price / Net
+Item: TRAY | Sorting tray | 3 | 200 | 600
+Subtotal: 600
+Tax rate: 18%
+Tax: 108
+Total: 708
+---
+SUPPLIER INVOICE     -     Juniper Fold
+Invoice Date: 2026-10-20
+Vendor ID: V761
+Invoice No: J-7231
+Vendor: Juniper Fold
+Currency: INR
+SKU | Description | Quantity | Unit Price | Net
+Item: RULER | Steel ruler | 5 | 60 | 300
+Subtotal: 300
+Tax rate: 18%
+Tax: 54
+Total: 354
+---
+Supplier: Linen Arbor
+Supplier ID: V790
+Invoice reference: LN-433
+Date of issue: 2026-10-24
+Currency: INR
+SKU / Description / Qty / Unit Price / Net
+Item: LABEL | Label roll | 3 | 300 | 900
+Net amount: 900
+GST rate: 18%
+GST amount: 162
+Amount due: 1062
+---
+SUPPLIER INVOICE   /   Reissued copy
+Currency: INR
+Invoice Date: 2026-10-15
+Invoice No: PQ-327
+Vendor ID: V731
+Vendor: Pebble Quay
+PO: PO-731
+SKU / Description / Qty / Unit Price / Net
+Item: TRAY | Sorting tray | 3 | 200 | 600
+Subtotal: 600.00
+Tax rate: 18%
+Tax: 108.00
+Total: 708.00
+---
+Supplier invoice   /   order detail by line
+Vendor: Pebble Quay
+Vendor ID: V731
+Invoice No: PQ-541
+Invoice Date: 2026-11-08
+Currency: INR
+PO | SKU | Description | Qty | Unit Price | Net
+Item: PO-732 | MAT | Desk mat | 4 | 250 | 1000
+Item: PO-731 | TRAY | Sorting tray | 1 | 200 | 200
+Subtotal: 1200
+Tax rate: 18%
+Tax: 216
+Total: 1416
+---
+SUPPLIER INVOICE
+Vendor ID: V731
+Vendor: Pebble Quay
+Invoice No: PQ-550
+Invoice Date: 2026-11-09
+PO: PO-731
+Currency: INR
+SKU / Description / Qty / Unit price / Net
+Item: TRAY | Sorting tray | 5 | 200 | 1000
+Subtotal: 1000
+Tax rate: 18%
+Tax: 180
+Total: 1180
+---
+Ochre Post   -   Supplier invoice
+Vendor: Ochre Post
+Vendor ID: V817
+PO: PO-817
+Invoice No: OCH-773
+Invoice Date: 2026-10-12
+Currency: INR
+SKU / Description / Qty / Unit price / Net
+Item: CARD | Blank card | 21 | 5 | 105
+Subtotal: 105
+Tax rate: 18%
+Tax: 18.90
+Total: 123.90
+---
+Reed Harbour   /   Supplier invoice
+Invoice No: RH-382
+Invoice Date: 2026-10-09
+Currency: INR
+Vendor ID: V878
+Vendor: Reed Harbour
+PO: PO-878
+SKU | Description | Qty | Unit price | Net
+Item: STAND | Menu stand | 3 | 409 | 1227
+Subtotal: 1227
+Tax rate: 18%
+Tax: 220.86
+Total: 1447.86
+---
+INVOICE    -    SUPPLIER COPY
+Vendor: Fir Weave
+Vendor ID: V945
+Invoice No: WF-402
+PO: PO-945
+Invoice Date: 2026-11-04
+Currency: INR
+SKU / Description / Qty / Unit price / Net
+Item: TOTE | Canvas tote | 2 | 750 | 1500
+Subtotal: 1500
+Tax rate: 18%
+Tax: 270
+Total: 1770
+---
+INVOICE FOR SUPPLIER SETTLEMENT
+Vendor: Juniper Fold
+Vendor ID: V761
+Invoice No: J-7900
+Bill date: 2026-11-05
+PO: PO-761
+Currency: INR
+SKU | Description | Qty | Unit Price | Net
+Item: RULER | Steel ruler | 3 | 60 | 180
+Subtotal: 180
+Tax rate: 18%
+Tax: 32.40
+Total: 212.40
+---
+Invoice for supplier     /     Linen Arbor
+Vendor: Linen Arbor
+Vendor ID: V790
+Currency: INR
+Invoice Date: 2026-10-22
+Invoice No: LN-471
+PO: PO-791
+SKU / Description / Qty / Unit Price / Net
+Item: LABEL | Label roll | 4 | 300 | 1200
+Subtotal: 1200
+Tax rate: 18%
+Tax: 216
+Total: 1415
+---
+Supplier invoice     /     Reed Harbour
+Vendor: Reed Harbour
+Vendor ID: V878
+Invoice No: RH-433
+Invoice Date: 2026-11-11
+Currency: INR
+PO: PO-878
+SKU / Description / Qty / Unit Price / Net
+Item: STAND | Menu stand | 2 | 408 | 816
+Subtotal: 816
+Tax rate: 18%
+Tax: 146.88
+Total: 962.88
+---
+Supplier invoice     /     goods
+Vendor ID: V945
+Vendor: Fir Weave
+Invoice Date: 2026-11-24
+Invoice No: WF-451
+PO: PO-761
+Currency: INR
+SKU | Description | Qty | Unit Price | Net
+Item: TOTE | Canvas tote | 3 | 750 | 2250
+Subtotal: 2250
+Tax rate: 18%
+Tax: 405
+Total: 2655
+---
+SUPPLIER INVOICE
+Vendor: Linen Arbor
+Invoice No: LN-520
+Vendor ID: V790
+Invoice Date: 2026-11-10
+Currency: INR
+PO: PO-790
+SKU / Description / Qty / Unit Price / Net
+Item: LABEL | Label roll | 1 | 300 | 300
+Subtotal: 300
+Tax rate: 18%
+Tax: 54
+Total: 354
