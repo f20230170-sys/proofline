@@ -5,11 +5,10 @@ import io
 import json
 import logging
 import os
-import secrets
 import threading
 import time
 import uuid
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, contextmanager
 from pathlib import Path
 from typing import NamedTuple, TypedDict
 
@@ -21,13 +20,15 @@ from fastapi.staticfiles import StaticFiles
 from langgraph.graph import END, START, StateGraph
 from openpyxl import load_workbook
 from prometheus_client import Counter, generate_latest
-from sqlalchemy import create_engine, text
+from sqlalchemy import bindparam, create_engine, event, text
 
+from access import LOCAL, authenticate, current, load_directory
 from evidence import stamp_checks
 from extract import InvalidDocument, Invoice, cache_key, extract
 from generate import header, root
 from intelligence import insights, rank
 from rules import decide, num, suggest
+from storage import migrate, provision
 
 base = Path(__file__).parent
 db = create_engine(
@@ -37,7 +38,31 @@ pg = db.dialect.name == "postgresql"
 count = Counter("proofline_results", "Decisions", ["status"])
 
 
+directory = ()
+
+
+def org():
+    return current.get().org
+
+
+@contextmanager
+def acting_as(actor):
+    token = current.set(actor)
+    try:
+        yield
+    finally:
+        current.reset(token)
+
+
+@event.listens_for(db, "connect")
+def integrity(connection, _record):
+    if not pg:
+        connection.execute("PRAGMA foreign_keys=ON")
+
+
 def sql(c, q, **p):
+    if ":org" in q:
+        p["org"] = org()
     return c.execute(text(q), p)
 
 
@@ -53,16 +78,19 @@ def lock(c):
 
 
 def read(c, i):
-    raw = sql(c, "select body from jobs where id=:i", i=i).scalar()
+    raw = sql(c, "select body from jobs where org=:org and id=:i", i=i).scalar()
     if not raw:
         raise HTTPException(404, "Unknown processing ID")
-    return json.loads(raw)
+    job = json.loads(raw)
+    job.setdefault("submitted_by", "demo")
+    job.setdefault("makers", [job["submitted_by"]])
+    return job
 
 
 def put(c, r):
     sql(
         c,
-        "update jobs set body=:b,status=:s,modified=:t where id=:i",
+        "update jobs set body=:b,status=:s,modified=:t where org=:org and id=:i",
         b=json.dumps(r),
         s=r["status"],
         i=r["id"],
@@ -75,20 +103,26 @@ def trace(r, label):
 
 
 def settings(c):
-    return json.loads(sql(c, "select body from settings where id=1").scalar())
+    return json.loads(
+        sql(c, "select body from settings where org=:org and id=1").scalar()
+    )
 
 
 def lines(c):
     return [
         json.loads(i)
-        for i in sql(c, "select body from procurement order by ref").scalars()
+        for i in sql(
+            c, "select body from procurement where org=:org order by ref"
+        ).scalars()
     ]
 
 
 def jobs(c):
     return [
         json.loads(i)
-        for i in sql(c, "select body from jobs order by created desc").scalars()
+        for i in sql(
+            c, "select body from jobs where org=:org order by created desc"
+        ).scalars()
     ]
 
 
@@ -125,41 +159,46 @@ def register(c, records):
         raise ValueError("No purchase orders")
     if (
         existing
-        and sql(c, "select count(*) from jobs where status='APPROVED'").scalar()
+        and sql(
+            c, "select count(*) from jobs where org=:org and status='APPROVED'"
+        ).scalar()
     ):
         raise ValueError("Import before the first approval to preserve allocations")
-    sql(c, "delete from procurement")
+    sql(c, "delete from procurement where org=:org")
     for k, d in enumerate(parsed):
-        sql(c, "insert into procurement values(:k,:b)", k=k, b=json.dumps(d))
+        sql(
+            c,
+            "insert into procurement(ref,body,org) values(:k,:b,:org)",
+            k=k,
+            b=json.dumps(d),
+        )
 
 
 def init():
-    with db.begin() as c:
-        for q in [
-            "create table if not exists settings(id int primary key,body text)",
-            "create table if not exists procurement(ref int primary key,body text)",
-            "create table if not exists jobs(id text primary key,request_key text unique,status text,created double precision,modified double precision,body text)",
-            "create table if not exists cache(key_id text primary key,body text)",
-            "create table if not exists outbox(id text primary key,body text,sent int default 0)",
-            "create table if not exists files(digest text primary key,raw "
-            + ("bytea" if pg else "blob")
-            + ")",
-        ]:
-            sql(c, q)
+    global directory
+    records = load_directory()
+    if records and os.getenv("NOTIFY_URL"):
+        raise RuntimeError("Shared notification URL disabled in named workspaces")
     with db.begin() as c:
         lock(c)
-        if not sql(c, "select count(*) from settings").scalar():
-            sql(
-                c,
-                "insert into settings values(1,:b)",
-                b=json.dumps({"tolerance": "2", "version": 1, "changes": []}),
-            )
-            register(
-                c,
-                list(csv.reader((root / "procurement.csv").read_text().splitlines()))[
-                    1:
-                ],
-            )
+        migrate(c)
+        provision(c, records)
+        for company in sorted({user.org for user in records} or {LOCAL.org}):
+            with acting_as(LOCAL.model_copy(update={"org": company})):
+                if sql(c, "select count(*) from settings where org=:org").scalar():
+                    continue
+                sql(
+                    c,
+                    "insert into settings(id,body,org) values(1,:b,:org)",
+                    b=json.dumps({"tolerance": "2", "version": 1, "changes": []}),
+                )
+                register(
+                    c,
+                    list(
+                        csv.reader((root / "procurement.csv").read_text().splitlines())
+                    )[1:],
+                )
+    directory = records
 
 
 def submit(raw, name, key=None, source="Upload"):
@@ -171,6 +210,8 @@ def submit(raw, name, key=None, source="Upload"):
     r = dict(
         id=i,
         file=name,
+        submitted_by=current.get().user,
+        makers=[current.get().user],
         digest=digest,
         source=source,
         status="QUEUED",
@@ -184,20 +225,22 @@ def submit(raw, name, key=None, source="Upload"):
     with db.begin() as c:
         lock(c)
         if key:
-            old = sql(c, "select id from jobs where request_key=:k", k=key).scalar()
+            old = sql(
+                c, "select id from jobs where org=:org and request_key=:k", k=key
+            ).scalar()
             if old:
                 if read(c, old)["digest"] != digest:
                     raise HTTPException(409, "Request key reused for another PDF")
                 return old
         sql(
             c,
-            "insert into files values(:d,:raw) on conflict do nothing",
+            "insert into files(digest,raw,org) values(:d,:raw,:org) on conflict do nothing",
             d=digest,
             raw=raw,
         )
         sql(
             c,
-            "insert into jobs values(:i,:k,:s,:t,:t,:b)",
+            "insert into jobs(id,request_key,status,created,modified,body,org) values(:i,:k,:s,:t,:t,:b,:org)",
             i=i,
             k=key or i,
             s="QUEUED",
@@ -210,6 +253,7 @@ def submit(raw, name, key=None, source="Upload"):
 class Claim(NamedTuple):
     id: str
     attempt: int
+    org: str
 
 
 class Superseded(Exception):
@@ -226,12 +270,20 @@ def owned(c, state):
 def claim():
     with db.begin() as c:
         lock(c)
-        i = sql(
-            c,
-            "select id from jobs where status='QUEUED' or (status='RUNNING' and modified<:cut) order by created limit 1",
-            cut=time.time() - 900,
-        ).scalar()
-        if i:
+        # A worker may serve the configured companies, never a dormant ledger.
+        allowed = sorted({member.org for member in directory} or {LOCAL.org})
+        job = c.execute(
+            text("""select id,org from jobs where org in :allowed and
+            (status='QUEUED' or (status='RUNNING' and modified<:cut))
+            order by created,id limit 1""").bindparams(
+                bindparam("allowed", expanding=True)
+            ),
+            {"allowed": allowed, "cut": time.time() - 900},
+        ).first()
+        if not job:
+            return None
+        i, company = job
+        with acting_as(LOCAL.model_copy(update={"org": company})):
             r = read(c, i)
             if r["status"] == "RUNNING":
                 trace(r, "Stale worker lease reclaimed")
@@ -240,7 +292,7 @@ def claim():
             r["reason"] = "Reading document"
             trace(r, "Reading document")
             put(c, r)
-            return Claim(i, r["attempt"])
+            return Claim(i, r["attempt"], company)
 
 
 class State(TypedDict):
@@ -254,8 +306,12 @@ def parse(s):
         r = owned(c, s)
         d = r["digest"]
         key = cache_key(d)
-        cached = sql(c, "select body from cache where key_id=:k", k=key).scalar()
-        raw = bytes(sql(c, "select raw from files where digest=:d", d=d).scalar())
+        cached = sql(
+            c, "select body from cache where org=:org and key_id=:k", k=key
+        ).scalar()
+        raw = bytes(
+            sql(c, "select raw from files where org=:org and digest=:d", d=d).scalar()
+        )
     ex = json.loads(cached) if cached else extract(raw)
     if cached:
         ex.update(calls=[], cached=True)
@@ -265,7 +321,7 @@ def parse(s):
         if not cached and not ex["errors"]:
             sql(
                 c,
-                "insert into cache values(:k,:b) on conflict do nothing",
+                "insert into cache(key_id,body,org) values(:k,:b,:org) on conflict do nothing",
                 k=key,
                 b=json.dumps(ex),
             )
@@ -298,7 +354,7 @@ def match(s):
         ex["candidates"] = suggest(d, opts, ex["calls"])
         try:
             with db.begin() as c:
-                ex["candidates"] = rank(c, pg, d, ex["candidates"])
+                ex["candidates"] = rank(c, pg, d, ex["candidates"], org())
         except Exception:
             ex["calls"].append({"model": "embeddings", "status": "unavailable"})
     with db.begin() as c:
@@ -307,6 +363,23 @@ def match(s):
         trace(r, "PO lookup" if d["po"] else "Ranked open purchase orders")
         put(c, r)
     return {"ex": ex}
+
+
+def record_action(c, r):
+    entry = r["reviews"][-1]
+    sql(
+        c,
+        """insert into review_actions(org,job,sequence_no,actor,role,limit_inr,action,result,occurred)
+        values(:org,:job,:seq,:actor,:role,:limit_inr,:action,:result,:occurred)""",
+        job=r["id"],
+        seq=len(r["reviews"]),
+        actor=entry["actor"],
+        role=entry["role"],
+        limit_inr=entry["limit_inr"],
+        action=entry["action"],
+        result=r["status"],
+        occurred=entry["time"],
+    )
 
 
 def final(c, r, ex, action=None):
@@ -325,7 +398,7 @@ def final(c, r, ex, action=None):
         cfg["tolerance"],
         r.get("selected", ""),
         r.get("verified", False),
-        action == "approve",
+        action == "approve" and current.get().role in {"demo", "manager"},
     )
     if any(
         h["id"] != r["id"] and h["digest"] == r["digest"] and h["status"] == "APPROVED"
@@ -357,6 +430,25 @@ def final(c, r, ex, action=None):
         )
     r.update(info)
     r.update(out, ex=ex, version=cfg["version"], snapshot=records, history=hist)
+    if (
+        action == "correct"
+        and current.get().role != "demo"
+        and r["status"] == "APPROVED"
+    ):
+        r.update(
+            status="REVIEW",
+            alloc=[],
+            reason="Correction saved. Independent approval required",
+        )
+        r["checks"].append(
+            dict(
+                label="Independent approval",
+                rule="R27",
+                ok=False,
+                detail=r["reason"],
+                source="Reviewer history",
+            )
+        )
     if action == "reject":
         r.update(status="REJECTED", reason=r["reviews"][-1]["note"], alloc=[])
     if r["status"] != "APPROVED":
@@ -375,9 +467,19 @@ def final(c, r, ex, action=None):
                         raise RuntimeError("Negative PO balance; abort allocation")
                     updated = sql(
                         c,
-                        "update procurement set body=:b where ref=:j",
+                        "update procurement set body=:b where org=:org and ref=:j",
                         b=json.dumps(new),
                         j=j,
+                    )
+                    if updated.rowcount != 1:
+                        raise RuntimeError("PO line not posted")
+                    sql(
+                        c,
+                        """insert into item_allocations(org,job,ref,po,sku,qty,net)
+                        values(:org,:job,:ref,:po,:sku,:qty,:net)""",
+                        job=r["id"],
+                        ref=j,
+                        **a,
                     )
                     posted += updated.rowcount
         if not posted or posted != len(r["alloc"]):
@@ -392,13 +494,15 @@ def final(c, r, ex, action=None):
                 units="allocations",
             )
         )
+    if action:
+        record_action(c, r)
     stamp_checks(r, time.time())
     trace(r, "Checks completed • " + r["status"])
     r["finished"] = time.time()
     put(c, r)
     sql(
         c,
-        "insert into outbox(id,body) values(:i,:b)",
+        "insert into outbox(id,body,org) values(:i,:b,:org)",
         i=uuid.uuid4().hex,
         b=json.dumps({k: r[k] for k in ["id", "status", "po", "reason"]}),
     )
@@ -425,6 +529,12 @@ graph = g.compile()
 
 
 def process(claimed: Claim):
+    # HTTP contexts end before work runs. Each claim carries its own verified scope.
+    with acting_as(LOCAL.model_copy(update={"org": claimed.org})):
+        _process(claimed)
+
+
+def _process(claimed: Claim):
     state = {"id": claimed.id, "attempt": claimed.attempt}
     try:
         graph.invoke(state)
@@ -447,8 +557,12 @@ def process(claimed: Claim):
 
 def dispatch(url):
     """Deliver pending outcomes at least once; receivers deduplicate the stable ID."""
+    if directory:
+        raise RuntimeError("No shared notification sink in company mode")
     with db.begin() as c:
-        events = allrows(c, "select * from outbox where sent=0 order by id limit 10")
+        events = allrows(
+            c, "select * from outbox where org=:org and sent=0 order by id limit 10"
+        )
     for e in events:
         try:
             httpx.post(
@@ -462,7 +576,7 @@ def dispatch(url):
             logging.warning("Notification pending for event %s", e["id"])
             continue
         with db.begin() as c:
-            sql(c, "update outbox set sent=1 where id=:i", i=e["id"])
+            sql(c, "update outbox set sent=1 where org=:org and id=:i", i=e["id"])
 
 
 def worker(stop):
@@ -494,11 +608,11 @@ async def lifespan(app):
 app = FastAPI(title="Proofline", lifespan=lifespan)
 
 
-def auth(x_workspace_key: str = Header("")):
-    if os.getenv("WORKSPACE_KEY") and not secrets.compare_digest(
-        x_workspace_key, os.environ["WORKSPACE_KEY"]
-    ):
-        raise HTTPException(401, "Workspace key required")
+async def auth(x_workspace_key: str = Header("")):
+    # The async dependency binds context before FastAPI dispatches sync handlers.
+    user = authenticate(x_workspace_key, directory)
+    with acting_as(user):
+        yield user
 
 
 api = APIRouter(prefix="/api/v1", dependencies=[Depends(auth)])
@@ -513,6 +627,8 @@ def health():
 
 @app.get("/metrics", dependencies=[Depends(auth)])
 def metrics():
+    if directory:
+        raise HTTPException(404, "Global metrics disabled in company mode")
     return Response(generate_latest(), media_type="text/plain")
 
 
@@ -550,6 +666,7 @@ def overview():
                 )
             )
         return dict(
+            access=current.get().model_dump(),
             jobs=items,
             pos=lines(c),
             rules=settings(c),
@@ -583,7 +700,15 @@ async def upload(
 def detail(i: str):
     with db.begin() as c:
         r = read(c, i)
-    return {k: v for k, v in r.items() if k not in ("history", "snapshot")}
+    fields = r.get("ex", {}).get("data") or {}
+    return dict(
+        {k: v for k, v in r.items() if k not in ("history", "snapshot")},
+        review_revision=len(r["reviews"]),
+        within_limit=current.get().within_limit(
+            num(fields.get("total")), fields.get("currency")
+        ),
+        can_sign=current.get().can_sign(r),
+    )
 
 
 @api.get("/invoices/{i}/document")
@@ -592,7 +717,7 @@ def original_document(i: str):
     with db.begin() as c:
         job = read(c, i)
         payload = sql(
-            c, "select raw from files where digest=:d", d=job["digest"]
+            c, "select raw from files where org=:org and digest=:d", d=job["digest"]
         ).scalar()
     return Response(
         bytes(payload),
@@ -612,7 +737,17 @@ def decision_trace(i: str):
     revisions = [
         {
             key: rev.get(key)
-            for key in ("action", "version", "time", "checks", "prior_po", "tolerance")
+            for key in (
+                "actor",
+                "role",
+                "limit_inr",
+                "action",
+                "version",
+                "time",
+                "checks",
+                "prior_po",
+                "tolerance",
+            )
         }
         for rev in row.get("reviews", [])
     ]
@@ -631,10 +766,7 @@ def decision_trace(i: str):
 @api.post("/invoices/{i}/reprocess", status_code=202)
 def reprocess(i: str, x_manager_key: str = Header("")):
     """Only retry technical failures. Review and financial decisions are separate."""
-    if os.getenv("MANAGER_KEY") and not secrets.compare_digest(
-        x_manager_key, os.environ["MANAGER_KEY"]
-    ):
-        raise HTTPException(403, "Manager key required")
+    current.get().require_manager(x_manager_key)
     with db.begin() as c:
         lock(c)
         r = read(c, i)
@@ -680,7 +812,9 @@ def preview(i: str, page: int, field: str = ""):
     with db.begin() as c:
         r = read(c, i)
         raw = bytes(
-            sql(c, "select raw from files where digest=:d", d=r["digest"]).scalar()
+            sql(
+                c, "select raw from files where org=:org and digest=:d", d=r["digest"]
+            ).scalar()
         )
     try:
         doc = fitz.open(stream=raw, filetype="pdf")
@@ -698,11 +832,13 @@ def preview(i: str, page: int, field: str = ""):
 
 @api.post("/reviews/{i}/{action}")
 def review(i: str, action: str, body: dict, x_manager_key: str = Header("")):
-    if os.getenv("MANAGER_KEY") and x_manager_key != os.environ["MANAGER_KEY"]:
-        raise HTTPException(403, "Manager key required")
+    actor = current.get()
+    if actor.role == "demo":
+        actor.require_manager(x_manager_key)
     if (
         action not in ["approve", "reject", "correct", "clarify"]
-        or not body.get("note", "").strip()
+        or not isinstance(body.get("note"), str)
+        or not body["note"].strip()
     ):
         raise HTTPException(422, "Provide a review justification")
     with db.begin() as c:
@@ -710,6 +846,27 @@ def review(i: str, action: str, body: dict, x_manager_key: str = Header("")):
         r = read(c, i)
         if r["status"] != "REVIEW":
             raise HTTPException(409, "Task already resolved")
+        if actor.role != "demo":
+            if action in ("approve", "reject") and not actor.can_sign(r):
+                raise HTTPException(
+                    403, "An independent reviewer must decide this invoice"
+                )
+            if type(body.get("revision")) is not int or body["revision"] != len(
+                r["reviews"]
+            ):
+                raise HTTPException(
+                    409,
+                    "Review changed or revision missing. Reopen the invoice before deciding.",
+                )
+            if action != "correct" and (body.get("data") is not None or body.get("po")):
+                raise HTTPException(
+                    422, "Save corrections separately before an independent decision"
+                )
+            if action == "approve":
+                fields = r["ex"]["data"]
+                actor.check_limit(num(fields["total"]), fields["currency"])
+            if action == "correct" and actor.user not in r["makers"]:
+                r["makers"].append(actor.user)
         # Keep the evaluation the reviewer actually saw, even when the live
         # tolerance and remaining balances change before the transaction.
         r["reviews"].append(
@@ -717,6 +874,9 @@ def review(i: str, action: str, body: dict, x_manager_key: str = Header("")):
                 version=r.get("version"),
                 tolerance=r.get("tolerance"),
                 checks=r["checks"],
+                actor=actor.user,
+                role=actor.role,
+                limit_inr=actor.limit_inr,
                 prior_po=r.get("po"),
                 action=action,
                 note=body["note"],
@@ -726,6 +886,7 @@ def review(i: str, action: str, body: dict, x_manager_key: str = Header("")):
             )
         )
         if action == "clarify":
+            record_action(c, r)
             trace(r, "Clarification requested")
             put(c, r)
             return r["status"]
@@ -735,7 +896,7 @@ def review(i: str, action: str, body: dict, x_manager_key: str = Header("")):
                     r["ex"]["data"] = Invoice.model_validate(body["data"]).model_dump()
                 except Exception:
                     raise HTTPException(422, "Invalid invoice fields")
-            r["selected"] = body.get("po", "")
+            r["selected"] = body.get("po", r.get("selected", ""))
             if (
                 r["selected"]
                 and r["ex"]["data"]["po"]
@@ -752,8 +913,7 @@ def review(i: str, action: str, body: dict, x_manager_key: str = Header("")):
 
 @api.post("/procurement/import")
 def import_sheet(file: UploadFile, x_manager_key: str = Header("")):
-    if os.getenv("MANAGER_KEY") and x_manager_key != os.environ["MANAGER_KEY"]:
-        raise HTTPException(403, "Manager key required")
+    current.get().require_manager(x_manager_key)
     try:
         data = file.file.read(3000000)
         records = (
@@ -779,8 +939,7 @@ def import_sheet(file: UploadFile, x_manager_key: str = Header("")):
 
 @api.put("/rules")
 def rules(body: dict, x_manager_key: str = Header("")):
-    if os.getenv("MANAGER_KEY") and x_manager_key != os.environ["MANAGER_KEY"]:
-        raise HTTPException(403, "Manager key required")
+    current.get().require_manager(x_manager_key)
     tol = num(body.get("tolerance"))
     if not 0 <= tol <= 10:
         raise HTTPException(422, "Choose 0–10%")
@@ -788,9 +947,11 @@ def rules(body: dict, x_manager_key: str = Header("")):
         lock(c)
         cfg = settings(c)
         cfg["version"] += 1
-        cfg["changes"].append([time.time(), cfg["tolerance"], str(tol)])
+        cfg["changes"].append(
+            [time.time(), cfg["tolerance"], str(tol), current.get().user]
+        )
         cfg["tolerance"] = str(tol)
-        sql(c, "update settings set body=:b", b=json.dumps(cfg))
+        sql(c, "update settings set body=:b where org=:org and id=1", b=json.dumps(cfg))
         return cfg
 
 

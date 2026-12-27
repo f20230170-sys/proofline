@@ -68,7 +68,7 @@ def encoder():
     )
 
 
-def rank(c, pg, d, candidates):
+def rank(c, pg, d, candidates, org):
     if not candidates or os.getenv("EMBEDDINGS") != "1":
         return candidates
     query = " ".join(i["description"] for i in d["items"])
@@ -81,22 +81,22 @@ def rank(c, pg, d, candidates):
         c.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
         c.execute(
             text(
-                "CREATE TABLE IF NOT EXISTS vec_cache (label text primary key, embedding vector)"
+                "CREATE TABLE IF NOT EXISTS company_vectors (org text not null references organisations(id), label text not null, embedding vector, primary key(org,label))"
             )
         )
         for k, r in enumerate(candidates):
             c.execute(
                 text(
-                    "INSERT INTO vec_cache values (:n,cast(:v as vector)) ON CONFLICT(label) DO UPDATE SET embedding=excluded.embedding"
+                    "INSERT INTO company_vectors values (:org,:n,cast(:v as vector)) ON CONFLICT(org,label) DO UPDATE SET embedding=excluded.embedding"
                 ),
-                {"n": r["description"], "v": str(vectors[k + 1].tolist())},
+                {"org": org, "n": r["description"], "v": str(vectors[k + 1].tolist())},
             )
             r["cosine"] = round(
                 c.execute(
                     text(
-                        "SELECT 1 - (embedding <=> cast(:v as vector)) FROM vec_cache where label=:n"
+                        "SELECT 1 - (embedding <=> cast(:v as vector)) FROM company_vectors where org=:org and label=:n"
                     ),
-                    {"n": r["description"], "v": str(vectors[0].tolist())},
+                    {"org": org, "n": r["description"], "v": str(vectors[0].tolist())},
                 ).scalar(),
                 4,
             )

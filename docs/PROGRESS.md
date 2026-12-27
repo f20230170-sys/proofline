@@ -1,5 +1,53 @@
 # Engineering handoff
 
+## Company workspaces and independent review — second local increment
+
+**Verified on this development runner:** Python 3.12, SQLite and disposable
+PostgreSQL 16.2 each passed 125 tests, including 11 workspace tests. The runner
+reported one pytest plugin deprecation warning per suite. Both JUnit reports
+satisfy `python tests/check_plan.py /tmp/proof2-sql.xml /tmp/proof2-pg.xml`.
+[116 scenarios](test-plan.csv): 97 passed, 3 partial, 16 planned. A scenario
+is not the same as a test function. The sequential offline regression still
+matched 16/16, 0 false approvals out of 9 expected non-approvals, 8 reviews.
+These are known templates, not an estimate for unseen vendors.
+
+- In the user's existing Mac session 114 tests passed with five warnings, 16/16
+  expected decisions, no false approvals, median 6 ms and p95 373 ms. Their
+  screenshot shows 08 approved with 5 of 10 units and ₹5,000 left on PO-707.
+  No Mac run of this second increment is claimed.
+- T106/T107: per-company files, extraction cache, register, jobs, policy, history,
+  same request key, allocations and outbox. Worker claims restore their company.
+  A 5% price tolerance in one organisation does not change the other one's 2%.
+- T108/T109: local individual keys, maker/reviewer/manager permissions, server-side
+  gross ceilings, independent maker and editor exclusion, required revision check,
+  recorded reviewer/role/limit/action/prior checks and transaction-level recheck.
+  The server refuses missing or stale named review revisions. Gross INR authority
+  is not the same as the net value allocated. This does not require human review
+  for every automatic match. The existing single-user mode keeps its old behaviour.
+- Alembic upgrades fresh or complete legacy ledgers on startup. The migration
+  test upgrades twice on each engine and checks net/quantity remaining, job
+  identity and body, evidence bytes, settings, cache, sent state and a single
+  historical allocation. The independent 07 → 08 → 08 regression posts exactly
+  five units once; South still has all ten. Use a fresh demo or offline backup.
+- Local Ruff, bash syntax, production TypeScript/Vite build (dependency warnings),
+  Chromium original demo and Chromium teams smoke test passed. The two browser
+  servers use the same port; stop the first fully before starting the next.
+  No hosted checks, Docker build, external AI, messages or payment actions claimed.
+
+**Reproduce:** use the commands in the first handoff below with current sources.
+Include `unset PROOFLINE_ACCESS_FILE` and `ruff check *.py migrations tests`.
+For a separate browser run, start `bash run.sh --teams` on loopback, then in
+a new terminal with the venv active, set PROOFLINE_ACCESS_FILE to **the path**
+printed by that instance and run `python tests/browser_teams.py`. No key goes
+on the command line. That test expects a fresh register and synthetic samples.
+
+**Next:** normalise seeded balances and reconcile the posting journal against
+remaining PO amounts before moving reads. Keep the operator-facing SLA and
+discount cases T110–T112, redaction, OCR and integration work in the
+[original five-day plan and audit](AUDIT.md). The demo still uses scoped JSON,
+a coarse writer lock and local key possession rather than managed authentication.
+The next run must not treat a recorded review as an immutable external audit log.
+
 ## Ledger and review increment — draft, not production
 
 **Mac baseline (user-reported):** original 45 tests passed with five warnings. The local,
@@ -64,12 +112,10 @@ The build runner used an existing compatible Chromium binary via CHROMIUM and
 preinstalled dependencies with the pip index disabled for the launch smoke test. The original browser test captures
 temporary screenshots; committed screenshots predate this increment.
 
-### Next handoff
+### Handoff from this earlier increment
 
-See [the requirement audit and five-day sequence](AUDIT.md). Start with
-organisation-scoped migrations, allocations and independent reviewer identity;
-prove isolation with T106–T109 before claiming maker-checker enforcement.
-Keep all unseen-vendor and integration checks separate from the local benchmark.
+The company review proof above is the next increment in the full audit sequence.
+Do not treat a synthetic key directory as production access management.
 
 ## Original baseline (before this branch)
 

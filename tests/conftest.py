@@ -1,7 +1,7 @@
 import os
 
 import pytest
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 
 import app as a
 
@@ -14,6 +14,7 @@ def store(tmp_path, monkeypatch):
         "MANAGER_KEY",
         "NOTIFY_URL",
         "WORKSPACE_KEY",
+        "PROOFLINE_ACCESS_FILE",
         "EMBEDDINGS",
     ):
         monkeypatch.delenv(key, raising=False)
@@ -23,10 +24,18 @@ def store(tmp_path, monkeypatch):
     db = create_engine(url)
     monkeypatch.setattr(a, "db", db)
     monkeypatch.setattr(a, "pg", db.dialect.name == "postgresql")
+    monkeypatch.setattr(a, "directory", ())
+    if not a.pg:
+        event.listen(db, "connect", a.integrity)
     a.init()
     yield db
     if a.pg:
         assert db.url.database.endswith("_test")
         with db.begin() as c:
-            a.sql(c, "truncate settings,procurement,jobs,outbox,files,cache")
+            a.sql(
+                c,
+                "truncate review_actions,item_allocations,settings,procurement,jobs,outbox,files,cache,members,organisations",
+            )
+            a.sql(c, "insert into organisations values('local')")
+            a.sql(c, "insert into members values('local','demo','demo',0)")
     db.dispose()

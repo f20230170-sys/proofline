@@ -1,0 +1,348 @@
+"""Synthetic staff and POs only. Scope reads and writes, not just the dashboard."""
+
+import json
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import text
+from test_core import raw
+
+import app
+import demo_access
+import storage
+from access import load_directory
+
+
+@pytest.fixture
+def team(store, tmp_path, monkeypatch):
+    path = tmp_path / "people.json"
+    demo_access.generate(path)
+    monkeypatch.setenv("PROOFLINE_ACCESS_FILE", str(path))
+    monkeypatch.setenv("EXTERNAL_WORKER", "1")
+    keys = {(a["org"], a["user"]): a["key"] for a in json.loads(path.read_text())}
+    with TestClient(app.app) as client:
+
+        def send(user, method, path, org="north", **kwargs):
+            return client.request(
+                method,
+                "/api/v1/" + path,
+                headers={
+                    "X-Workspace-Key": keys[org, user],
+                    **kwargs.pop("headers", {}),
+                },
+                **kwargs,
+            )
+
+        yield send
+
+
+def submit(team, n, org="north", user="maya"):
+    res = team(
+        user,
+        "POST",
+        "invoices",
+        org,
+        headers={"Idempotency-Key": "same"},
+        files={"file": ("sample.pdf", raw(n))},
+    )
+    assert res.status_code == 202, res.text
+    return res.json()["id"]
+
+
+def decide(team, user, i, action, org="north", **body):
+    if "revision" not in body:
+        body["revision"] = lookup(team, i, user, org).get("review_revision")
+    return team(
+        user,
+        "POST",
+        f"reviews/{i}/{action}",
+        org,
+        json={"note": "Checked against the synthetic source", **body},
+    )
+
+
+def lookup(team, i, user="asha", org="north"):
+    return team(user, "GET", f"invoices/{i}", org).json()
+
+
+def balance(team, org="north"):
+    lines = team("maya", "GET", "overview", org).json()["pos"]
+    lamp = next(line for line in lines if line["po"] == "PO-707")
+    return int(float(lamp["qty_left"])), int(float(lamp["net_left"]))
+
+
+def test_company_isolation(team, store):
+    one = submit(team, 1)
+    assert submit(team, 1) == one
+    two = submit(team, 1, "south")
+    assert one != two
+    for _ in range(2):
+        app.process(app.claim())
+    assert app.claim() is None
+    for org, i in (("north", one), ("south", two)):
+        row = lookup(team, i, org=org)
+        assert row["status"] == "APPROVED" and not row["ex"].get("cached")
+        overview = team("maya", "GET", "overview", org).json()
+        assert [j["id"] for j in overview["jobs"]] == [i]
+        assert overview["access"] == dict(
+            org=org, user="maya", role="maker", limit_inr=0
+        )
+        assert team("maya", "GET", f"invoices/{i}/document", org).content == raw(1)
+    for suffix in ("", "/document", "/page/1", "/trace", "/events"):
+        assert (
+            team("asha", "GET", f"invoices/{one}{suffix}", "south").status_code == 404
+        )
+    assert team("asha", "POST", f"invoices/{one}/reprocess", "south").status_code == 404
+    assert decide(team, "asha", one, "reject", "south").status_code == 404
+    assert app.org() == "local"
+    with store.begin() as c:
+        for table in ["files", "cache", "outbox", "item_allocations"]:
+            assert sorted(c.execute(text(f"select org from {table}")).scalars()) == [
+                "north",
+                "south",
+            ]
+
+
+def test_company_policies(team):
+    for user in ("maya", "ravi"):
+        assert (
+            team(
+                user,
+                "PUT",
+                "rules",
+                json={"tolerance": "5"},
+                headers={"X-Manager-Key": "forged"},
+            ).status_code
+            == 403
+        )
+    assert team("asha", "PUT", "rules", json={"tolerance": "5"}).status_code == 200
+    north = submit(team, 7)
+    south = submit(team, 7, "south")
+    for _ in range(2):
+        app.process(app.claim())
+    assert lookup(team, north)["status"] == "APPROVED"
+    assert lookup(team, south, org="south")["status"] == "REVIEW"
+    assert balance(team) == (5, 4750)
+    assert balance(team, "south") == (10, 10000)
+
+
+def pending(team):
+    i = submit(team, 7)
+    app.process(app.claim())
+    data = lookup(team, i)["ex"]["data"]
+    data["items"][0].update(price="1000", net="5000")
+    data.update(subtotal="5000", tax="900", total="5900")
+    assert decide(team, "maya", i, "correct", data=data).json() == "REVIEW"
+    assert balance(team) == (10, 10000)
+    return i
+
+
+def test_authority(team):
+    i = pending(team)
+    assert (
+        decide(
+            team, "ravi", i, "approve", data=lookup(team, i)["ex"]["data"]
+        ).status_code
+        == 422
+    )
+    result = decide(
+        team, "ravi", i, "approve", limit_inr=900000, role="manager", actor="asha"
+    )
+    assert result.status_code == 403 and "gross limit" in result.text
+    assert balance(team) == (10, 10000)
+    assert len(lookup(team, i)["reviews"]) == 1
+    assert decide(team, "asha", i, "approve").json() == "APPROVED"
+    assert balance(team) == (5, 5000)
+    assert decide(team, "asha", i, "approve").status_code == 409
+    trace = team("asha", "GET", f"invoices/{i}/trace").json()
+    assert [e["actor"] for e in trace["prior_reviews"]] == ["maya", "asha"]
+    assert trace["prior_reviews"][-1]["limit_inr"] == 1000000
+    assert balance(team) == (5, 5000)
+
+
+def test_independent_reviewer(team, store):
+    i = submit(team, 7, user="asha")
+    app.process(app.claim())
+    assert not lookup(team, i)["can_sign"]
+    for action in ("approve", "reject"):
+        assert decide(team, "asha", i, action).status_code == 403
+    assert (
+        decide(team, "maya", i, "correct", data=lookup(team, i)["ex"]["data"]).json()
+        == "REVIEW"
+    )
+    assert not lookup(team, i, user="maya")["can_sign"]
+    assert decide(team, "maya", i, "approve").status_code == 403
+    assert decide(team, "ravi", i, "reject").json() == "REJECTED"
+    assert decide(team, "ravi", i, "reject").status_code == 409
+    with store.begin() as c:
+        assert c.execute(
+            text(
+                "select actor,action,result from review_actions where org='north' order by sequence_no"
+            )
+        ).all() == [("maya", "correct", "REVIEW"), ("ravi", "reject", "REJECTED")]
+        assert not c.execute(text("select 1 from item_allocations")).first()
+
+
+def test_correction_excludes_editor(team, store):
+    i = submit(team, 7)
+    app.process(app.claim())
+    data = lookup(team, i)["ex"]["data"]
+    data["items"][0].update(price="1000", net="5000")
+    data.update(subtotal="5000", tax="900", total="5900")
+    assert decide(team, "asha", i, "correct", data=data).json() == "REVIEW"
+    assert decide(team, "asha", i, "approve").status_code == 403
+    assert balance(team) == (10, 10000)
+    assert lookup(team, i)["makers"] == ["maya", "asha"]
+    with store.begin() as c:
+        assert c.execute(text("select count(*) from item_allocations")).scalar() == 0
+
+
+def test_no_auth_fallback(team, store, monkeypatch):
+    with TestClient(app.app) as client:
+        for value in ("", "no-such-user"):
+            assert (
+                client.get(
+                    "/api/v1/overview", headers={"X-Workspace-Key": value}
+                ).status_code
+                == 401
+            )
+    monkeypatch.delenv("PROOFLINE_ACCESS_FILE")
+    with pytest.raises(RuntimeError, match="Named companies"):
+        app.init()
+
+
+def test_invalid_directory(tmp_path, monkeypatch):
+    path = tmp_path / "keys.json"
+    demo_access.generate(path)
+    monkeypatch.setenv("PROOFLINE_ACCESS_FILE", str(path))
+    original = json.loads(path.read_text())
+    for data in (
+        [],
+        [original[0], original[0]],
+        [original[0], dict(original[1], key=original[0]["key"])],
+        [dict(original[0], org="local")],
+        [dict(original[0], role="demo")],
+        [dict(original[0], key="short")],
+    ):
+        path.write_text(json.dumps(data))
+        with pytest.raises(RuntimeError, match="Invalid workspace") as e:
+            load_directory()
+        assert original[0]["key"] not in str(e.value)
+
+
+def test_upgrade_without_spending_twice(store):
+    """Recreate a pre-Alembic ledger in a private schema or in-memory engine."""
+    from uuid import uuid4
+
+    from sqlalchemy import create_engine
+
+    engine = store if app.pg else create_engine("sqlite://")
+    with engine.connect() as c:
+        # This schema is never committed to the disposable PostgreSQL test store.
+        with c.begin() as tx:
+            if app.pg:
+                schema = "old_" + uuid4().hex
+                c.execute(text(f"create schema {schema}"))
+                c.execute(text(f"set local search_path to {schema}"))
+            else:
+                app.lock(c)
+            binary = "bytea" if app.pg else "blob"
+            for ddl in (
+                "settings(id int primary key,body text)",
+                "procurement(ref int primary key,body text)",
+                "jobs(id text primary key,request_key text unique,status text,created double precision,modified double precision,body text)",
+                "cache(key_id text primary key,body text)",
+                "outbox(id text primary key,body text,sent int default 0)",
+                f"files(digest text primary key,raw {binary})",
+            ):
+                c.execute(text("create table " + ddl))
+            line = dict(po="PO-707", sku="LAMP", qty_left="5", net_left="5000")
+            body = json.dumps(
+                dict(
+                    id="old",
+                    status="APPROVED",
+                    alloc=[dict(po="PO-707", sku="LAMP", qty="5", net="5000")],
+                )
+            )
+            c.execute(
+                text("insert into procurement values(0,:b)"), dict(b=json.dumps(line))
+            )
+            c.execute(
+                text("insert into jobs values('old','same','APPROVED',1,2,:b)"),
+                dict(b=body),
+            )
+            c.execute(text("insert into files values('test',:b)"), dict(b=b"%PDF-test"))
+            c.execute(
+                text("insert into settings values(1,:b)"),
+                dict(b=json.dumps({"version": 3})),
+            )
+            c.execute(text("insert into outbox values('old','{}',1)"))
+            c.execute(text("insert into cache values('digest','{}')"))
+            for _ in range(2):
+                storage.migrate(c)
+                assert app.lines(c) == [line]
+                assert app.settings(c) == dict(version=3)
+                assert app.read(c, "old")["submitted_by"] == "demo"
+                assert c.execute(
+                    text("select org,job,qty,net from item_allocations")
+                ).all() == [("local", "old", 5, 5000)]
+                assert c.execute(
+                    text("select org,request_key,body from jobs")
+                ).all() == [("local", "same", body)]
+                assert (
+                    bytes(c.execute(text("select raw from files")).scalar())
+                    == b"%PDF-test"
+                )
+                assert c.execute(text("select sent from outbox")).scalar() == 1
+                assert c.execute(text("select key_id from cache")).scalar() == "digest"
+            tx.rollback()
+    if engine is not store:
+        engine.dispose()
+
+
+def test_old_decision_needs_new_evidence(team):
+    i = submit(team, 7)
+    app.process(app.claim())
+    old = lookup(team, i)
+    data = old["ex"]["data"]
+    data["items"][0].update(price="1000", net="5000")
+    data.update(subtotal="5000", tax="900", total="5900")
+    assert decide(team, "maya", i, "correct", data=data).json() == "REVIEW"
+    for revision in (None, old["review_revision"], True):
+        assert decide(team, "asha", i, "approve", revision=revision).status_code == 409
+    assert balance(team) == (10, 10000)
+    assert decide(team, "asha", i, "approve").json() == "APPROVED"
+    assert balance(team) == (5, 5000)
+
+
+def test_no_shared_delivery(team, store, monkeypatch):
+    monkeypatch.setenv("NOTIFY_URL", "http://localhost/disabled")
+    with pytest.raises(RuntimeError, match="notification"):
+        app.init()
+    with pytest.raises(RuntimeError):
+        app.dispatch("http://localhost/disabled")
+
+
+def test_revision_and_duplicate_only_use_five_units(team, store):
+    """Run the Mac 07 → 08 → 08 walk-through, with an independent rejection."""
+    before = submit(team, 7)
+    app.process(app.claim())
+    assert decide(team, "ravi", before, "reject").json() == "REJECTED"
+    assert balance(team) == (10, 10000)
+    ids = []
+    for expected in ("APPROVED", "REJECTED"):
+        req = team(
+            "maya", "POST", "invoices", files={"file": ("correction.pdf", raw(8))}
+        )
+        assert req.status_code == 202
+        i = req.json()["id"]
+        ids.append(i)
+        app.process(app.claim())
+        assert lookup(team, i)["status"] == expected
+        assert balance(team) == (5, 5000)
+        assert balance(team, "south") == (10, 10000)
+    assert len(set(ids)) == 2
+    with store.begin() as c:
+        assert c.execute(
+            text("select org,job,qty,net from item_allocations")
+        ).all() == [("north", ids[0], 5, 5000)]

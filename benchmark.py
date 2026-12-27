@@ -8,6 +8,7 @@ import tempfile
 import time
 
 for k in [
+    "PROOFLINE_ACCESS_FILE",
     "OPENAI_API_KEY",
     "TYPESAFE_API_KEY",
     "EMBEDDINGS",

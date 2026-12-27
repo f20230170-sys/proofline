@@ -104,10 +104,10 @@ T102,Crash after approval,No second allocation,Replayed worker after commit,Pass
 T103,Failed notification,Retry delivery,One failed event then retry (mock),Passed,tests/test_recovery.py::test_delivery_retry
 T104,Extraction version changed,Miss old cache,Changed template version,Passed,tests/test_intake.py::test_cache_version
 T105,Updated balance,Recheck,Four units left vs five requested,Passed,tests/test_controls.py::test_review_rechecks_changed_balance
-T106,Same PO across organisations,Isolate,Planned: same po across organisations,Planned,
-T107,Different company policies,Apply correct profile,Planned: different company policies,Planned,
-T108,Reviewer authority exceeded,Escalate,Planned: reviewer authority exceeded,Planned,
-T109,Self approval,Block under maker-checker,Planned: self approval,Planned,
+T106,Same PO across organisations,Isolate,"Same PDF and request key in two orgs; trace, PDF, preview, cache and allocations",Passed,tests/test_workspaces.py::test_company_isolation
+T107,Different company policies,Apply correct profile,"PO-707 under North 5% and South 2%; separate balances",Passed,tests/test_workspaces.py::test_company_policies
+T108,Reviewer authority exceeded,Escalate,"Gross 5900 over reviewer 5000 INR; manager approval and one net posting",Passed,tests/test_workspaces.py::test_authority
+T109,Self approval,Block under maker-checker,"Submitter and editor denied; independent reviewer rejects; no allocation",Passed,tests/test_workspaces.py::test_independent_reviewer
 T110,Review deadline approaching,Prioritise,Planned: review deadline approaching,Planned,
 T111,Available discount,Show potential saving,Planned: available discount,Planned,
 T112,Expired discount,Mark expired,Planned: expired discount,Planned,

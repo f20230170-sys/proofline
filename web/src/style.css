@@ -478,3 +478,21 @@ pre {
     gap: 8px;
   }
 }
+main.signin {
+  max-width: 440px;
+  margin: 12vh auto 0;
+  padding: 24px;
+}
+.signin form {
+  display: grid;
+  gap: 16px;
+}
+.signin h1 { margin: 0 0 8px; }
+.staff {
+  display: flex;
+  align-items: center;
+  justify-content: end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+header:has(.staff) { flex-wrap: wrap; }

@@ -22,7 +22,7 @@ bash run.sh --demo
 ```
 
 The first launch installs Python dependencies into `.venv` and builds the React app
-with npm if `web/dist/index.html` is missing. Git does not include built assets.
+with npm if the build is missing or the UI entry point or styles are newer. Git does not include built assets.
 The demo disables external providers, embedding downloads, tracing and notifications
 in the app process. It ignores inherited database and external-worker settings.
 It retains workspace/manager key checks if configured. Never use private documents.
@@ -76,6 +76,47 @@ With Docker Desktop running, execute `docker compose up --build` from this direc
 
 After editing web/src use Node 24 and `cd web && npm ci && npm run build && cd ..` before starting the server. Production assets are served by FastAPI. The Vite dev server alone does not run the API.
 
+## Two-company review exercise (optional, local only)
+
+Keep the existing `--demo` mode for the original single-user walkthrough.
+To rehearse independent decisions, stop that server first, then from the checkout:
+
+```bash
+export PATH="$(brew --prefix node@24)/bin:$PATH"  # Mac Homebrew only
+bash run.sh --teams
+```
+
+This creates a **new** ledger with two copies of the synthetic register. It does
+not change a previous demo. Open the printed `.demo/session.…/people.json` **locally**.
+Use the matching person's key in the sign-in form. Switch user signs out of this tab.
+The file is created with owner-only permissions and excluded from Git and Docker.
+Do not share it or put keys in a command line, screenshot, issue or chat.
+
+1. In **north**, sign in as **maya** (maker) and process sample 07. It needs review.
+   Select **Switch user**. Sign in as **ravi** (reviewer) and open the task from
+   Review queue. His ₹5,000 limit applies to the tax-inclusive amount. He cannot
+   approve the discrepancy, but may reject it with a reason. The PO remains untouched.
+2. Return as **maya** and run sample 08 once. The clean linked revision qualifies
+   under automated rules. Five units and ₹5,000 net remain on PO-707. Run it
+   again as a new request: rejected, same remaining balance.
+3. Sign in as **maya** in **south**. There are no jobs; PO-707 has all ten units.
+   Run 07 here to create a pending invoice. Save a correction separately; an
+   independent person must decide it. **asha** is the manager, with a ₹1,000,000 gross ceiling.
+   Only managers can import registers, change tolerance or retry a failed job.
+   A clean automatic match and a human decision are different paths.
+
+This is a local control demonstration, not production authentication. All demo
+keys live together in a temporary local directory and the web tab uses session
+storage. Anyone with that file can play every role. The server derives scope,
+role and limit from the individual key, never from an upload, header override
+or correction. Double-check the displayed organisation after switching.
+
+**Ledger upgrade:** prefer a fresh demo. Back up any existing ledger and stop all
+old servers and workers before a normal startup. Alembic upgrades a complete
+pre-workspace database into `local` in place. It rebuilds allocation records from
+stored approvals, not a second debit. It cannot merge tenants on downgrade.
+Restore the backup for rollback. Never attach the demo to production.
+
 ## Five-minute demo
 
 Use a fresh ledger. All named samples appear under Process invoice. Clicking the filename opens the source. Run submits the PDF through the same processing engine as upload. No invoice decisions are hardcoded by filename.
@@ -116,7 +157,7 @@ If 08 is submitted while 07 is pending, it stays in review. Reject 07 and rechec
 
 ## Integrations and limits
 
-Environment variables are optional. Compose reads .env. For run.sh export variables through your shell. Never commit keys or enable third-party providers on confidential documents. The local default is unauthenticated. WORKSPACE_KEY and MANAGER_KEY add shared-key checks on API and privileged operations. They do not provide individual accounts, role management, customer isolation or production access control. Use only on a trusted machine.
+Environment variables are optional. Compose reads .env. For run.sh export variables through your shell. Never commit keys or enable third-party providers on confidential documents. The local default is unauthenticated. WORKSPACE_KEY and MANAGER_KEY add shared-key checks on API and privileged operations. Shared keys alone do not distinguish reviewers. Use the optional isolated rehearsal above to test individual decisions. Use only on a trusted machine.
 
 - OPENAI_API_KEY enables paid external calls for incomplete local extraction. The Nano adapter sends extracted text. Mini can receive up to four scanned page images. All generated fields require human verification. Arbitrary layouts and missing identifiers may require editing the JSON before rechecking. No provider call is necessary for the 16-document offline run.
 - TYPESAFE_API_KEY enables an advisory Jev call for implicit orders. Inspect recorded answers under decision evidence. The application uses deterministic matches for approval. EMBEDDINGS=1 optionally enables candidate reranking after separately installing sentence-transformers and downloading the model. PostgreSQL requires vector extension privileges. This optional path is unverified. No vendor cost or accuracy advantage is claimed.

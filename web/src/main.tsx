@@ -55,6 +55,44 @@ const nav = [
 const q = new QueryClient();
 const base = "/api/v1";
 const key = sessionStorage.getItem("key") || "";
+class SignInRequired extends Error {}
+class ReviewConflict extends Error {}
+let namedWorkspace = false;
+function switchUser(nextKey = "") {
+  sessionStorage.removeItem("key");
+  sessionStorage.removeItem("manager");
+  if (nextKey) sessionStorage.setItem("key", nextKey);
+  location.reload();
+}
+function SignIn() {
+  const [code, setCode] = state("");
+  return (
+    <main className="signin">
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          switchUser(code.trim());
+        }}
+      >
+        <div className="eyebrow">PROOFLINE　 /　 FINANCE</div>
+        <h1>Open workspace</h1>
+        <label htmlFor="workspace-key">Workspace key</label>
+        <input
+          id="workspace-key"
+          type="password"
+          autoComplete="off"
+          required
+          value={code}
+          onChange={(event) => setCode(event.target.value)}
+        />
+        {key && (
+          <p role="alert">Key not recognised. Check your individual key.</p>
+        )}
+        <button disabled={!code.trim()}>Sign in</button>
+      </form>
+    </main>
+  );
+}
 async function api(path: string, body?: any, method = "POST") {
   const form = body instanceof FormData;
   const res = await fetch(base + path, {
@@ -67,14 +105,21 @@ async function api(path: string, body?: any, method = "POST") {
     body: body ? (form ? body : JSON.stringify(body)) : undefined,
   });
   if (!res.ok) {
-    if (res.status === 401 || res.status === 403) {
-      const code = prompt(res.status === 401 ? "Workspace key" : "Manager key");
+    const detail = (await res.json()).detail || "Request failed";
+    if (res.status === 401) throw new SignInRequired(detail);
+    if (
+      res.status === 403 &&
+      detail === "Manager permission required" &&
+      !namedWorkspace
+    ) {
+      const code = prompt("Manager key");
       if (code) {
-        sessionStorage.setItem(res.status === 401 ? "key" : "manager", code);
+        sessionStorage.setItem("manager", code);
         location.reload();
       }
     }
-    throw Error((await res.json()).detail || "Request failed");
+    if (res.status === 409) throw new ReviewConflict(detail);
+    throw Error(detail);
   }
   return res.json();
 }
@@ -164,7 +209,11 @@ function App() {
       else alert(res + " rows imported");
     });
   }
+  if (e instanceof SignInRequired) return <SignIn />;
   if (!d) return <main>{e ? e.message : "Opening Proofline…"}</main>;
+  const staff = d.access.role !== "demo";
+  namedWorkspace = staff;
+  const manage = !staff || d.access.role === "manager";
   const jobs = d.jobs,
     review = jobs
       .filter((a: any) => a.status === "REVIEW")
@@ -251,7 +300,21 @@ function App() {
           <span>
             Accounts payable　/　<b>{nav[page]}</b>
           </span>
-          <span className="live">●　{d.ai ? "Connected" : "Local mode"}</span>
+          {staff ? (
+            <div className="staff">
+              <span>
+                <b>
+                  {d.access.org} / {d.access.user}
+                </b>{" "}
+                · {d.access.role}
+              </span>
+              <button className="link" onClick={() => switchUser()}>
+                Switch user
+              </button>
+            </div>
+          ) : (
+            <span className="live">●　{d.ai ? "Connected" : "Local mode"}</span>
+          )}
         </header>
         <div className="top">
           <div>
@@ -371,7 +434,15 @@ function App() {
             </div>
           </>
         )}
-        {id && <Inspect key={id} id={id} run={run} goBack={() => open(1)} />}
+        {id && (
+          <Inspect
+            member={d.access}
+            key={id}
+            id={id}
+            run={run}
+            goBack={() => open(1)}
+          />
+        )}
         {(page === 2 || page === 3) && (
           <section>
             <div className="bar">
@@ -389,14 +460,16 @@ function App() {
           <section>
             <div className="bar">
               <a href="/samples/procurement.xlsx">Workbook template ↗</a>
-              <label className="btn">
-                Import CSV / XLSX
-                <input
-                  type="file"
-                  hidden
-                  onChange={(e) => upload(e.target.files![0], true)}
-                />
-              </label>
+              {manage && (
+                <label className="btn">
+                  Import CSV / XLSX
+                  <input
+                    type="file"
+                    hidden
+                    onChange={(e) => upload(e.target.files![0], true)}
+                  />
+                </label>
+              )}
             </div>
             <p>
               Import replaces the register. Locked after the first approval.
@@ -455,6 +528,7 @@ function App() {
             />{" "}
             ±{tol}%{" "}
             <button
+              disabled={page !== 7 && !manage}
               onClick={() =>
                 run(async () => {
                   if (page === 7)
@@ -482,9 +556,9 @@ function App() {
             ) : (
               <>
                 <h3>Policy history</h3>
-                {d.rules.changes.map(([t, a, b]: any) => (
+                {d.rules.changes.map(([t, a, b, user]: any) => (
                   <p key={t}>
-                    {time(t)}　{a}% → {b}%
+                    {time(t)}　{a}% → {b}%{user && staff ? " · " + user : ""}
                   </p>
                 ))}
               </>
@@ -546,7 +620,7 @@ function App() {
     </>
   );
 }
-function Inspect({ id, run, goBack }: any) {
+function Inspect({ id, run, goBack, member }: any) {
   const [pg, page] = state(1),
     [field, highlight] = state(""),
     [note, set] = state(""),
@@ -584,6 +658,9 @@ function Inspect({ id, run, goBack }: any) {
   }, [pg, field, r?.status]);
   if (!r) return <p>Loading…</p>;
   const ex = r.ex || {};
+  const staff = member.role !== "demo";
+  const changed = Boolean(edit || po);
+  const overLimit = staff && !r.within_limit;
   const held = r.checks.some((c: any) => c.blocking && !c.ok);
   return (
     <>
@@ -593,6 +670,19 @@ function Inspect({ id, run, goBack }: any) {
           <Status s={r.status} />
         </div>
         <p>{r.reason}</p>
+        {staff && r.reviews.length > 0 && (
+          <details>
+            <summary>Review history ({r.reviews.length})</summary>
+            {r.reviews.map((entry: any, n: number) => (
+              <p key={n}>
+                <b>{entry.actor}</b> · {entry.role} · {entry.action} ·{" "}
+                {time(entry.time)}
+                <br />
+                {entry.note}
+              </p>
+            ))}
+          </details>
+        )}
         {r.alerts?.length > 0 && (
           <p>
             Priority {r.priority}/100 · {r.alerts.join(" · ")}
@@ -710,7 +800,7 @@ function Inspect({ id, run, goBack }: any) {
         <section>
           <h3>Processing failed</h3>
           <p>No allocation was made.</p>
-          {r.retryable === false ? (
+          {r.retryable === false || (staff && member.role !== "manager") ? (
             <button onClick={() => goBack()}>Upload a readable PDF</button>
           ) : (
             <button
@@ -729,6 +819,36 @@ function Inspect({ id, run, goBack }: any) {
       {r.status === "REVIEW" && (
         <section>
           <h3>Review decision</h3>
+          {staff && (
+            <>
+              <p>
+                Submitted by <b>{r.submitted_by}</b>.{" "}
+                {member.role === "maker" ? (
+                  "Save corrections for a separate reviewer."
+                ) : (
+                  <>Your gross approval limit: {money(member.limit_inr)}.</>
+                )}
+              </p>
+              {!r.can_sign && member.role !== "maker" && (
+                <p>
+                  Another reviewer must decide because you submitted or
+                  corrected this invoice.
+                </p>
+              )}
+              {r.can_sign && overLimit && (
+                <p>
+                  Outside your approval authority. Refer to a manager with a
+                  sufficient INR limit.
+                </p>
+              )}
+              {changed && (
+                <p>
+                  Save this correction before review. You cannot approve your
+                  own edits.
+                </p>
+              )}
+            </>
+          )}
           <p>
             {held
               ? "This document needs independent verification. Request clarification or reject it and ask for a replacement. Editing fields cannot clear the hold."
@@ -760,27 +880,59 @@ function Inspect({ id, run, goBack }: any) {
             value={note}
             onChange={(e) => set(e.target.value)}
           />
-          {["approve", "reject", "clarify"].map((a) => (
+          {(staff
+            ? ["correct", "approve", "reject", "clarify"]
+            : ["approve", "reject", "clarify"]
+          ).map((a) => (
             <button
               key={a}
-              disabled={!note.trim() || (held && a === "approve")}
+              disabled={
+                !note.trim() ||
+                (a === "approve" && (held || overLimit)) ||
+                (staff &&
+                  (a === "correct"
+                    ? !changed
+                    : changed || (a !== "clarify" && !r.can_sign)))
+              }
               onClick={() =>
                 run(async () => {
-                  await api("/reviews/" + id + "/" + a, {
-                    note,
-                    po,
-                    data: edit ? JSON.parse(edit) : undefined,
-                  });
+                  try {
+                    await api("/reviews/" + id + "/" + a, {
+                      note,
+                      revision: r.review_revision,
+                      ...(!staff || a === "correct"
+                        ? {
+                            po: po || undefined,
+                            data: edit ? JSON.parse(edit) : undefined,
+                          }
+                        : {}),
+                    });
+                  } catch (error) {
+                    // Never carry an old decision into a newer revision.
+                    if (error instanceof ReviewConflict) {
+                      await refetch();
+                      select("");
+                      change("");
+                      set("");
+                    }
+                    throw error;
+                  }
                   await refetch();
+                  select("");
+                  change("");
                   set("");
                 })
               }
             >
-              {a === "approve"
-                ? "Verify & recheck"
-                : a === "reject"
-                  ? "Reject"
-                  : "Record clarification request"}
+              {a === "correct"
+                ? "Save correction"
+                : a === "approve"
+                  ? staff
+                    ? "Approve after checks"
+                    : "Verify & recheck"
+                  : a === "reject"
+                    ? "Reject"
+                    : "Record clarification request"}
             </button>
           ))}
         </section>

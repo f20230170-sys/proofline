@@ -1,0 +1,72 @@
+"""Run only against a new, local --teams demo. Never print an individual key."""
+
+import json
+import os
+from pathlib import Path
+
+from playwright.sync_api import expect, sync_playwright
+
+directory = json.loads(Path(os.environ["PROOFLINE_ACCESS_FILE"]).read_text())
+base = os.environ.get("BASE_URL", "http://127.0.0.1:8000")
+if base not in ("http://127.0.0.1:8000", "http://localhost:8000"):
+    raise ValueError("Use only the local demo")
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(
+        executable_path=os.getenv("CHROMIUM"), args=["--no-sandbox"]
+    )
+    page = browser.new_page()
+    page.set_default_timeout(8500)
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.goto(base)
+
+    def button(name):
+        return page.get_by_role("button", name=name, exact=True)
+
+    def login(name, org="north"):
+        value = next(
+            a["key"] for a in directory if a["org"] == org and a["user"] == name
+        )
+        page.get_by_label("Workspace key").fill(value)
+        button("Sign in").click()
+        page.get_by_text(f"{org} / {name}", exact=True).wait_for()
+
+    def review(name):
+        button("Switch user").click()
+        login(name)
+        page.get_by_role("button", name="Review queue").first.click()
+        page.get_by_text("OW-88", exact=True).click()
+        page.get_by_placeholder("Required justification").fill(
+            "Synthetic review evidence"
+        )
+
+    login("maya")
+    button("Process invoice").first.click()
+    page.locator(".sample").filter(has_text="07-discrepancy").get_by_text("Run").click()
+    page.get_by_placeholder("Required justification").fill(
+        "Ask vendor to confirm unit price"
+    )
+    expect(button("Reject")).to_be_disabled()
+    expect(button("Approve after checks")).to_be_disabled()
+    # A confirmed PO is enough to exercise the correction path without rewriting a PDF.
+    page.get_by_placeholder("Confirmed PO (optional)").fill("PO-707")
+    button("Save correction").click()
+    expect(page.get_by_placeholder("Required justification")).to_have_value("")
+    expect(page.get_by_text("Review history (1)")).to_be_visible()
+    review("ravi")
+    expect(
+        page.get_by_text("Outside your approval authority", exact=False)
+    ).to_be_visible()
+    expect(button("Approve after checks")).to_be_disabled()
+    expect(button("Reject")).to_be_enabled()
+    review("asha")
+    expect(button("Approve after checks")).to_be_enabled()
+    button("Reject").click()
+    expect(
+        page.get_by_text("Synthetic review evidence", exact=True).first
+    ).to_be_visible()
+    button("Switch user").click()
+    login("maya", "south")
+    expect(page.get_by_text("No invoices here yet.", exact=True)).to_be_visible()
+    assert not errors, errors
+    browser.close()

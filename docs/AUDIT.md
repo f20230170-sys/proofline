@@ -14,7 +14,7 @@ The original brief, if supplied later, supersedes the demo's assumptions.
 | Can we infer a missing order? | 02 has competing models. 03 identifies the other model. See test_match and test_advice_cannot_break_tie. | Suggestions are advisory. No inference about quality on new suppliers or a live model. |
 | Can we split a kit using its total alone? | 04 reconciles 50,000 + 10,000 + 2,000 net to 73,160 gross. 05 lacks component evidence. See T061. | Explicit SKU components only; not arbitrary bundles, multiple orders or service milestones. |
 | Can partials or concurrent workers exceed approval? | Exact partial test: 100,000 − 40,000 − 45,000 leaves 15,000, so 20,000 is held. The numbered demo instead uses 40,000 + 40,000, then 30,000. T075 starts 15 and 16 concurrently against 50,000. One posts 40,000. | The benchmark is sequential. Transaction tests, not the benchmark, establish the tested race result. A global lock trades throughput for consistency. |
-| Is a corrected invoice a duplicate? | Reject 07 with a reason, then process 08. Run 08 while 07 is pending in a separate fresh demo to see the distinction. Compare original and corrected evidence using T093 and T113. | Shared manager key, not an independently authenticated reviewer. No general revision chain across arbitrary invoice numbers. |
+| Is a corrected invoice a duplicate? | Reject 07 with a reason, then process 08. Run 08 while 07 is pending in a separate fresh demo to see the distinction. Compare original and corrected evidence using T093 and T113. | Shared identity in single-user mode; individual local identities in --teams. No general revision chain across arbitrary invoice numbers. |
 | Can rechecking quietly bypass a warning? | Add a shipping amount to an otherwise acceptable PDF. Confirmation and correction must leave it on hold, with zero spend. A missing date can instead be corrected. T092 covers a price correction after a competing allocation. | Pattern-based flags are not bank verification, full arithmetic reconciliation of charges or fraud detection. An unrecognised phrase may be missed. |
 
 ## Implementation vs target
@@ -26,13 +26,44 @@ a claim of failure. No part of the target is dropped.
 | Area | Current path and evidence | Remaining acceptance work |
 | --- | --- | --- |
 | Intake and source evidence | FastAPI upload, idempotency, PDF validation, immutable file digest, page text, previews, page-specific OCR and extraction cache. Protected or corrupt files require replacement. Repeated headers and mixed documents are held in tested cases. | Rotated/blurred scans, preprocessing, coordinates and item-level provenance on scans. Separate multiple attachments, detect novel/multi-invoice layouts, validate grouped figures and mixed confidence. Split document storage behind a versioned interface. |
-| Procurement and tenancy | CSV/XLSX register, prior spend, validation, import before first approval, invoice-time snapshot, deterministic supplier/PO/product checks. | Per-row import report; separate vendor, order, prior-invoice and item endpoints. Organisational IDs and constraints, dated eligibility, tax IDs, profiles, aliases with evidence and multi-order allocation. |
+| Procurement and tenancy | CSV/XLSX register, prior spend, validation, import before first approval, per-company tolerance and register, invoice-time snapshot, deterministic supplier/PO/product checks. | Per-row import report; separate vendor, order, prior-invoice and item endpoints. Dated eligibility, tax IDs, profiles, aliases with evidence and multi-order allocation. |
 | Financial controls | Decimal, line/net limits, separate and inclusive tax, price boundaries, duplicate/revision holds, component maths, authority threshold and change flags. Checks carry stable IDs for mapped observations, policy version, source and evaluation time. Numeric comparisons include values in selected rules. | Not 30 independently evaluated checks. Split composite identity, status, vendor association, cumulative quantities, revisions and totals into explicit controls. Emit SKIPPED and dependencies, units, field locations and reason on every path. Complete currency profiles, discounts, charges, negative documents, bank master verification and reviewer limits. Never backfill evidence not observed. |
-| Durability and recovery | SQLAlchemy transactions, database jobs/cache/outbox, stale-attempt fence, manual retry for technical errors, recorded event cursor, locked recheck and rollback. Outbox retries retain the event ID. | Current jobs and procurement are JSON in SQL, PDFs are blobs. Migrate with Alembic to organisation-scoped relational tables, NUMERIC, constraints, JSONB where useful and an allocation journal. Add ordered line locks, persistent graph interrupts/checkpoints, worker liveness, retry budgets and backoff. Complete outage and restart drills. Delivery is at-least-once, not exactly-once. |
+| Durability and recovery | SQLAlchemy transactions, database jobs/cache/outbox, stale-attempt fence, manual retry for technical errors, recorded event cursor, locked recheck and rollback. Outbox retries retain the event ID. | Current jobs and procurement are JSON in SQL, PDFs are blobs. Alembic scopes legacy rows, members and numeric allocations. Normalise the remaining line, field, policy and task bodies. Independently reconcile opening balances and enforce journal immutability. Add ordered line locks, persistent graph interrupts/checkpoints, worker liveness, retry budgets and backoff. Complete outage and restart drills. Delivery is at-least-once, not exactly-once. |
 | AI and retrieval | Template + Tesseract; optional schema-validated adapters; candidate ranking and local policy advice. Cache keys include extractor configuration. Offline timeouts, malformed output and misleading advice tested with doubles. | Verify current provider contracts before live use. Unknown layouts, strict source grounding, redaction, confidence routing, calibrated vendor filters, pgvector and advisory matching remain incomplete or unverified. Versioned policy/contract ingestion, access filtering, dated citations and retrieval evaluation remain open. No model may authorise an allocation. |
-| API, access and operator UI | Eight React views, PDF previews, evidence, events, policy replay, queue, review notes, corrected fields, metrics and demo keys. Browser exercised a source hold and a correction. | List/filter/detail and analytics resource contracts, error examples and pagination; real identities, least-privilege roles, maker-checker, tenant scoping of documents/events/cache/outbox, append-only audit and four-eyes limits. Complete accessible three-pane UI, raster highlights, keyboard and mobile checks and requested component/PDF stack. Demo auth is not production identity. |
+| API, access and operator UI | Eight React views, PDF previews, evidence, events, policy replay, queue, review notes, corrected fields, metrics, scoped documents, events, caches, outbox and per-person correction history. Browser exercised independent review and a company switch. | List/filter/detail and analytics resource contracts, error examples and pagination; identity enrolment, revocation and rotation, finer read permissions, database-enforced scope and tamper-resistant audit. Complete accessible three-pane UI, raster highlights, keyboard and mobile checks and requested component/PDF stack. Demo auth is not production identity. |
 | Operations and analytics | Optional notification adapter and inactive mailbox workflow template. Historical amount check, risk priority, draft clarification, simple terms, counters and read-only policy replay. | End-to-end synthetic attachment IDs, mailbox, n8n, reminders, daily reports, risk frequency, discount lifecycle and SLA queues, feedback dataset, local accounting simulation, exception analytics, privacy-aware tracing and metric aggregation. Never send or execute payments. |
 | Evaluation and delivery | Pytest, Hypothesis, two engines, Chromium, Ruff, production frontend build, local 16-document regression and test references. CI and Compose definitions exist. | Finish every partial/planned row, verify CI and Compose, perform clean-install rehearsal, run both company profiles and record demo. Held-out evaluation, false approval, extraction/PO accuracy, review, calls avoided, cost and cold/warm latency per route remain open. Report estimates separately. |
+
+### Company review contract (T106–T109)
+
+In the optional `--teams` exercise, every API request needs the individual
+`X-Workspace-Key`. The server derives the organisation from that key. The overview
+returns the current user, role and INR gross ceiling, never a key. Document bytes,
+previews, event streams and trace reads check the same scope as invoice detail.
+A foreign processing ID behaves like a missing one (404). Global counters and a
+shared notification URL are not exposed in this mode. Each organisation starts
+with a separate 2% policy; the T107 fixture changes only North to 5%.
+
+1. GET invoice detail. Examine `can_sign`, `within_limit` and `review_revision`.
+2. POST to `/api/v1/reviews/{id}/correct` with a note, revision and corrected
+   data or PO. Staff cannot change and approve in a single request. Save and
+   recheck without posting. The submitter and every editor are excluded from
+   signing. A clarification logs a question, not an edit or a sent email.
+3. An independent reviewer reopens the task and submits a fresh note and the
+   revision they read to `approve` or `reject`. An approval also checks the
+   stored gross amount in INR and all mandatory controls. Non-INR, missing or
+   over-limit amounts cannot be manually approved in this synthetic profile.
+   The high-value rule still requires a manager. Rejection does not spend.
+4. Example named decision body: `{"note":"Matched corrected count to the original PDF","revision":1}`.
+   The response is a JSON status string. A missing or stale revision gives 409:
+   read the new evidence before resubmitting. 403 means no authority. 422 means
+   invalid input; it is not a financial rejection. Inspect `prior_reviews` in
+   the trace to see actor, role, ceiling and policy at decision time.
+
+The startup directory is a local simulation, not enterprise SSO. Access is
+application-enforced, not database row-level security. Each company shares
+read visibility internally. Manager rule changes and auto-approval are not a
+second review of every invoice. The audit journal is not protected from a DB admin.
 
 ## API examples
 
@@ -69,7 +100,7 @@ curl -i -X POST "$api/invoices/$id/reprocess"
 Expect 202 with the same ID and QUEUED. Expect 409 for an invoice already
 approved, in review, rejected, still processing or needing a replacement file.
 An unknown ID returns 404. A configured missing workspace key yields 401;
-an invalid manager key on retry yields 403. An amount discrepancy is a review,
+an invalid shared manager key on retry yields 403 in demo mode. An amount discrepancy is a review,
 not a retry. A review requires a note, e.g. on a held synthetic document:
 
 ```bash
@@ -81,10 +112,10 @@ not reopened through the technical retry button.
 
 ## Five-day delivery sequence — work remaining, not a completion forecast
 
-1. **Ledger and identities.** Establish organisation-scoped migrations, seeded
-   opening balances and an immutable allocation journal. Reconcile remaining
-   quantities and values before switching reads. Prove tenant and reviewer separation
-   with T106–T109; keep SQLite demo and PostgreSQL CI operational.
+1. **Ledger and identities.** T106–T109 exercise the two-company demo. Continue
+   normalising the ledger, reconcile opening balances with allocations before
+   switching balance reads, add tamper resistance, and replace the demo key
+   directory with managed identities. Keep both stores operational.
 2. **Documents and decisions.** Complete routing, OCR evidence, remaining financial
    controls and product/date filters. Add checkpointed graph resumption and
    policy citations. Exercise disagreements, degraded scans and cross-PO cases.

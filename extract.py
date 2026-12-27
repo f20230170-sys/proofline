@@ -66,7 +66,7 @@ TEMPLATE_VERSION = "labels-v5"
 
 
 def cache_key(digest: str) -> str:
-    """Version the evidence, not the decision. One local workspace per database."""
+    """Version the evidence, not the decision. The cache primary key also includes the organisation."""
     config = dict(
         document=digest,
         preprocessing=PREPROCESS_VERSION,
