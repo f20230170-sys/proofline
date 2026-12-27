@@ -1,5 +1,6 @@
 import os
 import sys
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
@@ -53,6 +54,13 @@ with sync_playwright() as pw:
     page.get_by_placeholder("Required justification").wait_for()
     page.get_by_role("button", name="Review queue").first.click()
     page.get_by_text("INV-506", exact=True).wait_for()
+    banner = page.get_by_role("region", name="Review deadlines")
+    expect(banner).to_contain_text("due within 24h")
+    expect(banner).to_contain_text("No active discounts in open reviews")
+    expect(page.get_by_role("columnheader", name="Review by · IST")).to_be_visible()
+    expect(page.locator("tr").filter(has_text="INV-506")).to_contain_text(
+        "48h review target"
+    )
     page.get_by_text("Overview", exact=True).first.click()
     page.wait_for_timeout(600)
     page.screenshot(path="/tmp/overview.png")
@@ -149,4 +157,30 @@ with sync_playwright() as pw:
     assert receipt.evaluate("(el) => el.scrollWidth <= el.clientWidth")
     receipt.get_by_role("button", name="Inspect file 1: repeated.pdf").click()
     expect(page.get_by_role("heading", name="repeated.pdf")).to_be_visible()
+    # Move a clock-relative synthetic invoice into review regardless of demo day.
+    page.get_by_role("button", name="Process invoice").first.click()
+    today = datetime.now(timezone(timedelta(hours=5, minutes=30))).date()
+    held = pdf(
+        v="V006",
+        no="TIMING-42",
+        po="PO-606",
+        items=["BOX | Shipping box | 5 | 120 | 600"],
+        net=600,
+        day=str(today),
+        terms="1.5%/10, Net 30",
+    )
+    page.locator('input[type="file"][accept=".pdf"]').set_input_files(
+        {"name": "terms.pdf", "mimeType": "application/pdf", "buffer": held}
+    )
+    expect(page.get_by_text("Potential saving: INR 10.62", exact=False)).to_be_visible()
+    page.get_by_text("Supplier frequency", exact=False).first.click()
+    expect(
+        page.get_by_text("Need at least 8 prior invoices", exact=False)
+    ).to_be_visible()
+    page.get_by_role("button", name="Review queue").first.click()
+    expect(banner).to_contain_text("INR 10.62")
+    expect(page.locator("tr").filter(has_text="TIMING-42")).to_contain_text(
+        "1.5% of gross INR 708.00"
+    )
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
     browser.close()

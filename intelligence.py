@@ -2,8 +2,6 @@
 
 import os
 import statistics
-from datetime import date, timedelta
-from decimal import Decimal
 from functools import lru_cache
 
 from rapidfuzz.fuzz import token_set_ratio
@@ -110,7 +108,6 @@ def insights(ex, decision, hist):
     d = ex["data"]
     alerts = []
     guidance = []
-    terms = {}
     previous = [
         float(num(h["total"]))
         for h in hist
@@ -140,21 +137,10 @@ def insights(ex, decision, hist):
             best = max(POLICIES, key=lambda p: token_set_ratio(ch["label"], p[1]))
             if best[1] == ch["label"] and best not in guidance:
                 guidance.append(best)
-    if d["terms"] == "2/10 Net 30":
-        try:
-            day = date.fromisoformat(d["date"])
-            terms = {
-                "due": str(day + timedelta(days=30)),
-                "deadline": str(day + timedelta(days=10)),
-                "potential": str(round(num(d["total"]) * Decimal(".02"), 2)),
-            }
-        except ValueError:
-            pass
     return dict(
         alerts=alerts,
         priority=min(
             100, len(alerts) * 20 + 10 * sum(not c["ok"] for c in decision["checks"])
         ),
         guidance=guidance,
-        terms=terms,
     )

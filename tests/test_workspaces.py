@@ -398,3 +398,71 @@ def test_email_scope(team):
         == "APPROVED"
     )
     assert team("maya", "GET", "invoices/" + a["id"], "south").status_code == 404
+
+
+def test_frequency_scope(team, store, monkeypatch):
+    from types import SimpleNamespace
+
+    from generate import pdf
+
+    def add(number, days, org="north"):
+        when = 1_800_000_000 - days * 86400
+        with monkeypatch.context() as patch:
+            patch.setattr(app, "time", SimpleNamespace(time=lambda: when))
+            blob = pdf(
+                v="V006",
+                no=number,
+                po="PO-606",
+                items=["BOX | Shipping box | 1 | 100 | 100"],
+                net=100,
+            )
+            result = team(
+                "maya", "POST", "invoices", org, files={"file": ("box.pdf", blob)}
+            )
+            assert result.status_code == 202
+            app.process(app.claim())
+            row = lookup(team, result.json()["id"], org=org)
+            assert row["status"] == "APPROVED", row["reason"]
+            return row
+
+    for k in range(8):
+        add(f"HIST-{k}", 8 + 7 * k)
+    for k in [2, 1]:
+        add(f"RECENT-{k}", k)
+    one = add("NEW", 0)
+    other = add("NEW", 0, "south")
+    assert one["frequency"]["flagged"] and not other["frequency"]["flagged"]
+    assert other["frequency"]["baseline"] == 0
+    assert "Unusual invoice frequency" in one["alerts"]
+    assert one["priority"] > other["priority"]
+    assert one["checks"][-1]["rule"] == "R30"
+    assert all(check["ok"] for check in one["checks"])
+    assert len(one["alloc"]) == 1
+    assert lookup(team, one["id"])["frequency"] == one["frequency"]
+
+
+def test_queue_tenant_totals(team, monkeypatch):
+    from datetime import datetime, timezone
+
+    import operations
+
+    monkeypatch.setattr(
+        operations,
+        "now",
+        lambda: datetime(2026, 12, 22, 18, 29, 59, tzinfo=timezone.utc),
+    )
+    job = submit(team, 7)
+    app.process(app.claim())
+    detail = lookup(team, job)
+    assert detail["status"] == "REVIEW"
+    north = team("maya", "GET", "overview").json()
+    south = team("maya", "GET", "overview", "south").json()
+    assert north["operations"]["order"] == [job]
+    assert north["operations"]["active_by_currency"] == {
+        "INR": detail["terms"]["potential"]
+    }
+    assert north["jobs"][0]["review_clock"] == detail["review_clock"]
+    assert (
+        south["operations"]["order"] == []
+        and south["operations"]["active_by_currency"] == {}
+    )

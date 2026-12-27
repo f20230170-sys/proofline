@@ -173,6 +173,7 @@ def pdf(
     total=None,
     vendor_name=None,
     line_orders=False,
+    terms="2/10 Net 30",
 ):
     vendor = next((r[1] for r in rows if r[0] == v), v)
     if vendor_name is not None:
@@ -227,7 +228,8 @@ def pdf(
     ) + [f"Total: {total if total is not None else net + tax:.2f}"]
     for i, val in enumerate(vals):
         line(310, 540 + 33 * i, val, 15, True, color)
-    line(38, 742, "Terms: 2/10 Net 30")
+    if terms:
+        line(38, 742, f"Terms: {terms}")
     line(
         38,
         797,

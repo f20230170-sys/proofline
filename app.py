@@ -23,6 +23,7 @@ from prometheus_client import Counter, generate_latest
 from sqlalchemy import bindparam, create_engine, event, text
 
 import intake
+import operations
 from access import LOCAL, authenticate, current, load_directory
 from evidence import stamp_checks
 from extract import InvalidDocument, Invoice, cache_key, extract
@@ -543,6 +544,12 @@ def final(c, r, ex, action=None):
     if action:
         record_action(c, r)
     stamp_checks(r, time.time())
+    # Advisory only, after all posting and reviewer controls. Persist the
+    # supplier comparison, not a financial exception or a time-sensitive sum.
+    r["frequency"] = operations.frequency(r, past)
+    if r["frequency"] and r["frequency"]["flagged"]:
+        r["alerts"].append("Unusual invoice frequency")
+        r["priority"] = min(100, r["priority"] + 20)
     trace(r, "Checks completed • " + r["status"])
     r["finished"] = time.time()
     put(c, r)
@@ -687,7 +694,10 @@ def metrics():
 def overview():
     with db.begin() as c:
         items = []
-        for r in jobs(c):
+        scoped = jobs(c)
+        summary = operations.queue(scoped, operations.now())
+        projected = summary.pop("by_job")
+        for r in scoped:
             e = r.get("ex", {})
             d = e.get("data", {})
             items.append(
@@ -713,12 +723,15 @@ def overview():
                     method=e.get("method"),
                     cached=e.get("cached", False),
                     priority=r.get("priority", 0),
+                    frequency=r.get("frequency"),
+                    **projected[r["id"]],
                     fails=[a["label"] for a in r["checks"] if not a["ok"]],
                 )
             )
         return dict(
             access=current.get().model_dump(),
             jobs=items,
+            operations=summary,
             pos=lines(c),
             rules=settings(c),
             samples=sorted(p.name for p in root.glob("*.pdf")),
@@ -759,7 +772,8 @@ def detail(i: str):
         r = read(c, i)
     fields = r.get("ex", {}).get("data") or {}
     return dict(
-        {k: v for k, v in r.items() if k not in ("history", "snapshot")},
+        {k: v for k, v in r.items() if k not in ("history", "snapshot", "terms")},
+        **operations.project(r, operations.now()),
         review_revision=len(r["reviews"]),
         within_limit=current.get().within_limit(
             num(fields.get("total")), fields.get("currency")

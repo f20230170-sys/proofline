@@ -522,3 +522,15 @@ header:has(.staff) { flex-wrap: wrap; }
   padding: 0;
   flex-wrap: wrap;
 }
+
+.queue-summary h3 { margin: 0; }
+.queue-summary .estimate { margin: 12px 0 2px; }
+.deadline-cell { min-width: 210px; max-width: 290px; }
+.timing { line-height: 1.55; font-size: 13px; margin: 8px 0; overflow-wrap: anywhere; }
+.timing:empty { display: none; }
+.timing .estimate { margin-top: 4px; }
+.estimate { color: #116550; font-weight: 600; font-variant-numeric: tabular-nums; }
+.timing-overdue { color: #9d393a; }
+.timing-soon { color: #884b09; }
+.volume { margin: 8px 0; font-size: 13px; }
+.volume summary { color: #145e4b; cursor: pointer; font-weight: 600; }
