@@ -543,6 +543,10 @@ def final(c, r, ex, action=None):
         i=uuid.uuid4().hex,
         b=json.dumps({k: r[k] for k in ["id", "status", "po", "reason"]}),
     )
+
+
+def record_committed_decision(r):
+    """Count acknowledged commits only. The durable audit remains authoritative."""
     try:
         count.labels(r["status"]).inc()
     except Exception:
@@ -555,6 +559,7 @@ def finish(s):
         lock(c)
         r = owned(c, s)
         final(c, r, s["ex"])
+    record_committed_decision(r)
     return {}
 
 
@@ -961,7 +966,8 @@ def review(i: str, action: str, body: dict, x_manager_key: str = Header("")):
             r["verified"] = True
         r["reviews"][-1]["corrected"] = r["ex"]["data"].copy()
         final(c, r, r["ex"], action)
-        return r["status"]
+    record_committed_decision(r)
+    return r["status"]
 
 
 @api.post("/procurement/import")
