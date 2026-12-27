@@ -1,5 +1,89 @@
 # Engineering handoff
 
+## Continue here — implementation handoff for the next session
+
+Read this section first, then [AGENTS.md](../AGENTS.md), [the audit](AUDIT.md), [the scenario matrix](test-plan.csv) and [setup instructions](../README.md). The older entries below are historical. Keep the full target scope. Start implementing the first unfinished milestone immediately when asked to continue. Do not rebuild Proofline from scratch.
+
+### Find the correct code
+
+- Repository [f20230170-sys/proofline](https://github.com/f20230170-sys/proofline). At handoff, [PR #1](https://github.com/f20230170-sys/proofline/pull/1) was open and draft on `feature/ledger-guardrails`. Its application snapshot was `7c17b6c`. The older `main` at `c07a4d7` lacks these changes.
+- Check the PR state and latest SHA on GitHub first. While open, use its current head. If merged, start from updated main. Preserve uncommitted changes and never reset a user's working tree. When a connector is the only access, fetch files at the resolved SHA. Do not assume a previous chat's temporary directories still exist.
+- Latest independently reproduced application baseline at [7c17b6c](https://github.com/f20230170-sys/proofline/commit/7c17b6c69448abe9cb3a9a3358829e4681e03d3b) — 125 pytest cases passed separately on SQLite and disposable PostgreSQL 16. The two JUnit reports passed the evidence checker with 97/116 passed, 3 partial, 16 planned. Ruff and production web build passed. [Actions run 5](https://github.com/f20230170-sys/proofline/actions/runs/52045434048) also passed browser and Docker build steps. A Compose startup and live email/provider run still need verification.
+- Offline benchmark matched 16/16 known synthetic cases, with 8 reviews and 0 false approvals among 9 expected non-approvals. This does not measure unseen-layout accuracy. Earlier 114-test and 93-scenario figures refer to the prior increment. Latest Mac verification is pending. No reliable overall project percentage is available.
+- The user has a short deadline and wants the full architecture. Prefer working vertical changes, tests, concise updates and a runnable demo after each milestone. Continue unblocked tasks if an integration is unavailable. Do not invent benchmark numbers, silently remove requirements or claim that mocks prove production behaviour.
+
+### First implementation milestone — unfamiliar PDFs
+
+Start with T005, T006, T026 and T100. Inspect `extract.py` (read_pdf, template, source_holds, cache_key, extract), `evidence.py`, `rules.py`, `app.py`, `generate.py`, `tests/test_intake.py` and `tests/test_evidence.py`. Write failing tests first. Build new synthetic PDFs with independent layouts and known labels. Avoid branching on filenames, fixture IDs or vendor-specific totals. Keep an untouched evaluation split separate from development fixtures.
+
+| ID | Acceptance evidence |
+| --- | --- |
+| T005 | Rotate raster-only pages 90, 180 and 270 degrees. Assert correct critical fields and page references after recovery, or explicit review if uncertain. Do not rely only on PDF rotation metadata. |
+| T006 | Degrade a scanned amount and identifier. Verify uncertain readings produce a reasoned hold with no allocation. Test both readable OCR and severe degradation. |
+| T026 | Parse unambiguous Indian and Western grouping using Decimal, preserve the original string and test sign, scale and malformed separators. Route ambiguous values to review. Never strip punctuation blindly. |
+| T100 | Move columns and labels, change totals and remove one mandatory field on a familiar layout. Invalidate stale templates and cached output. Prove fallback or review without guessing. |
+
+For all four, retain source page, raw text, extraction route, warnings and available coordinates. Increment extraction cache version when semantics change. A fallback may resolve an OCR reading but must never clear a conflicting financial or bank-change hold. Verify the reviewer sees the cause and the ledger remains unchanged on failure.
+
+### Remaining work queue — acceptance checks
+
+Complete batches in order where practical. Keep a scenario partial if any material behaviour remains unverified. The three partial rows at this baseline are T085, T087 and T116.
+
+| Batch | ID | Acceptance evidence |
+| --- | --- | --- |
+| Identity | T031 | Match supplier abbreviations only with corroborating stable identifiers. Include a near-name collision and an unrelated company. |
+| Identity | T032 | Extend register, import, invoice schema and evidence for synthetic tax identifiers. A conflicting identifier forces review despite name similarity. Keep old imports compatible. |
+| Allocation | T043 | Test one invoice spanning two POs. Verify unique allocations under one transaction with stable locking and rollback, or explicit unsupported-case review with no partial spend. Preserve atomicity and organisation scope. |
+| AI routing | T082 | Test confidence around an evidence-based threshold with deterministic provider doubles. Low confidence escalates. Record the reason and fallback outcome. No arbitrary confidence claim. |
+| AI routing | T083 | Supply contradictory model advice. An exact identifier conflict or unresolved ambiguity wins over model confidence. No automated posting. |
+| Recovery | T085 | Reproduce a real database interruption on an isolated disposable service, then retry after recovery. Assert no partial posting, at most one allocation and correct outbox state. The existing insert-failure test is narrower. |
+| Intake | T010 | Exercise a synthetic multipart email with two PDFs plus a non-PDF. Verify independent jobs and outcomes, stable attachment identity and clear errors. |
+| Intake | T087 | Replay the same email through the intake boundary, including a timeout after acceptance. One job per attachment per workspace, no duplicate spend. Test equal filenames. |
+| Intake | T094 | Batch upload good, invalid and duplicate files together. Present each result and preserve successful siblings when one fails. |
+| Operations | T098 | Detect unusual invoice frequency against vendor history, using a fixed time window and minimum sample size. Test cold start, boundaries and cross-company isolation. |
+| Operations | T110 | Prioritise impending deadlines with a fixed clock. Exercise overdue and missing dates, timezone boundaries and ties without changing financial decisions. |
+| Operations | T111 | Parse supported early-payment terms. Verify amount basis, currency rounding, eligibility and last qualifying day. Surface potential savings only. |
+| Operations | T112 | Test the first expired day and invalid terms. Exclude expired savings from active totals. |
+| Evaluation | T114 | Use a fixed held-out set and a deliberately degraded candidate. Block promotion when quality or false-approval limits regress. Compare like-for-like model configurations and publish denominators. |
+| Privacy | T116 | Inject synthetic canaries into PDF text, notes, headers, model failures and identifiers. Check exported logs, traces, provider payload minimisation and error messages. Preserve authorised internal evidence separately. |
+
+### Work beyond the 116 scenarios
+
+1. **Ledger and controls.** Follow the reconciliation notes below in parallel with document work where independent. Reconcile prior spend, opening quantities and numeric allocations against balances before switching reads. Test migrations twice on fresh and legacy stores. Preserve stale-review fencing, maker/checker separation, workspace isolation, duplicate protection, aggregate and per-line caps. Finish all 30 rule outputs with version, dependencies, SKIPPED reasons, values, units and evidence. Cover charges, discounts, revisions, currency and changed payment details.
+2. **AI and retrieval.** Validate current provider contracts, configure adapters and optional embeddings, test offline failures, then benchmark with authorised credentials if available. Use SQL and exact identity first, then fuzzy and semantic candidates. Jev is advisory. Add versioned policy retrieval with dated clauses and citations. Keep deterministic authorisation. Do not hardcode secrets or send real invoices to external services.
+3. **Recovery and integrations.** Finish native persistent graph resumption, retry budgets and worker liveness. Verify outbox deduplication, local n8n intake, mock accounting destination, draft notifications, reminders and summaries. Keep real communications and payments disabled. Add redacted telemetry and aggregate worker metrics.
+4. **Operator experience.** Complete role-aware endpoints, traceability of corrections, filters, API errors, accessible side-by-side document evidence, review deadlines, policy replay and exception analytics. Verify two company profiles, keyboard navigation and mobile layout. See the audit table for further acceptance gaps.
+5. **Evaluation and release.** Compare generative baseline, Jev hybrid and optimised routing on the same labelled unseen documents with identical financial rules. Report critical-field and PO accuracy, false approvals with denominators, review rate, provider calls, cold/warm latency and measured or explicitly estimated cost. Rehearse clean startup, both browser flows and Compose. Prepare the five-minute demo, four edge cases, limitations and interview notes. Preserve the offline path.
+
+### Verification loop and update contract
+
+Use Python 3.12, Node 24 and Tesseract English. Follow README setup. From the repository root, with a development virtual environment activated, run the relevant tests first, then the full suite.
+
+```bash
+unset OPENAI_API_KEY TYPESAFE_API_KEY EMBEDDINGS NOTIFY_URL EXTERNAL_WORKER
+unset WORKSPACE_KEY MANAGER_KEY PROOFLINE_ACCESS_FILE TEST_DATABASE_URL DATABASE_URL
+export LANGSMITH_TRACING=false LANGCHAIN_TRACING_V2=false
+python -m pip install -r requirements-dev.txt
+python -m pytest -q --junitxml=/tmp/proof-sql.xml
+python tests/check_plan.py /tmp/proof-sql.xml
+python benchmark.py
+ruff check *.py migrations tests
+(cd web && npm ci && npm run build)
+```
+
+For PostgreSQL use a newly created disposable database ending in `_test`. Fixtures truncate tables. Never point the tests at a personal or shared ledger.
+
+```bash
+TEST_DATABASE_URL="${PROOF_DISPOSABLE_TEST_URL:?set a disposable PostgreSQL URL}" python -m pytest -q --junitxml=/tmp/proof-pg.xml
+python tests/check_plan.py /tmp/proof-sql.xml /tmp/proof-pg.xml
+```
+
+For browser checks run `bash run.sh --demo` on a fresh ledger. From another terminal with the venv active run `BASE_URL=http://127.0.0.1:8000 python tests/browser.py`. Stop the server before `bash run.sh --teams`. Use the printed access-file path with the teams test described below. Never print credentials. Verify the API, worker and persistent ledger together before claiming Compose runtime success.
+
+After each working increment, update docs/test-plan.csv with real fixture names, test node IDs and honest statuses. check_plan.py verifies evidence links, not assertion quality. Inspect the actual assertions. Add a dated progress entry directly below this handoff with tested commit, code changes, run counts, remaining blockers and next task. Keep regression failures visible. The latest dated entry and current code take precedence over the historical baseline. Respect the user's GitHub authorisation and keep the draft unmerged unless asked. Avoid changing unrelated code or overwriting later commits.
+
+---
+
 ## Company workspaces and independent review — second local increment
 
 **Verified on this development runner:** Python 3.12, SQLite and disposable
