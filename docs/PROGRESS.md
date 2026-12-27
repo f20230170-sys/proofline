@@ -6,15 +6,15 @@ Read this section first, then [AGENTS.md](../AGENTS.md), [the audit](AUDIT.md), 
 
 ### Find the correct code
 
-- Repository [f20230170-sys/proofline](https://github.com/f20230170-sys/proofline). At handoff, [PR #1](https://github.com/f20230170-sys/proofline/pull/1) was open and draft on `feature/ledger-guardrails`. Tested supplier and order code: [6b6132b8](https://github.com/f20230170-sys/proofline/commit/6b6132b8bda01f9823f6d7c4921d97adfca824eb). Resolve the actual branch head before editing; this entry is a documentation-only child. The pre-PR main is not the development baseline.
+- Repository [f20230170-sys/proofline](https://github.com/f20230170-sys/proofline). At handoff, [PR #1](https://github.com/f20230170-sys/proofline/pull/1) was open and draft on `feature/ledger-guardrails`. Tested routing code: [470af9e2](https://github.com/f20230170-sys/proofline/commit/470af9e2a32c22ddc636b7b17c44dbaf63b91a7e). Resolve the actual branch head before editing; this entry is a documentation-only child. The pre-PR main is not the development baseline.
 - Check the PR state and latest SHA on GitHub first. While open, use its current head. If merged, start from updated main. Preserve uncommitted changes and never reset a user's working tree. When a connector is the only access, fetch files at the resolved SHA. Do not assume a previous chat's temporary directories still exist.
-- Latest local verification: 193 tests on SQLite and 193 on disposable PostgreSQL. The plan has 104/116 passed, 3 partial and 9 planned. See the latest dated entry for commands, browser checks and limits. Earlier figures and hosted checks below refer to older commits.
+- Latest local verification: 215 tests on SQLite and 215 on disposable PostgreSQL. The plan has 106/116 passed, 3 partial and 7 planned. See the latest dated entry for commands, browser checks and limits. Earlier figures and hosted checks below refer to older commits.
 - Offline benchmark matched 16/16 known synthetic cases, with 8 reviews and 0 false approvals among 9 expected non-approvals. This does not measure unseen-layout accuracy. Earlier 114-test and 93-scenario figures refer to the prior increment. Latest Mac verification is pending. No reliable overall project percentage is available.
 - The user has a short deadline and wants the full architecture. Prefer working vertical changes, tests, concise updates and a runnable demo after each milestone. Continue unblocked tasks if an integration is unavailable. Do not invent benchmark numbers, silently remove requirements or claim that mocks prove production behaviour.
 
 ### Unfamiliar PDFs — implemented; see verification entry below
 
-T005, T006, T026 and T100 now have regression coverage. T031, T032 and T043 are implemented in the next dated increment. **Next: T082 and T083** (routing), with ledger reconciliation and the remaining financial controls still required. For extraction regressions: Inspect `extract.py` (read_pdf, source_holds, cache_key, extract), `page_reader.py`, `invoice_layout.py`, `evidence.py`, `rules.py`, `app.py`, `generate.py`, `tests/test_intake.py` and `tests/test_evidence.py`. Write failing tests first. Build new synthetic PDFs with independent layouts and known labels. Avoid branching on filenames, fixture IDs or vendor-specific totals. Keep an untouched evaluation split separate from development fixtures.
+T005, T006, T026 and T100 now have regression coverage. T031, T032 and T043 are implemented in the next dated increment. T082 and T083 are verified with offline doubles. **Next: T085** (real interruption of a disposable database). Continue reconciliation and outstanding controls as well. For extraction regressions: Inspect `extract.py` (read_pdf, source_holds, cache_key, extract), `page_reader.py`, `invoice_layout.py`, `evidence.py`, `rules.py`, `app.py`, `generate.py`, `tests/test_intake.py` and `tests/test_evidence.py`. Write failing tests first. Build new synthetic PDFs with independent layouts and known labels. Avoid branching on filenames, fixture IDs or vendor-specific totals. Keep an untouched evaluation split separate from development fixtures.
 
 | ID | Acceptance evidence |
 | --- | --- |
@@ -34,8 +34,8 @@ Complete batches in order where practical. Keep a scenario partial if any materi
 | Identity (verified) | T031 | Passed: original vendor or tax identifier required for a unique abbreviation. Name collision, unrelated company, OCR substitution and edited corroborator exercised. |
 | Identity (verified) | T032 | Passed: compatible legacy and extended CSV/XLSX, tax token conflict and evidence through recheck. No tax authority lookup. |
 | Allocation (verified) | T043 | Passed: explicit PO per item, two orders in one transaction, reversed race, second posting failure, retry, cross-company separation and no partial spend. |
-| AI routing | T082 | Test confidence around an evidence-based threshold with deterministic provider doubles. Low confidence escalates. Record the reason and fallback outcome. No arbitrary confidence claim. |
-| AI routing | T083 | Supply contradictory model advice. An exact identifier conflict or unresolved ambiguity wins over model confidence. No automated posting. |
+| AI routing (verified offline) | T082 | Passed: field-by-field evidence boundary, OCR floors, explicit reasons, early stop, timeout, bounded fallback and no-key review. See tests/test_routing.py. |
+| AI routing (verified offline) | T083 | Passed: document and provider conflicts, supplier identity, exact PO ties, advisory contradiction and locked recheck. No model-only posting. |
 | Recovery | T085 | Reproduce a real database interruption on an isolated disposable service, then retry after recovery. Assert no partial posting, at most one allocation and correct outbox state. The existing insert-failure test is narrower. |
 | Intake | T010 | Exercise a synthetic multipart email with two PDFs plus a non-PDF. Verify independent jobs and outcomes, stable attachment identity and clear errors. |
 | Intake | T087 | Replay the same email through the intake boundary, including a timeout after acceptance. One job per attachment per workspace, no duplicate spend. Test equal filenames. |
@@ -83,6 +83,32 @@ For browser checks run `bash run.sh --demo` on a fresh ledger. From another term
 After each working increment, update docs/test-plan.csv with real fixture names, test node IDs and honest statuses. check_plan.py verifies evidence links, not assertion quality. Inspect the actual assertions. Add a dated progress entry directly below this handoff with tested commit, code changes, run counts, remaining blockers and next task. Keep regression failures visible. The latest dated entry and current code take precedence over the historical baseline. Respect the user's GitHub authorisation and keep the draft unmerged unless asked. Avoid changing unrelated code or overwriting later commits.
 
 ---
+
+
+## 2026-12-27 — Evidence-based escalation and conflicting advice (T082, T083)
+
+[Verified application and tests at 470af9e2](https://github.com/f20230170-sys/proofline/commit/470af9e2a32c22ddc636b7b17c44dbaf63b91a7e). Draft PR #1 only. Development invoices, a seeded supplier register and offline doubles at the HTTP/reranking boundaries. No provider charges, outbound email, notification delivery or merge.
+
+- **T082.** `routing.py` compares the local reading and each proposal with labelled fields and line positions, not substrings. Decimal equivalents may agree; supplier IDs, reference numbers and SKUs do not fuzzy-match. A missing or weak field, layout warning or failed response costs at most one attempt per enabled stage. A complete, uncontested proposal stops further calls but never clears the human check. If credentials are absent, record the offline reason. Cache identity includes the policy. The trace and Extraction evidence panel show support counts, uncertain fields, stage outcomes and disagreements.
+- **Why all required fields?** In `test_labelled_threshold_sweep`, two acceptable readings (including equivalent grouping) stopped after the first double. All twelve labelled perturbations escalated. A count allowing a single unsupported field would stop 10/12, including a subtotal copied into the payable total. These are variants of **one development form**, not model accuracy. Existing OCR floors of 50 for separately checked vendor ID and 75 for other checked fields were boundary-tested, not fitted; a blur flag still holds. Do not tune them to rescue a Mac scan.
+- **T083.** Keep original money, identity and item rows. Neither fallback nor an approval note removes a reading conflict. A proposed date is only tentative; the independent comparison recognises a unique digital Bill date, not a delivery date. An unprinted suggestion blocks posting. No synthetic source geometry. Bounded order choices retain their original indices across reranking. Contradiction with the sole exact result, or between advisers, triggers review. A score cannot settle multiple eligible orders. Recheck live order evidence under lock. The ledger tests inspect remaining balances and allocations as well as status.
+- **Regression findings.** Tests exposed premature exit on incomplete output, model substitution for source facts, conflating an unrelated date with invoice date, and dependence on candidate sort order. Remaining constraints: no arbitrary-layout solver or calibrated live probability, no live contract or latency evidence, no general page-level grounding for missing values. Readings in conflict require a consistent replacement; uncertain OCR still requires the original. Keep the independent evaluation documents untouched.
+
+**Reproduction** (offline environment above; fresh isolated PostgreSQL 16.2, never an existing database):
+
+~~~bash
+python -m pytest -q tests/test_routing.py
+python -m pytest -q --junitxml=/tmp/route-sql.xml
+TEST_DATABASE_URL="${PROOF_DISPOSABLE_TEST_URL:?disposable database only}" python -m pytest -q --junitxml=/tmp/route-pg.xml
+python tests/check_plan.py /tmp/route-sql.xml /tmp/route-pg.xml
+python benchmark.py
+ruff check *.py migrations tests
+ruff format --check app.py extract.py invoice_layout.py rules.py routing.py tests/browser.py tests/test_routing.py
+(cd web && npm run build)
+~~~
+
+- **Verification:** 22 new routing tests. Python 3.12: **215 passed on SQLite and 215 on PostgreSQL** (one pytest plugin deprecation warning each). Both XML files validated **106 passed / 3 partial / 7 planned**. Offline regression **16/16**, 8 reviews, **0 false approvals out of 9 negative cases**. Ruff and frontend build passed with installed modules (large bundle warning). Local Chromium demo and team scripts passed on separate fresh databases, including the new reading explanation. Initial system launcher had no binary; used the installed headless Chromium via CHROMIUM. Mac, hosted CI, container build and paid integrations are not claimed here.
+- **Next:** T085. Stop an isolated disposable PostgreSQL process during a real posting attempt and restore it. From an independent connection inspect status, allocations, balances and outbox, reclaim the same request and verify exactly one result. Keep opening-balance reconciliation, model/provider verification, intake, SLA, monitoring, evaluation and demo work in scope.
 
 
 ## 2026-12-27 — Supplier identity and multi-order posting (T031, T032, T043)

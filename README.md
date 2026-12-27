@@ -167,6 +167,16 @@ If 08 is submitted while 07 is pending, it stays in review. Reject 07 and rechec
 - Real APIs for uploading, import, review, preview, events, rules, simulations and metrics. A file upload accepts Idempotency-Key. Reusing the same key with different bytes returns 409. Rechecking runs all rules again. The UI has no control to bypass insufficient balance.
 - Test register in samples/procurement.xlsx and its CSV equivalent. Import replaces the register before the first approval only. Use exact column order and the example statuses. Prices and prior values are net. Enter ungrouped decimal amounts and ISO dates.
 
+### When one field is uncertain (T082 and T083)
+
+In the invoice detail view, expand **Extraction evidence** inside Decision evidence. The count is how many required fields the original document supports at the right label or line, not an AI probability. A register match (R05) checks whether the supplier exists. It cannot repair a blurry ID on the scan (R01). Compare the highlighted ID with the original before deciding.
+
+- With no keys, an incomplete reading stays local and goes to review. A complete local reading still has to pass every applicable financial rule.
+- When configured, try the smaller reader once, then the fallback only for unresolved fields, disagreement or failure. The reader can stop early on corroboration, **not approve**. A proposed date is not original evidence. Unprinted dates and contradictory readings cannot be cleared with a note.
+- For an inferred order, a score cannot settle a tie or replace the exact SKU. Conflicting suggestions require review. Amounts, supplier identity and remaining limits are always rechecked without model authority.
+
+Offline reproduction: `python -m pytest -q tests/test_routing.py` uses synthetic provider responses. Inspect the OCR vendor case and the conflicting supplier case. The tests check for **no allocation**, not just a yellow badge.
+
 ### Decision evidence and recovery
 
 - Extra charges, bank-change language, conflicting source totals and non-invoice

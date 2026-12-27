@@ -80,8 +80,8 @@ T078,Retry same key,Return same job,Same key and content,Passed,tests/test_core.
 T079,Model offline,Review or retry,Simulated timeout,Passed,tests/test_intake.py::test_failed_provider
 T080,Jev offline,No probabilistic approval,02 mocked advice outage,Passed,tests/test_controls.py::test_advice_cannot_break_tie[adviser_unavailable]
 T081,Embedding model offline,Fallback,02 mocked embedding outage,Passed,tests/test_controls.py::test_advice_cannot_break_tie[embedding_unavailable]
-T082,Low confidence,Escalate,Planned: low confidence,Planned,
-T083,Models disagree,Review evidence,Planned: models disagree,Planned,
+T082,Low confidence,Escalate,14 labelled readings on one independently authored form; missing and uncertain fields through offline provider doubles,Passed,tests/test_routing.py::test_labelled_threshold_sweep
+T083,Models disagree,Review evidence,Conflicting supplier and order IDs and SKU; contradictory bounded PO suggestions leave ledger unchanged,Passed,tests/test_routing.py::test_disagreement_preserves_source
 T084,Incorrect semantic suggestion,Exact checks dominate,02 wrong candidate (mock),Passed,tests/test_controls.py::test_advice_cannot_break_tie[wrong_suggestion]
 T085,Database offline,No committed approval,Outbox insert failure only; not a database outage,Partial,tests/test_evidence.py::test_transaction_rollback
 T086,Worker stopped,Reclaim stale job,Expired lease with two attempts,Passed,tests/test_recovery.py::test_reclaim_in_flight
