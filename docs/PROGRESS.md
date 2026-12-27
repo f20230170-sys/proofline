@@ -6,15 +6,15 @@ Read this section first, then [AGENTS.md](../AGENTS.md), [the audit](AUDIT.md), 
 
 ### Find the correct code
 
-- Repository [f20230170-sys/proofline](https://github.com/f20230170-sys/proofline). At handoff, [PR #1](https://github.com/f20230170-sys/proofline/pull/1) was open and draft on `feature/ledger-guardrails`. Its application snapshot was `7c17b6c`. The older `main` at `c07a4d7` lacks these changes.
+- Repository [f20230170-sys/proofline](https://github.com/f20230170-sys/proofline). At handoff, [PR #1](https://github.com/f20230170-sys/proofline/pull/1) was open and draft on `feature/ledger-guardrails`. Tested supplier and order code: [6b6132b8](https://github.com/f20230170-sys/proofline/commit/6b6132b8bda01f9823f6d7c4921d97adfca824eb). Resolve the actual branch head before editing; this entry is a documentation-only child. The pre-PR main is not the development baseline.
 - Check the PR state and latest SHA on GitHub first. While open, use its current head. If merged, start from updated main. Preserve uncommitted changes and never reset a user's working tree. When a connector is the only access, fetch files at the resolved SHA. Do not assume a previous chat's temporary directories still exist.
-- Latest independently reproduced application baseline at [7c17b6c](https://github.com/f20230170-sys/proofline/commit/7c17b6c69448abe9cb3a9a3358829e4681e03d3b) — 125 pytest cases passed separately on SQLite and disposable PostgreSQL 16. The two JUnit reports passed the evidence checker with 97/116 passed, 3 partial, 16 planned. Ruff and production web build passed. [Actions run 5](https://github.com/f20230170-sys/proofline/actions/runs/52045434048) also passed browser and Docker build steps. A Compose startup and live email/provider run still need verification.
+- Latest local verification: 193 tests on SQLite and 193 on disposable PostgreSQL. The plan has 104/116 passed, 3 partial and 9 planned. See the latest dated entry for commands, browser checks and limits. Earlier figures and hosted checks below refer to older commits.
 - Offline benchmark matched 16/16 known synthetic cases, with 8 reviews and 0 false approvals among 9 expected non-approvals. This does not measure unseen-layout accuracy. Earlier 114-test and 93-scenario figures refer to the prior increment. Latest Mac verification is pending. No reliable overall project percentage is available.
 - The user has a short deadline and wants the full architecture. Prefer working vertical changes, tests, concise updates and a runnable demo after each milestone. Continue unblocked tasks if an integration is unavailable. Do not invent benchmark numbers, silently remove requirements or claim that mocks prove production behaviour.
 
 ### Unfamiliar PDFs — implemented; see verification entry below
 
-T005, T006, T026 and T100 are now exercised locally. **Next: T031, T032 and T043** (identity and allocation), followed by the remaining controls and queue. For extraction regressions: Inspect `extract.py` (read_pdf, source_holds, cache_key, extract), `page_reader.py`, `invoice_layout.py`, `evidence.py`, `rules.py`, `app.py`, `generate.py`, `tests/test_intake.py` and `tests/test_evidence.py`. Write failing tests first. Build new synthetic PDFs with independent layouts and known labels. Avoid branching on filenames, fixture IDs or vendor-specific totals. Keep an untouched evaluation split separate from development fixtures.
+T005, T006, T026 and T100 now have regression coverage. T031, T032 and T043 are implemented in the next dated increment. **Next: T082 and T083** (routing), with ledger reconciliation and the remaining financial controls still required. For extraction regressions: Inspect `extract.py` (read_pdf, source_holds, cache_key, extract), `page_reader.py`, `invoice_layout.py`, `evidence.py`, `rules.py`, `app.py`, `generate.py`, `tests/test_intake.py` and `tests/test_evidence.py`. Write failing tests first. Build new synthetic PDFs with independent layouts and known labels. Avoid branching on filenames, fixture IDs or vendor-specific totals. Keep an untouched evaluation split separate from development fixtures.
 
 | ID | Acceptance evidence |
 | --- | --- |
@@ -31,9 +31,9 @@ Complete batches in order where practical. Keep a scenario partial if any materi
 
 | Batch | ID | Acceptance evidence |
 | --- | --- | --- |
-| Identity | T031 | Match supplier abbreviations only with corroborating stable identifiers. Include a near-name collision and an unrelated company. |
-| Identity | T032 | Extend register, import, invoice schema and evidence for synthetic tax identifiers. A conflicting identifier forces review despite name similarity. Keep old imports compatible. |
-| Allocation | T043 | Test one invoice spanning two POs. Verify unique allocations under one transaction with stable locking and rollback, or explicit unsupported-case review with no partial spend. Preserve atomicity and organisation scope. |
+| Identity (verified) | T031 | Passed: original vendor or tax identifier required for a unique abbreviation. Name collision, unrelated company, OCR substitution and edited corroborator exercised. |
+| Identity (verified) | T032 | Passed: compatible legacy and extended CSV/XLSX, tax token conflict and evidence through recheck. No tax authority lookup. |
+| Allocation (verified) | T043 | Passed: explicit PO per item, two orders in one transaction, reversed race, second posting failure, retry, cross-company separation and no partial spend. |
 | AI routing | T082 | Test confidence around an evidence-based threshold with deterministic provider doubles. Low confidence escalates. Record the reason and fallback outcome. No arbitrary confidence claim. |
 | AI routing | T083 | Supply contradictory model advice. An exact identifier conflict or unresolved ambiguity wins over model confidence. No automated posting. |
 | Recovery | T085 | Reproduce a real database interruption on an isolated disposable service, then retry after recovery. Assert no partial posting, at most one allocation and correct outbox state. The existing insert-failure test is narrower. |
@@ -83,6 +83,31 @@ For browser checks run `bash run.sh --demo` on a fresh ledger. From another term
 After each working increment, update docs/test-plan.csv with real fixture names, test node IDs and honest statuses. check_plan.py verifies evidence links, not assertion quality. Inspect the actual assertions. Add a dated progress entry directly below this handoff with tested commit, code changes, run counts, remaining blockers and next task. Keep regression failures visible. The latest dated entry and current code take precedence over the historical baseline. Respect the user's GitHub authorisation and keep the draft unmerged unless asked. Avoid changing unrelated code or overwriting later commits.
 
 ---
+
+
+## 2026-12-27 — Supplier identity and multi-order posting (T031, T032, T043)
+
+[Verified application, plan and tests at 6b6132b8](https://github.com/f20230170-sys/proofline/commit/6b6132b8bda01f9823f6d7c4921d97adfca824eb). Draft PR #1 only. No merge. The follow-up handoff is documentation only.
+
+- **T031:** resolve within the selected company's register before suggestions and again in the decision transaction. Require an exact first word, ordered tokens and meaningful alphabetic prefixes. Short forms need one unique candidate and an independently printed matching vendor code or tax ID. A reviewer expanding the name or supplying a missing corroborator cannot bypass that check. A resolved supplier key ties abbreviated and full-name submissions to the same duplicate and history checks. Keep the fallback for older records.
+- **T032:** optional final tax_id text column; retain the old CSV/XLSX shape. Reject inconsistent, repeated-owner and malformed IDs atomically. Compare raw invoice evidence and current reading with the approved register. Keep contradictions on hold across corrections; do not copy tokens into the decision reason. Evidence remains visible to authorised reviewers. Incremented the extraction cache version. This is opaque synthetic ID matching, not validation with a tax authority.
+- **T043:** accept explicit printed references per item rather than selecting a single convenient PO. Each order independently passes supplier, currency, open status, product, quantity and net checks. Reconcile the net against the invoice and evaluate tax and limits once. Recheck locked rows in stable register order; write in PO/SKU order. A rollback removes both allocations and the outbox entry. The invoice detail lists both posted amounts. See README for a two-PDF demo generated outside the benchmark.
+- **Regression findings:** initial supplier/split cases exposed unsupported abbreviations, ignored tax evidence and missing cross-order posting. New negative tests then reproduced reviewer reassignment, collapsing a header list, inventing line POs and expanding an uncorroborated short name. Rechecks now use the saved PDF readings. The first held-browser fixture accidentally reused the clean sample's invoice number and hit duplicate review; gave it a distinct business key to exercise the intended control. No known failing test in final runs.
+
+**Verification on the runner** (offline environment as above; a newly initialised PostgreSQL 16.2 instance only):
+
+~~~bash
+python -m pytest -q --junitxml=/tmp/prfinal-sql.xml
+TEST_DATABASE_URL="${PROOF_DISPOSABLE_TEST_URL:?disposable database only}" python -m pytest -q --junitxml=/tmp/prfinal-pg.xml
+python tests/check_plan.py /tmp/prfinal-sql.xml /tmp/prfinal-pg.xml
+python benchmark.py
+ruff check *.py migrations tests
+(cd web && npm run build)
+~~~
+
+- Python 3.12: **193 passed on each database** (one pytest plugin deprecation warning each), including 33 procurement cases and an extra company-isolation case. Both XML reports: **104 passed / 3 partial / 9 planned** of 116. Ruff, changed-file formatting and web production build passed with installed modules. Both Chromium/Playwright flows passed on separate fresh SQLite ledgers via local Uvicorn (single and teams). The benchmark matched **16/16**, eight reviews and **0 false approvals among nine expected non-approvals**. These are known synthetic cases, not a held-out comparison. No AI provider or mailbox calls, payments or notification delivery. Mac, Compose runtime and production concurrency remain unverified for this commit.
+- **Boundary:** the writer lock is still coarse. Explicit orders only; a conflicting list, missing line reference, repeated PO/SKU target or insufficient order balance routes to review, never partial posting. No pooling across companies, vendors or orders. Opening-balance reconciliation, fully normalised reads, effective dates and the complete 30-control contract remain in the backlog.
+- **Next:** T082/T083 offline routing tests: justify thresholds on labelled development evidence, record escalation and failure reasons and prove high model confidence cannot override a supplier conflict. Preserve the untouched evaluation split. Continue the reconciliation work in parallel where independent; do not switch balance reads without repeat migration checks. Keep paid providers and external messages off pending explicit approval.
 
 ## 2026-12-27 — Unfamiliar invoice evidence (T005, T006, T026, T100)
 
