@@ -87,17 +87,82 @@ def suggest(d, rows, calls):
                 },
                 timeout=10,
             )
+            # Persist only a bounded choice. The index belongs to the prompt's
+            # order, NOT the later semantic sort. Never store arbitrary free text.
+            choice = resp.json()["answers"]["match"] if resp.is_success else None
+            if not isinstance(choice, str) or choice not in {
+                "none",
+                *(str(n) for n in range(len(options))),
+            }:
+                choice = None
             calls.append(
-                {
-                    "model": "jev",
-                    "ms": round(1000 * (time.monotonic() - t)),
-                    "status": resp.status_code,
-                    "answers": resp.json().get("answers", {}),
-                }
+                dict(
+                    model="jev",
+                    ms=round(1000 * (time.monotonic() - t)),
+                    status=resp.status_code if choice else "invalid",
+                    answers={"match": choice} if choice else {},
+                )
             )
         except Exception:
             calls.append({"model": "jev", "status": "unavailable"})
     return options
+
+
+def exact_orders(items, rows):
+    """Only compare in-scope, available register rows; no model scores here."""
+    orders = {r["po"] for r in rows}
+    return sorted(
+        po
+        for po in orders
+        if items
+        and all(any(eligible(i, r) for r in rows if r["po"] == po) for i in items)
+    )
+
+
+def matching_evidence(data, rows, offered, ranked, calls):
+    """Compare advice by stable order and SKU. Never select or modify a PO."""
+    exact = exact_orders(data["items"], rows)
+    choices = []
+
+    def record(who, row):
+        choices.append(dict(model=who, po=row["po"], sku=row["sku"]))
+
+    advice = next((c for c in calls if c.get("model") == "jev"), {})
+    pick = advice.get("answers", {}).get("match")
+    if pick not in (None, "none"):
+        if pick in {str(i) for i in range(len(offered))}:
+            record("jev", offered[int(pick)])
+        else:
+            pick = None
+    if ranked and all("cosine" in r for r in ranked):
+        high = max(r["cosine"] for r in ranked)
+        best = [r for r in ranked if r["cosine"] == high]
+        if len(best) == 1:
+            record("embeddings", best[0])
+
+    # An order can only be inferred under the same deterministic gate used
+    # under the posting lock. A suggestion is not a tie-break vote.
+    clash = len({(c["po"], c["sku"]) for c in choices}) > 1
+    if len(exact) == 1:
+        clash |= any(
+            c["po"] != exact[0]
+            or not any(
+                r["po"] == c["po"]
+                and r["sku"] == c["sku"]
+                and any(eligible(i, r) for i in data["items"])
+                for r in rows
+            )
+            for c in choices
+        )
+    if clash:
+        outcome = "disagreement"
+    elif len(exact) != 1:
+        outcome = "ambiguous" if exact else "no_exact_match"
+    elif pick == "none" or (advice and not pick):
+        outcome = "abstained" if pick else "unavailable"
+    else:
+        outcome = "consistent" if choices else "deterministic"
+    return dict(outcome=outcome, choices=choices, exact=exact)
 
 
 def decide(ex, rows, history, tol, selected="", verified=False, authorised=False):
@@ -143,6 +208,43 @@ def decide(ex, rows, history, tol, selected="", verified=False, authorised=False
         if verified
         else ", ".join(unresolved) or ex["method"],
     )
+    route = ex.get("routing", {})
+    if route.get("conflicts"):
+        check(
+            "Conflicting readings",
+            False,
+            "Readings disagree • compare the original or request a consistent replacement",
+            rule="R01",
+            source="Extraction comparison",
+            blocking=True,
+        )
+    if route.get("unsupported"):
+        check(
+            "Unverified suggestion",
+            False,
+            "No printed source for the proposed "
+            + ", ".join(route["unsupported"])
+            + " • request a complete invoice",
+            rule="R01",
+            source="Extraction comparison",
+            blocking=True,
+        )
+    matching = route.get("matching", {})
+    if matching.get("outcome") == "disagreement":
+        confirmed = (
+            verified
+            and bool(selected or d["po"])
+            and (selected or d["po"]) in matching["exact"]
+        )
+        check(
+            "Conflicting PO advice",
+            confirmed,
+            "Reviewer checked the original against the order"
+            if confirmed
+            else "PO suggestions disagree • verify the original line and supplier",
+            rule="R10",
+            source="Advisory comparison",
+        )
     for hold in holds:
         check(
             hold["label"],
@@ -301,23 +403,24 @@ def decide(ex, rows, history, tol, selected="", verified=False, authorised=False
             return result()
     else:
         if not po:
-            possible = {
-                r["po"]
+            order_rows = [
+                r
                 for r in same
                 if r["currency"] == d["currency"]
                 and r["po_status"] == "Open"
                 and num(r["qty_left"]) > 0
-            }
-            hits = [
-                k
-                for k in possible
-                if items
-                and all(
-                    any(eligible(i, r) for r in same if r["po"] == k) for i in items
-                )
             ]
+            hits = exact_orders(items, order_rows)
             if len(hits) == 1:
                 po = hits[0]
+                if any(choice["po"] != po for choice in matching.get("choices", [])):
+                    check(
+                        "Inferred order changed",
+                        False,
+                        "Advisory evidence does not support the current order • select it explicitly after verification",
+                        rule="R10",
+                        source="Current register",
+                    )
         keys = [po]
         refs = [po] * len(items)
     by_po = {key: [] for key in keys}

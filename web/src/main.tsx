@@ -627,6 +627,128 @@ function App() {
     </>
   );
 }
+const sourceLabels: Record<string, string> = {
+  vendor: "Vendor ID",
+  tax_id: "Vendor tax ID",
+  date: "Invoice date",
+  name: "Vendor name",
+  number: "Invoice number",
+  po: "PO",
+  currency: "Currency",
+  total: "Total",
+  subtotal: "Subtotal",
+  rate: "Tax rate",
+  tax: "Tax",
+  inclusive: "Tax included",
+  sku: "SKU",
+  description: "Description",
+  qty: "Quantity",
+  price: "Unit price",
+  net: "Line net",
+};
+function fieldName(path: string) {
+  const parts = path.split(".");
+  const label = sourceLabels[parts.at(-1)!] || path;
+  return parts[0] === "items"
+    ? "Line " + (Number(parts[1]) + 1) + " · " + label
+    : label;
+}
+const results: Record<string, string> = {
+  escalate: "Another reading needed",
+  offline: "Local only · review required",
+  complete: "Source checks complete",
+  corroborated: "Matches the source · review required",
+  review: "Check the original",
+};
+function ReadingPath({ route, cached }: any) {
+  if (!route?.steps?.length) return null;
+  const match = route.matching;
+  const disputed = match?.outcome === "disagreement";
+  const manual =
+    route.outcome === "review" || disputed || match?.outcome === "ambiguous";
+  return (
+    <details open={manual}>
+      <summary>Extraction evidence{cached ? " · cached" : ""}</summary>
+      {route.steps.map((s: any) => (
+        <div className="row" key={s.model}>
+          {s.failed ||
+          s.unconfirmed?.length ||
+          s.conflicts?.length ||
+          s.signals?.length ? (
+            <AlertTriangle size={16} />
+          ) : (
+            <CheckCircle2 size={16} />
+          )}
+          <div>
+            <b>
+              {s.model === "local" ? "Local reader" : s.model} ·{" "}
+              {results[s.outcome] || s.outcome}
+            </b>
+            {s.failed ? (
+              <small>{s.reason}</small>
+            ) : (
+              <>
+                <small>
+                  {s.supported} of {s.required} fields supported by the document
+                </small>
+                {s.signals?.length > 0 && (
+                  <small>{s.signals.join(" · ")}</small>
+                )}
+                {s.unconfirmed?.length > 0 && (
+                  <small>
+                    Check: {s.unconfirmed.map(fieldName).join(", ")}
+                  </small>
+                )}
+                {s.conflicts?.length > 0 && (
+                  <small>
+                    Conflicting readings:{" "}
+                    {s.conflicts.map(fieldName).join(", ")}
+                  </small>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+      ))}
+      {route.identity_conflicts?.length > 0 && (
+        <p>
+          Identifier mismatch:{" "}
+          {route.identity_conflicts.map(fieldName).join(", ")}. A note cannot
+          clear this hold.
+        </p>
+      )}
+      {route.support?.date && route.suggested?.includes("date") && (
+        <small>
+          Compare {route.support.date.label} on page {route.support.date.page}{" "}
+          with the proposed date.
+        </small>
+      )}
+      {route.suggested?.length > 0 && (
+        <p>
+          Proposed, not verified: {route.suggested.map(fieldName).join(", ")}
+        </p>
+      )}
+      {match?.outcome === "no_exact_match" && (
+        <p>No exact order match. Check the original description and SKU.</p>
+      )}
+      {disputed && (
+        <p>
+          PO suggestions disagree. Compare the original line with the order.
+        </p>
+      )}
+      {match?.choices?.map((c: any) => (
+        <small key={c.model}>
+          {c.model} suggested {c.po} · {c.sku}
+        </small>
+      ))}
+      {match?.outcome === "ambiguous" && (
+        <p>
+          Multiple eligible orders. Select an order using the original document.
+        </p>
+      )}
+    </details>
+  );
+}
 function Inspect({ id, run, goBack, member }: any) {
   const [pg, page] = state(1),
     [field, highlight] = state(""),
@@ -820,6 +942,7 @@ function Inspect({ id, run, goBack, member }: any) {
           </section>
           <section>
             <h3>Decision evidence</h3>
+            <ReadingPath route={ex.routing} cached={ex.cached} />
             {r.checks.map((c: any, k: number) => (
               <div className={"row " + (c.ok ? "" : "fail")} key={k}>
                 {c.ok ? (

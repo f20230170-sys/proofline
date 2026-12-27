@@ -27,7 +27,7 @@ from evidence import stamp_checks
 from extract import InvalidDocument, Invoice, cache_key, extract
 from generate import header, root
 from intelligence import insights, rank
-from rules import decide, num, suggest
+from rules import decide, matching_evidence, num, suggest
 from storage import migrate, provision
 from supplier import resolve, tax_token
 
@@ -368,23 +368,35 @@ def match(s):
             and num(p["qty_left"]) > 0
         ]
     named_order = d["po"] or any(item.get("po") for item in d["items"])
-    if not named_order and identity.valid:
-        ex["candidates"] = suggest(d, opts, ex["calls"])
+    routing = ex.setdefault("routing", {})
+    if not named_order and identity.valid and not ex.get("errors"):
+        offered = suggest(d, opts, ex["calls"])
+        ex["candidates"] = [row.copy() for row in offered]
         try:
             with db.begin() as c:
                 ex["candidates"] = rank(c, pg, d, ex["candidates"], org())
         except Exception:
             ex["calls"].append({"model": "embeddings", "status": "unavailable"})
+        routing["matching"] = matching_evidence(
+            d, opts, offered, ex["candidates"], ex["calls"]
+        )
+    else:
+        routing["matching"] = dict(
+            outcome="unresolved_supplier"
+            if not identity.valid
+            else "explicit"
+            if named_order
+            else "verify_source",
+            choices=[],
+        )
     with db.begin() as c:
         lock(c)
         r = owned(c, s)
         trace(
             r,
-            "Supplier unresolved • skipped PO suggestions"
-            if not identity.valid
-            else "PO lookup"
-            if named_order
-            else "Ranked open purchase orders",
+            "PO lookup"
+            if named_order and identity.valid
+            else "PO suggestions • " + routing["matching"]["outcome"].replace("_", " "),
         )
         put(c, r)
     return {"ex": ex}
@@ -784,7 +796,9 @@ def decision_trace(i: str):
         checks=row["checks"],
         prior_reviews=revisions,
         alloc=row.get("alloc", []),
-        extraction={k: row.get("ex", {}).get(k) for k in ("method", "cached")},
+        extraction={
+            k: row.get("ex", {}).get(k) for k in ("method", "cached", "routing")
+        },
     )
 
 

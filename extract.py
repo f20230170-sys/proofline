@@ -10,6 +10,7 @@ from pydantic import BaseModel
 
 from invoice_layout import layout, scan_warnings
 from page_reader import document_pages
+from routing import POLICY, cascade
 
 
 class Item(BaseModel, extra="forbid"):
@@ -74,6 +75,7 @@ def cache_key(digest: str) -> str:
     config = dict(
         document=digest,
         preprocessing=PREPROCESS_VERSION,
+        policy=POLICY,
         template=TEMPLATE_VERSION,
         fields=fields,
         schema=Invoice.model_json_schema(),
@@ -126,8 +128,28 @@ def model(text, images, model_id, calls):
     )
     calls.append(call)
     j = r.raise_for_status().json()
-    call["usage"] = j.get("usage", {})
-    return Invoice.model_validate_json(j["choices"][0]["message"]["content"])
+    usage = j.get("usage")
+    if isinstance(usage, dict):
+        call["usage"] = {
+            k: v
+            for k, v in usage.items()
+            if k in {"prompt_tokens", "completion_tokens", "total_tokens"}
+            and type(v) is int
+            and v >= 0
+        }
+    obj = json.loads(j["choices"][0]["message"]["content"])
+
+    # Explicit null means unreadable, not the string "null" or a guessed zero.
+    # Retain unknown keys for extra="forbid"; don't coerce arbitrary numbers.
+    def scalars(row):
+        if not isinstance(row, dict):
+            return row
+        return {k: "" if v is None and k != "items" else v for k, v in row.items()}
+
+    obj = scalars(obj)
+    if isinstance(obj, dict) and isinstance(obj.get("items"), list):
+        obj["items"] = [scalars(row) for row in obj["items"]]
+    return Invoice.model_validate(obj)
 
 
 # Source holds are not extraction uncertainty. They require separate AP evidence;
@@ -217,28 +239,76 @@ def extract(raw):
     errors.extend(h["detail"] for h in holds)
     if len(pages) > 1:
         errors.append("Check all pages and line totals")
-    if not (inv.items and inv.total and inv.name and inv.number and inv.date):
-        if os.getenv("OPENAI_API_KEY"):
-            for m in MODEL_CHAIN:
-                try:
-                    candidate = model(text, images if "mini" in m else [], m, calls)
-                    inv = candidate
-                    method = m
-                    if (
-                        inv.number
-                        and inv.items
-                        and inv.total
-                        and inv.date
-                        and all(x in text for x in [inv.number, inv.total])
-                    ):
-                        break
-                except Exception:
-                    errors.append("Provider failed or returned invalid JSON")
-            errors.append("Check model extraction against PDF before approval")
-        else:
-            errors.append("Incomplete local extraction • verify document")
     if any(not p["text"].strip() for p in pages):
         errors.append("Unreadable page")
+
+    # Only a single, unambiguous printed label can independently corroborate
+    # this proposal. Never treat nearby text (e.g. a due date) as its source.
+    support = {}
+    if (
+        not inv.date
+        and len(pages) == 1
+        and not scanned
+        and "Conflicting Invoice Date" not in errors
+    ):
+        labelled = re.findall(r"(?im)^bill date:[ \t]*(\d{4}-\d{2}-\d{2})[ \t]*$", text)
+        if len(labelled) == 1 and len(re.findall(r"(?im)^bill date:", text)) == 1:
+            support["date"] = dict(
+                value=labelled[0],
+                raw=labelled[0],
+                page=1,
+                method="PDF",
+                label="Bill date",
+            )
+
+    def propose(stage, name):
+        prior = len(calls)
+        began = time.monotonic()
+        try:
+            candidate = model(text, images if stage else [], name, calls)
+            return candidate.model_dump()
+        finally:
+            if len(calls) == prior:
+                calls.append(
+                    dict(
+                        model=name,
+                        ms=round((time.monotonic() - began) * 1000),
+                        status="unavailable",
+                    )
+                )
+
+    signals = []
+    if varied:
+        signals.append("unfamiliar layout")
+    if len(pages) > 1:
+        signals.append("multiple pages")
+    if any(p.get("warnings") for p in pages):
+        signals.append("reader warning")
+    if any(not p["text"].strip() for p in pages):
+        signals.append("unreadable page")
+    providers = MODEL_CHAIN if os.getenv("OPENAI_API_KEY") else ()
+    result, routing = cascade(
+        inv.model_dump(), sources | support, signals, providers, propose
+    )
+    if routing["outcome"] == "review":
+        if not providers:
+            if not errors:
+                errors.append("Incomplete local extraction • verify source fields")
+        else:
+            if any(step.get("failed") for step in routing["steps"]):
+                errors.append("Provider failed or returned invalid JSON")
+            errors.append("Check model extraction against PDF before approval")
+            if routing["conflicts"]:
+                errors.append("Readings disagree • verify the original invoice")
+            method = next(
+                (s["model"] for s in reversed(routing["steps"]) if not s.get("failed")),
+                method,
+            )
+    if "date" in support:
+        routing["support"] = {
+            "date": {"page": support["date"]["page"], "label": support["date"]["label"]}
+        }
+    inv = Invoice.model_validate(result)
     # Evidence always describes the original local reading, never a provider guess.
     evidence = {k: [s["page"], s["line"]] for k, s in sources.items() if s["raw"]}
     if varied:
@@ -257,4 +327,6 @@ def extract(raw):
         evidence=evidence,
         sources=sources,
         route=route,
+        routing=routing,
+        corroboration=support,
     )

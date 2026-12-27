@@ -192,6 +192,17 @@ def layout(pages, labels):
     return data, sources, list(dict.fromkeys(issues)), varied
 
 
+def uncertain(path, source):
+    """The verifier and model gate must agree on which OCR fields need a check."""
+    if source["method"] != "OCR" or path == "terms":
+        return False
+    score = source.get("confidence")
+    # A supplier code has a separate register/name check. A blurred token is
+    # never reliable, including when the engine omitted its word scores.
+    floor = 50 if path == "vendor" else 75
+    return source.get("soft", False) or (score is not None and score < floor)
+
+
 def scan_warnings(pages, sources, fields):
     """Only trust local OCR with readable identity and payment evidence."""
     for page in pages:
@@ -210,13 +221,7 @@ def scan_warnings(pages, sources, fields):
         for k, src in sources.items():
             if src["page"] != page["page"] or k == "terms":
                 continue
-            confidence = src["confidence"]
-            if confidence is None:
-                continue
-            # The optional vendor code is separately checked against the supplier name.
-            # OCR O/0 substitutions are retained in raw evidence, not silently rewritten.
-            floor = 50 if k == "vendor" else 75
-            if src["soft"] or confidence < floor:
+            if uncertain(k, src):
                 field = {"number": "invoice number", "total": "total amount"}.get(
                     k, fields.get(k, k)
                 )

@@ -19,6 +19,8 @@ with sync_playwright() as pw:
     page.goto(os.getenv("BASE_URL", "http://127.0.0.1:8301"))
     page.get_by_text("Process sample").click()
     page.get_by_text("All checks passed.", exact=False).first.wait_for()
+    page.get_by_text("Extraction evidence", exact=True).click()
+    page.get_by_text("Local reader · Source checks complete", exact=True).wait_for()
     page.wait_for_timeout(900)
     page.get_by_text("Total: 354000.00", exact=False).first.click()
     page.wait_for_timeout(1050)
@@ -89,6 +91,12 @@ with sync_playwright() as pw:
         )
         page.get_by_text(label, exact=False).first.wait_for()
         page.get_by_placeholder("Required justification").wait_for()
+        page.get_by_text(
+            "Local reader · Local only · review required", exact=True
+        ).wait_for()
+        page.get_by_text(
+            "fields supported by the document", exact=False
+        ).first.wait_for()
         if "OCR" in label:
             page.get_by_text("OCR ", exact=False).first.wait_for()
         else:
