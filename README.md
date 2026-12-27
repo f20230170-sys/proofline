@@ -70,6 +70,57 @@ After switching branches, rebuild the UI even if an older web/dist exists:
 `(cd web && npm ci && npm run build)`. Then run `bash run.sh --demo`.
 No database reset is required. Keep the newly printed path for this session.
 
+## Multiple invoices and offline email intake
+
+In **Process invoice**, choose or drop multiple files at once. For a fresh demo,
+copy `samples/12-partial.pdf` to a second name **outside** the samples folder,
+then upload both copies and a short text file renamed `bad.pdf`. Expect one approval,
+one duplicate rejection and one file not accepted. You can inspect both jobs.
+**Retry same batch** resends the original selection and key if the response is
+lost. This retry is available in the current tab until dismissed, replaced or
+reloaded. A *new* selection starts a new submission, not a transport retry.
+An accepted upload is not an approval: parsing and deterministic checks still run.
+
+**Offline message demo** (development environment, Node 24 on PATH): run
+`python -m pytest -q tests/test_batch.py tests/test_workspaces.py::test_email_scope`.
+It builds a synthetic MIME message, checks the n8n attachment mapping with Node
+and exercises the real FastAPI handlers locally. No mailbox credentials, model
+keys, email delivery or live automation server are needed.
+
+### Multipart API
+
+Under `/api/v1`, use the existing `X-Workspace-Key` when configured. Repeat the
+`files` field for each document. Up to 10 files per request, 36 MB including
+multipart overhead, 12 MB per file. The worker retains its 16-page check.
+
+| POST | Required delivery identity | Safe replay |
+| --- | --- | --- |
+| `/invoices/batch` | `Idempotency-Key` header | Same group and original file order. Each slot is independent. |
+| `/intake/email` | One `message_id` and repeated `attachment_ids` form fields paired with files in order | Preserve message ID and original part IDs; a subset or different order is fine if pairs stay together. |
+
+Use stable printable identifiers (1–512 characters; surrounding whitespace trimmed).
+The workspace comes from authentication, never the sender. A missing or ambiguous
+identifier returns 422 before enqueue; request count or byte overflow returns 413.
+Never use the filename, worker run or clock as the email identity. Keep binary
+slots stable across deliveries. The job stores hashed references, not the message
+body. This is not anonymisation: filenames, submitted PDFs and invoice evidence
+are still retained.
+
+A 202 response has one entry per file. Check every receipt, not just the HTTP code:
+
+```json
+{"results":[
+  {"index":0,"file":"bill.pdf","receipt":"ACCEPTED","id":"<job-id>"},
+  {"index":1,"file":"memo.txt","receipt":"INVALID","error":"Expected PDF up to 12 MB"}
+]}
+```
+
+An exact repeat returns `REUSED` and the original ID. Different PDF bytes at
+an occupied slot return `CONFLICT`; neither invalid nor conflicting items receive
+a new job. For accepted IDs read `GET /api/v1/invoices/{id}` for the decision.
+If an outage interrupts the request, retry unchanged: successful siblings commit
+independently. Never repurpose a batch ID for a different selection.
+
 ## Two purchase orders on one invoice (optional, offline)
 
 Use a **fresh demo** without processing sample 01: it consumes the last units on one of the orders.
@@ -204,7 +255,7 @@ Environment variables are optional. Compose reads .env. For run.sh export variab
 
 - OPENAI_API_KEY enables paid external calls for incomplete local extraction. The Nano adapter sends extracted text. Mini can receive up to four scanned page images. All generated fields require human verification. Arbitrary layouts and missing identifiers may require editing the JSON before rechecking. No provider call is necessary for the 16-document offline run.
 - TYPESAFE_API_KEY enables an advisory Jev call for implicit orders. Inspect recorded answers under decision evidence. The application uses deterministic matches for approval. EMBEDDINGS=1 optionally enables candidate reranking after separately installing sentence-transformers and downloading the model. PostgreSQL requires vector extension privileges. This optional path is unverified. No vendor cost or accuracy advantage is claimed.
-- NOTIFY_URL causes the worker to POST pending outcome events, including old events. Use only a local test endpoint. Receivers must deduplicate event_id. The inactive automation/invoice.json is an unverified n8n import template. Start the optional service with `docker compose --profile automation up --build` and configure a synthetic mailbox, stable message identifiers and any required header credentials before testing. No mailbox was accessed.
+- NOTIFY_URL causes the worker to POST pending outcome events, including old events. Use only a local test endpoint. Receivers must deduplicate event_id. The inactive `automation/invoice.json` sends one resolved attachment per HTTP request. The Code node and API contract were tested offline, not the IMAP trigger, credentials, retries inside n8n or a running workflow. Keep it inactive. A future sandbox rehearsal needs stable Message-ID and binary slot mapping, a workspace-specific Header Auth credential (`X-Workspace-Key`), a synthetic source and an operator path for failed deliveries, INVALID and CONFLICT receipts. Never put credentials in workflow JSON.
 - /metrics exposes process metrics. When running the external worker the API process does not aggregate worker counters. The AI page shows recorded requests and approximate example pricing, not a provider bill. No live benchmark or data redaction guarantee is provided.
 - Use only synthetic files. This is a working prototype, not an audited production AP service. See docs/PROGRESS.md for outstanding scope and verification limits.
 

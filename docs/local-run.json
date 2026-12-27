@@ -5,73 +5,73 @@
       "document": "01-clean.pdf",
       "expected": "APPROVED",
       "actual": "APPROVED",
-      "ms": 17
+      "ms": 25
     },
     {
       "document": "02-ambiguous.pdf",
       "expected": "REVIEW",
       "actual": "REVIEW",
-      "ms": 12
+      "ms": 15
     },
     {
       "document": "03-implied.pdf",
       "expected": "APPROVED",
       "actual": "APPROVED",
-      "ms": 11
+      "ms": 35
     },
     {
       "document": "04-bundle.pdf",
       "expected": "APPROVED",
       "actual": "APPROVED",
-      "ms": 13
+      "ms": 19
     },
     {
       "document": "05-opaque-bundle.pdf",
       "expected": "REVIEW",
       "actual": "REVIEW",
-      "ms": 13
+      "ms": 16
     },
     {
       "document": "06-regenerated.pdf",
       "expected": "REJECTED",
       "actual": "REJECTED",
-      "ms": 13
+      "ms": 15
     },
     {
       "document": "07-discrepancy.pdf",
       "expected": "REVIEW",
       "actual": "REVIEW",
-      "ms": 13
+      "ms": 14
     },
     {
       "document": "08-correction.pdf",
       "expected": "REVIEW",
       "actual": "REVIEW",
-      "ms": 11
+      "ms": 15
     },
     {
       "document": "09-scan.pdf",
       "expected": "APPROVED",
       "actual": "APPROVED",
-      "ms": 1491
+      "ms": 992
     },
     {
       "document": "10-missing-date.pdf",
       "expected": "REVIEW",
       "actual": "REVIEW",
-      "ms": 20
+      "ms": 16
     },
     {
       "document": "11-overdraw.pdf",
       "expected": "REVIEW",
       "actual": "REVIEW",
-      "ms": 18
+      "ms": 15
     },
     {
       "document": "12-partial.pdf",
       "expected": "APPROVED",
       "actual": "APPROVED",
-      "ms": 18
+      "ms": 15
     },
     {
       "document": "13-partial.pdf",
@@ -83,19 +83,19 @@
       "document": "14-partial.pdf",
       "expected": "REVIEW",
       "actual": "REVIEW",
-      "ms": 20
+      "ms": 19
     },
     {
       "document": "15-race.pdf",
       "expected": "APPROVED",
       "actual": "APPROVED",
-      "ms": 19
+      "ms": 17
     },
     {
       "document": "16-race.pdf",
       "expected": "REVIEW",
       "actual": "REVIEW",
-      "ms": 20
+      "ms": 17
     }
   ],
   "correct": 16,
@@ -103,6 +103,6 @@
   "expected_non_approvals": 9,
   "review_count": 8,
   "case_count": 16,
-  "p95_ms": 1491,
-  "median_ms": 17.0
+  "p95_ms": 992,
+  "median_ms": 16.5
 }

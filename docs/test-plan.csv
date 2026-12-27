@@ -8,7 +8,7 @@ T006,Blurred scan,Escalate unreliable results,Independent raster with local blur
 T007,Damaged file,Fail without allocating,Truncated PDF,Passed,tests/test_intake.py::test_damaged_file
 T008,Password-protected file,Request readable copy,01 with password,Passed,tests/test_intake.py::test_protected_file
 T009,Non-PDF,Refuse upload,Invalid bytes named bad.pdf,Passed,tests/test_document.py::test_upload
-T010,Multiple attachments,Process independently,Planned: multiple attachments,Planned,
+T010,Multiple attachments,Process independently,MIME attachment pair with identical names + text; approved / invalid / review,Passed,tests/test_batch.py::test_multipart_message
 T011,Blank page,Review,Empty PDF page,Passed,tests/test_intake.py::test_blank_page
 T012,Quotation or pro forma,No automatic approval,Generated quotation,Passed,tests/test_controls.py::test_cannot_waive_source_hold[Quotation-R01]
 T013,Repeated headers,No double-counting,01 twice in one file,Passed,tests/test_controls.py::test_repeated_headers
@@ -85,14 +85,14 @@ T083,Models disagree,Review evidence,Conflicting supplier and order IDs and SKU;
 T084,Incorrect semantic suggestion,Exact checks dominate,02 wrong candidate (mock),Passed,tests/test_controls.py::test_advice_cannot_break_tie[wrong_suggestion]
 T085,Database offline,No committed approval,Private PostgreSQL stopped before and after commit; fresh reads of two PO balances plus journal and outbox after lease retry and stale replay,Passed,tests/test_outage.py::test_postgres_outage
 T086,Worker stopped,Reclaim stale job,Expired lease with two attempts,Passed,tests/test_recovery.py::test_reclaim_in_flight
-T087,Repeated email,Stable request key,Stable email-style ID only; no mailbox,Partial,tests/test_recovery.py::test_retry_failed_job
+T087,Repeated email,Stable request key,Lost HTTP receipt; replay reversed slots; changed bytes conflict; one ledger effect,Passed,tests/test_batch.py::test_email_lost_response
 T088,Webhook delivery fails,Keep pending event,Timeout with fake receiver,Passed,tests/test_recovery.py::test_delivery_retry
 T089,Correct amount,Recompute,07 corrected net and tax,Passed,tests/test_intake.py::test_policy_and_correction
 T090,Repeated review action,Already resolved,Two decisions on one task,Passed,tests/test_document.py::test_auth
 T091,Manager permission,Require configured key,Configured manager key,Passed,tests/test_document.py::test_auth
 T092,Balance changed,Recheck under lock,Competing approval during review,Passed,tests/test_controls.py::test_review_rechecks_changed_balance
 T093,Policy changes,Keep original version,Changed tolerance before review,Passed,tests/test_intake.py::test_policy_and_correction
-T094,Batch upload,Isolated outcomes,Planned: batch upload,Planned,
+T094,Batch upload,Isolated outcomes,Good PDF + non-PDF + duplicate + corrupt PDF; isolated receipts and worker outcomes,Passed,tests/test_batch.py::test_upload_siblings
 T095,Malformed provider content,Review,Malformed provider JSON (mock),Passed,tests/test_intake.py::test_provider_bad_json
 T096,Metrics unavailable,Keep business audit,Unavailable decision counter,Passed,tests/test_recovery.py::test_metrics_outage
 T097,Historical amount spike,Review,Five approvals then amount spike,Passed,tests/test_controls.py::test_unusual_amount_requires_review
