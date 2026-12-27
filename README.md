@@ -143,6 +143,21 @@ The generator replaces only these three files in the ignored demo directory. It 
 - The local reader recognises Vendor tax ID, Supplier tax ID and GSTIN labels. A printed ID that is missing from the register or conflicts with it prevents approval. A unique abbreviation still needs the original vendor code or verified tax ID. Neither an item match nor a model score substitutes for it.
 - Keep the five-column item format for single orders. For several orders, prepend **PO** to the item headings and put one reference at the start of each row. A header may be empty or list the same distinct orders separated by commas. Every PO must be open and match the organisation, approved supplier and currency. No guessing how to divide a line or using another order's surplus. Request a consistent replacement for conflicting references.
 
+### Check a purchase order balance
+
+In **Procurement**, select **Check balances** (manager in named workspaces).
+Open **Balance breakdown**. Each row compares the recorded units and net with the
+order minus prior use and actual postings, not tax-inclusive invoice totals.
+In a fresh demo, sample 01 takes PO-101 from six units and INR 300,000 net
+to zero. The duplicate and the excess claim must not use the order again.
+Old lines without original quantities or spend show **Opening evidence needed**.
+
+This is a point-in-time check, not an approval or repair. It does not change
+how posting works. Back up an existing demo database and stop all old writers
+before starting the updated app. Startup adds an opening table once and does
+not debit approvals again. Use a fresh demo if you do not need history.
+[Example, API contract, upgrade behaviour and discrepancy drill](docs/RECONCILIATION.md).
+
 ## Alternative Docker path
 
 With Docker Desktop running, execute `docker compose up --build` from this directory. This builds the UI and starts PostgreSQL, FastAPI and an external worker. Open the same local URL. Run `docker compose down` to stop and retain data. For a new Docker ledger use a different Compose project name after stopping the old instance. The Compose definition was prepared but Docker was unavailable in the build environment.
