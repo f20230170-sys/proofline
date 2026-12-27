@@ -112,6 +112,6 @@ T110,Review deadline approaching,Prioritise,Offset-aware clock; overdue; receipt
 T111,Available discount,Show potential saving,Inclusive last day; gross basis; separate currencies and per-bill half-up rounding,Passed,tests/test_operations.py::test_active_terms
 T112,Expired discount,Mark expired,First second past local midnight; invalid terms; no closed or stale estimates in totals,Passed,tests/test_operations.py::test_discount_expiry
 T113,Correction feedback,Keep original and corrected fields,07 original and corrected values,Passed,tests/test_intake.py::test_policy_and_correction
-T114,Model regression,Do not promote,Planned: model regression,Planned,
+T114,Model regression,Do not promote,Quay-v1 14 labelled invoices; total removed before rules; cold and warm gate,Passed,tests/test_evaluation.py::test_reader_regression_blocks_promotion
 T115,Read-only simulation,No ledger mutations,07 simulation with before/after state,Passed,tests/test_evidence.py::test_simulation_preserves_store
 T116,Sensitive traces,Redact,Reviewer note excluded from trace; no full redaction test,Partial,tests/test_controls.py::test_round_trip_edit_evidence
