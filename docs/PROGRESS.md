@@ -6,15 +6,15 @@ Read this section first, then [AGENTS.md](../AGENTS.md), [the audit](AUDIT.md), 
 
 ### Find the correct code
 
-- Repository [f20230170-sys/proofline](https://github.com/f20230170-sys/proofline). At handoff, [PR #1](https://github.com/f20230170-sys/proofline/pull/1) was open and draft on `feature/ledger-guardrails`. Tested operations code: [0cf3144b](https://github.com/f20230170-sys/proofline/commit/0cf3144b70d2c59cf0929eee1ec8f2d04c9aa107). Resolve the actual branch head before editing; this entry is a documentation-only child. The pre-PR main is not the development baseline.
+- Repository [f20230170-sys/proofline](https://github.com/f20230170-sys/proofline). At handoff, [PR #1](https://github.com/f20230170-sys/proofline/pull/1) was open and draft on `feature/ledger-guardrails`. Tested offline gate: [f2eb6654](https://github.com/f20230170-sys/proofline/commit/f2eb66544aab177291b8219716831a7f5f38f312). Check the current remote head, including this documentation-only child. Never assume the old main is up to date.
 - Check the PR state and latest SHA on GitHub first. While open, use its current head. If merged, start from updated main. Preserve uncommitted changes and never reset a user's working tree. When a connector is the only access, fetch files at the resolved SHA. Do not assume a previous chat's temporary directories still exist.
-- Latest local verification: 239 tests in the SQLite run and 239 on disposable PostgreSQL. The plan has 114/116 passed, 1 partial and 1 planned. See the latest dated entry for commands, browser checks and limits. Earlier figures and hosted checks below refer to older commits.
-- Offline benchmark matched 16/16 known synthetic cases, with 8 reviews and 0 false approvals among 9 expected non-approvals. This does not measure unseen-layout accuracy. Earlier 114-test and 93-scenario figures refer to the prior increment. Latest Mac verification is pending. No reliable overall project percentage is available.
+- Latest local verification: **256 passing tests on SQLite and 256 on disposable PostgreSQL**. The plan has **115/116 passed, T116 partial, zero planned**. This is scenario coverage, not a completion percentage. See the first dated entry below for commands, scope and timing.
+- Offline checks: 16/16 familiar demos and, separately, [14/14 new synthetic decisions](EVALUATION.md), 131/132 critical cells, 0/8 false approvals. The new split is now a regression suite. No live provider or generalisation claim. New Mac verification is pending.
 - The user has a short deadline and wants the full architecture. Prefer working vertical changes, tests, concise updates and a runnable demo after each milestone. Continue unblocked tasks if an integration is unavailable. Do not invent benchmark numbers, silently remove requirements or claim that mocks prove production behaviour.
 
 ### Unfamiliar PDFs — implemented; see verification entry below
 
-T005, T006, T026 and T100 now have regression coverage. T031, T032 and T043 are implemented in the next dated increment. T082 and T083 are verified with offline doubles. T085 now has real isolated process recovery evidence. T010, T087 and T094 now have local attachment and browser evidence. T098 and T110–112 now have offline evidence on both databases and in the queue. **Next: T114** (held-out evaluation and promotion guard), then T116 (privacy). Continue reconciliation and outstanding controls as well. For extraction regressions: Inspect `extract.py` (read_pdf, source_holds, cache_key, extract), `page_reader.py`, `invoice_layout.py`, `evidence.py`, `rules.py`, `app.py`, `generate.py`, `tests/test_intake.py` and `tests/test_evidence.py`. Write failing tests first. Build new synthetic PDFs with independent layouts and known labels. Avoid branching on filenames, fixture IDs or vendor-specific totals. Keep an untouched evaluation split separate from development fixtures.
+T005, T006, T026 and T100 now have regression coverage. T031, T032 and T043 are implemented in the next dated increment. T082 and T083 are verified with offline doubles. T085 now has real isolated process recovery evidence. T010, T087 and T094 now have local attachment and browser evidence. T098 and T110–112 now have offline evidence on both databases and in the queue. T114 now blocks an offline reader regression. **Next: T116** (trace privacy and provider payload minimisation). Continue reconciliation and outstanding controls as well. For extraction regressions: Inspect `extract.py` (read_pdf, source_holds, cache_key, extract), `page_reader.py`, `invoice_layout.py`, `evidence.py`, `rules.py`, `app.py`, `generate.py`, `tests/test_intake.py` and `tests/test_evidence.py`. Write failing tests first. Build new synthetic PDFs with independent layouts and known labels. Avoid branching on filenames, fixture IDs or vendor-specific totals. Keep an untouched evaluation split separate from development fixtures.
 
 | ID | Acceptance evidence |
 | --- | --- |
@@ -27,7 +27,7 @@ For all four, retain source page, raw text, extraction route, warnings and avail
 
 ### Remaining work queue — acceptance checks
 
-Complete batches in order where practical. Keep a scenario partial if any material behaviour remains unverified. Only T114 is planned and only T116 is partial. T010/T087/T094 cover the local boundary, not mailbox deployment.
+Complete batches in order where practical. Keep a scenario partial if any material behaviour remains unverified. T114 is exercised locally. T116 is the only partial row; no planned rows remain. T010/T087/T094 cover the local boundary, not mailbox deployment.
 
 | Batch | ID | Acceptance evidence |
 | --- | --- | --- |
@@ -44,7 +44,7 @@ Complete batches in order where practical. Keep a scenario partial if any materi
 | Operations (verified locally) | T110 | Passed: Receipt target plus net and discount cutoffs, offset-aware time, ties, missing dates, open-only order and read-only ledger proof. |
 | Operations (verified locally) | T111 | Passed: Verified printed terms, gross basis, Decimal rounding by currency, expiry-inclusive estimates and isolated workspace totals. |
 | Operations (verified locally) | T112 | Passed: First expired second, malformed and conflicted terms, zero active totals on expiry, review resolution and no ledger or event drift. |
-| Evaluation | T114 | Use a fixed held-out set and a deliberately degraded candidate. Block promotion when quality or false-approval limits regress. Compare like-for-like model configurations and publish denominators. |
+| Evaluation (offline) | T114 | Passed: independent labels, pinned inputs and controls, 14 new PDFs through the real worker. One lost correct cell, an inappropriate approval or a degraded reader blocks promotion. See [metrics and limits](EVALUATION.md). Provider arms not run. |
 | Privacy | T116 | Inject synthetic canaries into PDF text, notes, headers, model failures and identifiers. Check exported logs, traces, provider payload minimisation and error messages. Preserve authorised internal evidence separately. |
 
 ### Work beyond the 116 scenarios
@@ -53,7 +53,7 @@ Complete batches in order where practical. Keep a scenario partial if any materi
 2. **AI and retrieval.** Validate current provider contracts, configure adapters and optional embeddings, test offline failures, then benchmark with authorised credentials if available. Use SQL and exact identity first, then fuzzy and semantic candidates. Jev is advisory. Add versioned policy retrieval with dated clauses and citations. Keep deterministic authorisation. Do not hardcode secrets or send real invoices to external services.
 3. **Recovery and integrations.** Finish native persistent graph resumption, retry budgets and worker liveness. Verify outbox deduplication, local n8n intake, mock accounting destination, draft notifications, reminders and summaries. Keep real communications and payments disabled. Add redacted telemetry and aggregate worker metrics.
 4. **Operator experience.** Complete role-aware endpoints, traceability of corrections, filters, API errors, accessible side-by-side document evidence, configurable deadlines and reminders, policy replay and exception analytics. Verify two company profiles, keyboard navigation and mobile layout. See the audit table for further acceptance gaps.
-5. **Evaluation and release.** Compare generative baseline, Jev hybrid and optimised routing on the same labelled unseen documents with identical financial rules. Report critical-field and PO accuracy, false approvals with denominators, review rate, provider calls, cold/warm latency and measured or explicitly estimated cost. Rehearse clean startup, both browser flows and Compose. Prepare the five-minute demo, four edge cases, limitations and interview notes. Preserve the offline path.
+5. **Evaluation and release.** Compare generative baseline, Jev hybrid and optimised routing on a fresh common blind split (not the published regression set) with identical financial rules. Report critical-field and PO accuracy, false approvals with denominators, review rate, provider calls, cold/warm latency and measured or explicitly estimated cost. Rehearse clean startup, both browser flows and Compose. Prepare the five-minute demo, four edge cases, limitations and interview notes. Preserve the offline path.
 
 ### Verification loop and update contract
 
@@ -67,7 +67,8 @@ python -m pip install -r requirements-dev.txt
 python -m pytest -q --junitxml=/tmp/proof-sql.xml
 python tests/check_plan.py /tmp/proof-sql.xml
 python benchmark.py
-ruff check *.py migrations tests
+python -m evaluation
+ruff check *.py migrations evaluation tests
 (cd web && npm ci && npm run build)
 ```
 
@@ -84,6 +85,32 @@ After each working increment, update docs/test-plan.csv with real fixture names,
 
 ---
 
+
+## 2026-12-27 — Holdout and offline promotion decision (T114)
+
+[Fixed inputs and limits](https://github.com/f20230170-sys/proofline/commit/3e190092c77fdb7b507b4d94e5bef9fe7aa9c512) → [verified runner, gate, tests and matrix](https://github.com/f20230170-sys/proofline/commit/f2eb66544aab177291b8219716831a7f5f38f312) → this evidence-only handoff. PR #1 was confirmed open and draft on the matching branch and tree. No main change or merge. Hosted runs for the new tip are separate from this local evidence.
+
+- **Why this matters.** A reader can show zero unsafe approvals simply by sending every invoice to a person. Require both safety and useful throughput. Before the first reader pass, seal the manually labelled supplier PDFs, line-level amounts, decisions, approved register, opening usage and limits. No rule or reader tuning on the split. Preserve the original 16 demos separately. [Method, case meanings and denominators](EVALUATION.md) · [observed report](holdout-run.json).
+- **Implementation.** Print 14 new digital supplier PDFs from their own text, replay real submissions, claims, graph executions and transactional decisions in order. Do not share extraction caches between readers or decision history between cache modes. Only synthetic data and disposable ledgers; strip external settings, disable tracing and block outbound worker connections. Pin reference outcomes, control code and policy. JSON results carry missing field names and case IDs, not full readings. The gate fails on any new incorrect cell, link or decision, absolute limit violation, or invalid comparison. It cannot merge, deploy or approve. T114 is passed for the offline release check, not vendor efficacy.
+- **Observed.** Local reader: 14/14 decisions, 6/6 eligible approvals, 0/8 false approvals, 7/14 reviews, 14/14 order sets, 131/132 scored cells. H10's bill date remained unread and the case stayed in review. The deliberately broken extraction lost the payable before rules, 7/14 decisions and 0/6 eligible approvals; blocked in both modes. No provider calls. CLI runs use isolated SQLite; the cold worker additionally ran on both actual suite engines. No independent live model trial, external delivery, settlement or billable request. This is now a regression set, not a reusable blind split.
+- **Verification.** Test-first import failed on the missing gate. The first cross-engine assertion assumed every observation was rule-coded; fixed the assertion to select stamped failures safely and confirmed the actual duplicate, quantity, closed-order, price, tax and supplier rules. 17 focused tests per engine, then **256 passed on SQLite and 256 on disposable PostgreSQL** with one AnyIO/pytest deprecation warning each. Both JUnit files resolve **115 passed / 1 partial / 0 planned**; this is scenario coverage only. Ruff, production frontend build (nonfatal toolchain warnings), Chromium demo and named reviewer flows passed on fresh ledgers. Offline regression unchanged: 16/16 known, 8 holds, 0 false approvals among 9 expected non-approvals. No container or Mac smoke claimed.
+
+~~~bash
+python -m pytest -q tests/test_evaluation.py
+python -m pytest -q --junitxml=/tmp/gate-full-sql.xml
+TEST_DATABASE_URL="${PROOF_DISPOSABLE_TEST_URL:?fresh disposable PostgreSQL only}" python -m pytest -q --junitxml=/tmp/gate-full-pg.xml
+python tests/check_plan.py /tmp/gate-full-sql.xml /tmp/gate-full-pg.xml
+python benchmark.py
+python -m evaluation
+python -m evaluation --candidate drop-total  # expected exit 1; inspect JSON
+ruff check *.py migrations tests evaluation
+ruff format --check evaluation tests/test_evaluation.py operations.py app.py generate.py intelligence.py tests/test_operations.py tests/test_workspaces.py tests/browser.py
+(cd web && npm run build)
+~~~
+
+Use the offline setup, disposable database wrapper and separate browser profiles above. The observed CLI timing is not a target. The plan does not measure the whole assignment. Authorised provider comparisons, additional control work, integrations, recovery, release and interview preparation remain in the backlog.
+
+**Next: T116.** Begin with failing canary assertions at the PDF, reviewer note, header, identifier and provider-error boundaries. Capture logs, public responses, fake transport input and trace exports offline. Minimise or redact before export without destroying original reviewer evidence. Keep optional external tracing and notifications off; do not send a synthetic PDF to a live service. Re-run the matrix and update the audit, including the limitations of any offline sink. Maintain comparable financial rules; if controls change, version rather than silently overwrite T114 evidence.
 
 ## 2026-12-27 — Supplier history and live review queue (T098 / T110 / T111 / T112)
 

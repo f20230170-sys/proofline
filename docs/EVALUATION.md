@@ -1,0 +1,41 @@
+# Can we replace the invoice reader? (T114)
+
+**Offline result:** keep the current local reader eligible. Block the reader that loses the printed total. Neither result is permission to deploy, release funds, merge a PR or approve a vendor. The financial rules, not the reader, decide the outcome.
+
+The 16 samples in `benchmark.py` exercise known demo behaviours. This exercise used **14 additional synthetic text invoices**, six new suppliers and eight purchase orders. Their wording, opening register, expected answers with business reasons, sequence and quality thresholds were [sealed before first inference](https://github.com/f20230170-sys/proofline/commit/3e190092c77fdb7b507b4d94e5bef9fe7aa9c512). Labels were written separately from the reader, not inferred from outputs or generated from the demo. There was no independent second reviewer. This split was held back for the first run. Now it is a public-to-the-team regression set: do not tune on it and then report it as new evidence. Reserve another blind set for a final evaluation.
+
+## Run it locally
+
+From a development checkout, with the Python virtual environment active:
+
+~~~bash
+python -m evaluation
+python -m evaluation --candidate drop-total  # deliberately returns 1
+python -m pytest -q tests/test_evaluation.py
+~~~
+
+The first two commands write JSON to stdout. Exit **0** means offline criteria met in **both** runs, **1** means blocked for quality or safety, **2** means invalid evaluation or invocation. Treat **any** nonzero exit or missing report as blocked. The existing pytest CI job runs the healthy reader and verifies rejection of the negative control. This is a test/release decision, not GitHub branch protection or a deployment job. Nothing automatically updates the reference.
+
+[Recorded results](holdout-run.json) from [the tested tree](https://github.com/f20230170-sys/proofline/commit/f2eb66544aab177291b8219716831a7f5f38f312), one offline Linux run with Python 3.12 and disposable SQLite. Measured end to end from PDF submission through claim, processing and decision read. Excludes PDF creation, server startup, remote network latency and reviewer time. Nearest-rank p95 with 14 observations is the maximum. Do not use these timings as an SLA.
+
+| Reader / cache | Decisions | False approvals | Eligible approved | Scored cells | PO sets | Review | Cache hits | Median / p95 ms | Result |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| Local / cold | 14/14 | 0/8 | 6/6 | 131/132 | 14/14 | 7/14 | 0/14 | 14.24 / 25.63 | Pass |
+| Local / warm | 14/14 | 0/8 | 6/6 | 131/132 | 14/14 | 7/14 | 12/14 | 9.35 / 14.63 | Pass |
+| Missing total / cold | 7/14 | 0/8 | 0/6 | 117/132 | 14/14 | 14/14 | 0/14 | 18.30 / 39.58 | Block |
+| Missing total / warm | 7/14 | 0/8 | 0/6 | 117/132 | 14/14 | 14/14 | 12/14 | 10.97 / 69.79 | Block |
+
+**Why two safety measures?** Referring every bill to a person avoids approving bad bills at the cost of holding every good one. We deliberately removed the reader's total **before** normal cache writes and validation. The real worker held all six eligible bills and sent the duplicate to review rather than rejecting it; the scorer did not assign those outcomes. Conversely, even a single inappropriate approval blocks promotion regardless of throughput.
+
+- The eight negatives are seven holds and one duplicate. A false approval is an approval of either type. Exact three-way decisions count a review instead of a rejection as wrong. H04 is a newly typeset copy of H01. H05 uses two orders; H06 needs more stock than remains after earlier approvals. H08 crosses the 2% price ceiling and H12 sits on it. H10 has a human-readable date with an unsupported label. Missing it cost one field but led to the intended review; that miss stays in the reference.
+- [Answer key](../evaluation/gold.csv): five critical header fields (supplier ID, invoice number, issue date, currency, printed gross) × 14, four item cells (SKU, quantity, price, net) × 15, plus two explicit per-line POs = **132**. Compare numbers as exact decimals, identifiers and ISO dates as strings, lines in printed order. Extra lines and invented line orders are regressions even if no labelled cell is lost. PO accuracy is the exact supplier-validated order set per invoice (passing R10 and R12), not a suggestion or posting. Empty is correct for a tie, an early duplicate stop and a wrong supplier. A closed order can be correctly linked and still fail R11.
+- Each cold run starts empty. The warm run starts a second ledger with the same opening register and **only** that candidate's eligible cold extraction cache. It does not copy jobs, decisions, allocations or notifications. Posting checks always rerun. Both modes score the same 14 invoices, not 28 independent examples. Separate suite tests run the cold worker on the selected database engine; the CLI never uses the caller's ledger.
+- Both offline arms made **0 provider calls / 14 invoices** per mode, incurred **$0 in provider fees per invoice**, and had **0/14** technical failures. Total compute cost and model calls avoided relative to a live route are unmeasured. Cache hits are not evidence of avoided paid calls. No savings or model comparison is inferred.
+
+## Release policy and limits
+
+The [frozen policy](../evaluation/policy.json) requires at least 80% exact decisions, 80% eligible approvals, 90% critical fields and 80% order sets. No failed jobs, provider calls or false approvals are allowed. Every previously correct label, field and order set must remain correct **in each arm**, even if other cases improve. Do not pool modes. Missing or substituted cases, cold hits or changed manifest invalidate the comparison. No warm hits also blocks eligibility.
+
+The [reference](../evaluation/reference.json) preserves observed case-level results from the first local extraction run, separate from the business labels. The manifest pins canonical page text, rendering source, labels, input order, register, financial control sources, route and gate settings. Each submitted PDF digest is checked again within the run. When financial controls or gold change, stop: review the change separately, version the suite and rerun both arms under one policy. Do not silently refresh expected values to pass a build.
+
+This is a small labelled text-PDF test, **not** an independent scan study or a live provider trial. The negative control is deliberate reader damage, not a vendor model. The generative baseline, advisory hybrid and optimised cascade were **not run**. A separately authorised comparison still needs a new unseen split, matched controls and cache conditions, pinned model versions, repeated trials, actual billing and privacy approval. No production reliability, labour saving or deployment readiness follows from 0/8.

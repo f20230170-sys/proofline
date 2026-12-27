@@ -298,11 +298,14 @@ source .venv/bin/activate
 unset TEST_DATABASE_URL LANGSMITH_TRACING LANGCHAIN_TRACING_V2
 python -m pip install -r requirements-dev.txt
 python -m pytest -q
-ruff check *.py tests
+ruff check *.py evaluation tests
 python benchmark.py
+python -m evaluation
 ```
 
 benchmark.py uses a fresh temporary ledger and disables external calls. It measures offline scenarios only. docs/local-run.json records the observed run. To exercise PostgreSQL supply TEST_DATABASE_URL with a dedicated disposable database ending in _test. The test suite truncates that database's Proofline tables between tests. Never target a working ledger. Run the browser test with a fresh ledger on port 8301, using `python -m playwright install chromium` then `python tests/browser.py` in another terminal. CHROMIUM can point to an existing compatible binary.
+
+**Would a worse invoice reader pass?** [Run the offline gate](docs/EVALUATION.md) with `python -m evaluation`. On 14 additional synthetic invoices, the local reader got all 14 decisions right but missed one printed date. Try `python -m evaluation --candidate drop-total` to see why zero false approvals is not enough: all six eligible invoices go to review. Exit 1 is expected for that negative control. No provider keys, Node, running server or business ledger needed. These are not live-model results.
 
 The [116-scenario matrix](docs/test-plan.csv) distinguishes complete, partial and planned
 evidence. To validate its test references, run the full suite with
