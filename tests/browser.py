@@ -1,6 +1,11 @@
 import os
+import sys
+from pathlib import Path
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from generate import pdf  # noqa: E402
 
 with sync_playwright() as pw:
     browser = pw.chromium.launch(
@@ -47,4 +52,23 @@ with sync_playwright() as pw:
     page.get_by_text("Overview", exact=True).first.click()
     page.wait_for_timeout(600)
     page.screenshot(path="/tmp/overview.png")
+    # A reviewer note can confirm OCR, but not authorise an unmatched charge.
+    page.get_by_role("button", name="Process invoice").first.click()
+    page.locator('input[type="file"][accept=".pdf"]').set_input_files(
+        {
+            "name": "extra.pdf",
+            "mimeType": "application/pdf",
+            "buffer": pdf(no="EXTRA-1", extra="Shipping: 99"),
+        }
+    )
+    page.get_by_text("R21 · Other charges", exact=True).wait_for()
+    page.get_by_placeholder("Required justification").fill(
+        "Checked against supplier invoice"
+    )
+    expect(page.get_by_role("button", name="Verify & recheck")).to_be_disabled()
+    expect(
+        page.get_by_role("button", name="Record clarification request")
+    ).to_be_enabled()
+    page.get_by_role("button", name="Reject", exact=True).click()
+    page.get_by_text("Checked against supplier invoice", exact=True).first.wait_for()
     browser.close()

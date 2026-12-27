@@ -371,7 +371,7 @@ function App() {
             </div>
           </>
         )}
-        {id && <Inspect key={id} id={id} run={run} />}
+        {id && <Inspect key={id} id={id} run={run} goBack={() => open(1)} />}
         {(page === 2 || page === 3) && (
           <section>
             <div className="bar">
@@ -546,7 +546,7 @@ function App() {
     </>
   );
 }
-function Inspect({ id, run }: any) {
+function Inspect({ id, run, goBack }: any) {
   const [pg, page] = state(1),
     [field, highlight] = state(""),
     [note, set] = state(""),
@@ -564,10 +564,10 @@ function Inspect({ id, run }: any) {
     if (!key) {
       const stream = new EventSource(base + "/invoices/" + id + "/events");
       stream.onmessage = (e) => show(JSON.parse(e.data));
-      stream.onerror = () => stream.close();
+      stream.addEventListener("complete", () => stream.close());
       return () => stream.close();
     }
-  }, [id]);
+  }, [id, r?.attempt]);
   effect(() => {
     let src = "";
     fetch(base + "/invoices/" + id + "/page/" + pg + "?field=" + field, {
@@ -584,6 +584,7 @@ function Inspect({ id, run }: any) {
   }, [pg, field, r?.status]);
   if (!r) return <p>Loading…</p>;
   const ex = r.ex || {};
+  const held = r.checks.some((c: any) => c.blocking && !c.ok);
   return (
     <>
       <section>
@@ -685,7 +686,10 @@ function Inspect({ id, run }: any) {
                   <AlertTriangle size={17} />
                 )}
                 <div>
-                  <b>{c.label}</b>
+                  <b>
+                    {c.rule && c.rule + " · "}
+                    {c.label}
+                  </b>
                   <small>{c.detail}</small>
                 </div>
               </div>
@@ -702,12 +706,33 @@ function Inspect({ id, run }: any) {
           </section>
         </div>
       </div>
+      {r.status === "FAILED" && (
+        <section>
+          <h3>Processing failed</h3>
+          <p>No allocation was made.</p>
+          {r.retryable === false ? (
+            <button onClick={() => goBack()}>Upload a readable PDF</button>
+          ) : (
+            <button
+              onClick={() =>
+                run(async () => {
+                  await api("/invoices/" + id + "/reprocess", {});
+                  await refetch();
+                })
+              }
+            >
+              Retry processing
+            </button>
+          )}
+        </section>
+      )}
       {r.status === "REVIEW" && (
         <section>
           <h3>Review decision</h3>
           <p>
-            Verify the source before confirming. Corrections trigger all checks
-            again.
+            {held
+              ? "This document needs independent verification. Request clarification or reject it and ask for a replacement. Editing fields cannot clear the hold."
+              : "Verify the source before confirming. Corrections trigger all checks again."}
           </p>
           <details>
             <summary>Suggested clarification draft</summary>
@@ -738,7 +763,7 @@ function Inspect({ id, run }: any) {
           {["approve", "reject", "clarify"].map((a) => (
             <button
               key={a}
-              disabled={!note.trim()}
+              disabled={!note.trim() || (held && a === "approve")}
               onClick={() =>
                 run(async () => {
                   await api("/reviews/" + id + "/" + a, {

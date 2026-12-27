@@ -11,7 +11,7 @@ import time
 import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import TypedDict
+from typing import NamedTuple, TypedDict
 
 import httpx
 import pymupdf as fitz
@@ -23,7 +23,8 @@ from openpyxl import load_workbook
 from prometheus_client import Counter, generate_latest
 from sqlalchemy import create_engine, text
 
-from extract import Invoice, extract
+from evidence import stamp_checks
+from extract import InvalidDocument, Invoice, cache_key, extract
 from generate import header, root
 from intelligence import insights, rank
 from rules import decide, num, suggest
@@ -206,6 +207,22 @@ def submit(raw, name, key=None, source="Upload"):
     return i
 
 
+class Claim(NamedTuple):
+    id: str
+    attempt: int
+
+
+class Superseded(Exception):
+    """A reclaimed job belongs to a different attempt; abandon this one."""
+
+
+def owned(c, state):
+    r = read(c, state["id"])
+    if r["status"] != "RUNNING" or r.get("attempt") != state["attempt"]:
+        raise Superseded
+    return r
+
+
 def claim():
     with db.begin() as c:
         lock(c)
@@ -216,23 +233,27 @@ def claim():
         ).scalar()
         if i:
             r = read(c, i)
+            if r["status"] == "RUNNING":
+                trace(r, "Stale worker lease reclaimed")
+            r["attempt"] = r.get("attempt", 0) + 1
             r["status"] = "RUNNING"
+            r["reason"] = "Reading document"
             trace(r, "Reading document")
             put(c, r)
-            return i
+            return Claim(i, r["attempt"])
 
 
 class State(TypedDict):
     id: str
+    attempt: int
     ex: dict
 
 
 def parse(s):
-    i = s["id"]
     with db.begin() as c:
-        r = read(c, i)
+        r = owned(c, s)
         d = r["digest"]
-        key = d + "-v3-" + str(bool(os.getenv("OPENAI_API_KEY")))
+        key = cache_key(d)
         cached = sql(c, "select body from cache where key_id=:k", k=key).scalar()
         raw = bytes(sql(c, "select raw from files where digest=:d", d=d).scalar())
     ex = json.loads(cached) if cached else extract(raw)
@@ -240,8 +261,7 @@ def parse(s):
         ex.update(calls=[], cached=True)
     with db.begin() as c:
         lock(c)
-        if read(c, i)["status"] != "RUNNING":
-            raise ValueError("Job already complete")
+        r = owned(c, s)
         if not cached and not ex["errors"]:
             sql(
                 c,
@@ -249,7 +269,6 @@ def parse(s):
                 k=key,
                 b=json.dumps(ex),
             )
-        r = read(c, i)
         trace(
             r,
             "Cached extraction"
@@ -284,7 +303,7 @@ def match(s):
             ex["calls"].append({"model": "embeddings", "status": "unavailable"})
     with db.begin() as c:
         lock(c)
-        r = read(c, s["id"])
+        r = owned(c, s)
         trace(r, "PO lookup" if d["po"] else "Ranked open purchase orders")
         put(c, r)
     return {"ex": ex}
@@ -333,11 +352,17 @@ def final(c, r, ex, action=None):
             alloc=[],
             reason="Confirm unusually large deviation from previous invoices",
         )
+        out["checks"].append(
+            dict(label="Historical amount", ok=False, detail=out["reason"])
+        )
     r.update(info)
     r.update(out, ex=ex, version=cfg["version"], snapshot=records, history=hist)
     if action == "reject":
         r.update(status="REJECTED", reason=r["reviews"][-1]["note"], alloc=[])
-    if r["status"] == "APPROVED":
+    if r["status"] != "APPROVED":
+        r["alloc"] = []
+    else:
+        posted = 0
         for a in r["alloc"]:
             for j, p in enumerate(records):
                 if (p["sku"], p["po"]) == (a["sku"], a["po"]):
@@ -346,12 +371,28 @@ def final(c, r, ex, action=None):
                         qty_left=str(num(p["qty_left"]) - num(a["qty"])),
                         net_left=str(num(p["net_left"]) - num(a["net"])),
                     )
-                    sql(
+                    if min(num(new["qty_left"]), num(new["net_left"])) < 0:
+                        raise RuntimeError("Negative PO balance; abort allocation")
+                    updated = sql(
                         c,
                         "update procurement set body=:b where ref=:j",
                         b=json.dumps(new),
                         j=j,
                     )
+                    posted += updated.rowcount
+        if not posted or posted != len(r["alloc"]):
+            raise RuntimeError("Not all allocations posted; abort decision")
+        r["checks"].append(
+            dict(
+                label="Transactional recheck",
+                ok=True,
+                detail="Rechecked current PO balances and recorded allocations under the ledger lock",
+                actual=posted,
+                expected=len(r["alloc"]),
+                units="allocations",
+            )
+        )
+    stamp_checks(r, time.time())
     trace(r, "Checks completed • " + r["status"])
     r["finished"] = time.time()
     put(c, r)
@@ -361,15 +402,18 @@ def final(c, r, ex, action=None):
         i=uuid.uuid4().hex,
         b=json.dumps({k: r[k] for k in ["id", "status", "po", "reason"]}),
     )
-    count.labels(r["status"]).inc()
+    try:
+        count.labels(r["status"]).inc()
+    except Exception:
+        # Observability is best-effort, unlike the decision and transactional outbox.
+        logging.warning("Decision counter unavailable for job %s", r["id"])
 
 
 def finish(s):
     with db.begin() as c:
         lock(c)
-        r = read(c, s["id"])
-        if r["status"] == "RUNNING":
-            final(c, r, s["ex"])
+        r = owned(c, s)
+        final(c, r, s["ex"])
     return {}
 
 
@@ -380,20 +424,45 @@ g.add_edge("finish", END)
 graph = g.compile()
 
 
-def process(i):
+def process(claimed: Claim):
+    state = {"id": claimed.id, "attempt": claimed.attempt}
     try:
-        graph.invoke({"id": i})
+        graph.invoke(state)
+    except Superseded:
+        return
     except Exception as e:
-        logging.error("Processing error %s %s", i, type(e).__name__)
         with db.begin() as c:
             lock(c)
-            r = read(c, i)
-            if r["status"] == "RUNNING":
-                r.update(
-                    status="FAILED", reason="Processing failed • " + type(e).__name__
-                )
-                trace(r, r["reason"])
-                put(c, r)
+            try:
+                r = owned(c, state)
+            except Superseded:
+                return
+            logging.error("Processing error %s %s", claimed.id, type(e).__name__)
+            r.update(status="FAILED", reason="Processing failed • " + type(e).__name__)
+            if isinstance(e, InvalidDocument):
+                r.update(retryable=False, reason=str(e))
+            trace(r, r["reason"])
+            put(c, r)
+
+
+def dispatch(url):
+    """Deliver pending outcomes at least once; receivers deduplicate the stable ID."""
+    with db.begin() as c:
+        events = allrows(c, "select * from outbox where sent=0 order by id limit 10")
+    for e in events:
+        try:
+            httpx.post(
+                url,
+                headers={"Idempotency-Key": e["id"]},
+                json=dict(json.loads(e["body"]), event_id=e["id"]),
+                timeout=5,
+            ).raise_for_status()
+        except httpx.HTTPError:
+            # Do not let a single rejected event stop the rest of this batch.
+            logging.warning("Notification pending for event %s", e["id"])
+            continue
+        with db.begin() as c:
+            sql(c, "update outbox set sent=1 where id=:i", i=e["id"])
 
 
 def worker(stop):
@@ -405,16 +474,7 @@ def worker(stop):
                 process(i)
             if os.getenv("NOTIFY_URL") and time.time() > nextsend:
                 nextsend = time.time() + 3
-                with db.begin() as c:
-                    events = allrows(c, "select * from outbox where sent=0 limit 10")
-                for e in events:
-                    httpx.post(
-                        os.environ["NOTIFY_URL"],
-                        json=dict(json.loads(e["body"]), event_id=e["id"]),
-                        timeout=5,
-                    ).raise_for_status()
-                    with db.begin() as c:
-                        sql(c, "update outbox set sent=1 where id=:i", i=e["id"])
+                dispatch(os.environ["NOTIFY_URL"])
         except Exception:
             logging.warning("Worker will retry pending jobs")
             stop.wait(2)
@@ -526,20 +586,93 @@ def detail(i: str):
     return {k: v for k, v in r.items() if k not in ("history", "snapshot")}
 
 
+@api.get("/invoices/{i}/document")
+def original_document(i: str):
+    """Return the immutable submitted PDF, not a generated preview or edited fields."""
+    with db.begin() as c:
+        job = read(c, i)
+        payload = sql(
+            c, "select raw from files where digest=:d", d=job["digest"]
+        ).scalar()
+    return Response(
+        bytes(payload),
+        media_type="application/pdf",
+        headers={
+            "Cache-Control": "private, no-store",
+            "Content-Disposition": 'attachment; filename="invoice.pdf"',
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
+@api.get("/invoices/{i}/trace")
+def decision_trace(i: str):
+    """Only persisted decisions. Never replay against today's balances on a read."""
+    row = detail(i)
+    revisions = [
+        {
+            key: rev.get(key)
+            for key in ("action", "version", "time", "checks", "prior_po", "tolerance")
+        }
+        for rev in row.get("reviews", [])
+    ]
+    return dict(
+        id=i,
+        status=row["status"],
+        version=row.get("version"),
+        events=row["events"],
+        checks=row["checks"],
+        prior_reviews=revisions,
+        alloc=row.get("alloc", []),
+        extraction={k: row.get("ex", {}).get(k) for k in ("method", "cached")},
+    )
+
+
+@api.post("/invoices/{i}/reprocess", status_code=202)
+def reprocess(i: str, x_manager_key: str = Header("")):
+    """Only retry technical failures. Review and financial decisions are separate."""
+    if os.getenv("MANAGER_KEY") and not secrets.compare_digest(
+        x_manager_key, os.environ["MANAGER_KEY"]
+    ):
+        raise HTTPException(403, "Manager key required")
+    with db.begin() as c:
+        lock(c)
+        r = read(c, i)
+        if r["status"] != "FAILED":
+            raise HTTPException(409, "Only failed processing jobs can be retried")
+        if not r.get("retryable", True):
+            raise HTTPException(409, "A new readable copy is required")
+        r.update(status="QUEUED", reason="Waiting for retry")
+        trace(r, "Retry requested")
+        put(c, r)
+    return {"id": i, "status": "QUEUED"}
+
+
 @api.get("/invoices/{i}/events")
-async def events(i: str):
+async def events(i: str, last_event_id: int = Header(0, ge=0)):
+    # The stored timeline is append-only. Its length is a stable per-job cursor
+    # even for jobs created before SSE IDs were added.
+    first = await asyncio.to_thread(detail, i)
+
     async def stream():
-        last = -1
+        last = last_event_id
+        r = first
         for _ in range(720):
-            r = detail(i)
-            if len(r["events"]) != last:
-                yield "data: " + json.dumps(r["events"]) + "\n\n"
-                last = len(r["events"])
+            cursor = len(r["events"])
+            if cursor != last:
+                yield f"id: {cursor}\ndata: " + json.dumps(r["events"]) + "\n\n"
+                last = cursor
             if r["status"] not in ("RUNNING", "QUEUED"):
+                yield "event: complete\ndata: " + r["status"] + "\n\n"
                 return
             await asyncio.sleep(0.5)
+            r = await asyncio.to_thread(detail, i)
 
-    return StreamingResponse(stream(), media_type="text/event-stream")
+    return StreamingResponse(
+        stream(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 
 @api.get("/invoices/{i}/page/{page}")
@@ -577,8 +710,14 @@ def review(i: str, action: str, body: dict, x_manager_key: str = Header("")):
         r = read(c, i)
         if r["status"] != "REVIEW":
             raise HTTPException(409, "Task already resolved")
+        # Keep the evaluation the reviewer actually saw, even when the live
+        # tolerance and remaining balances change before the transaction.
         r["reviews"].append(
             dict(
+                version=r.get("version"),
+                tolerance=r.get("tolerance"),
+                checks=r["checks"],
+                prior_po=r.get("po"),
                 action=action,
                 note=body["note"],
                 original=r["ex"]["data"].copy(),
@@ -606,6 +745,7 @@ def review(i: str, action: str, body: dict, x_manager_key: str = Header("")):
                     422, "Correct conflicting PO evidence before rechecking"
                 )
             r["verified"] = True
+        r["reviews"][-1]["corrected"] = r["ex"]["data"].copy()
         final(c, r, r["ex"], action)
         return r["status"]
 

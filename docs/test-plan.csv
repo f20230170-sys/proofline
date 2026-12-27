@@ -1,117 +1,117 @@
-ID,Scenario,Expected behaviour,Evidence (blank means planned)
-T001,Digital PDF,Parse all fields,test_happy
-T002,Clean scan,OCR and verify,test_scan
-T003,Multiple pages,Combine pages and review totals,
-T004,Mixed text and scans,Route each page separately,
-T005,Rotated scan,Correct or request review,
-T006,Blurred scan,Escalate unreliable results,
-T007,Damaged file,Fail without allocating,
-T008,Password-protected file,Request readable copy,
-T009,Non-PDF,Refuse upload,
-T010,Multiple attachments,Process independently,
-T011,Blank page,Review,
-T012,Quotation or pro forma,No automatic approval,
-T013,Repeated headers,No double-counting,
-T014,Two invoices in one document,Separate or review,
-T015,Missing number,Review,
-T016,Missing date,Review,test_incomplete
-T017,Missing payable total,Review,
-T018,Unknown vendor identity,Review,
-T019,Invalid calendar date,Review,
-T020,Ambiguous date,Do not guess,
-T021,Missing currency,Review,
-T022,Conflicting totals,Review,
-T023,Malformed model JSON,Retry or review,
-T024,Unsupported model field,Verify against source,
-T025,OCR O and 0,Check supplier identity,test_scan
-T026,Grouped numbers,Normalise or review,
-T027,Document instructions,Ignore as commands,
-T028,Approved supplier,Continue,
-T029,Unknown supplier,Review,
-T030,Suspended supplier,Block,
-T031,Abbreviated supplier,Require supporting identity,
-T032,Vendor tax ID conflict,Review,
-T033,Explicit order,Exact lookup,test_happy
-T034,Unknown order,Review,
-T035,Unique implied order,Verify relevant product,test_match
-T036,Competing orders,Review,test_match
-T037,Other vendor order,Block,
-T038,Closed order,Review,
-T039,Cancelled order,Block,
-T040,Wrong currency,Review,
-T041,Different model number,No match,
-T042,Notebook and laptop,Normalise equivalence,
-T043,Multiple purchase orders,Allocate correctly or review,
-T044,Exact price and quantity,Approve if eligible,test_happy
-T045,1.99 percent,Pass price,test_boundary
-T046,2 percent,Pass inclusive limit,test_boundary
-T047,2.01 percent,Review,test_boundary
-T048,Significant underbilling,Review,test_boundary
-T049,Excess quantity,Review,
-T050,Bad multiplication,Review,
-T051,Invalid subtotal,Review,
-T052,Incorrect tax,Review,test_tax
-T053,Embedded tax,Derive net,test_match
-T054,Separate tax,Avoid double counting,
-T055,Discount,Reconcile or review,
-T056,Unauthorised shipping,Review,
-T057,Rounding boundary,Half-up currency rule,
-T058,Credit note,Separate review,
-T059,Zero gross,Review,
-T060,Zero PO unit price,Reject register row,
-T061,Bundle,Confirm components,test_match
-T062,Repeated line,Detect cumulative quantity,
-T063,Unexpected item,Review,
-T064,Same PDF,No duplicate allocation,test_happy
-T065,Renamed file,Use document digest,
-T066,Regenerated document,Match business key,test_happy
-T067,Same number different vendor,Treat independently,
-T068,Case or spacing,Normalise number,
-T069,Lookalike ID,Flag potential duplicate,
-T070,Rejected invoice correction,Link revision and recheck,test_revision
-T071,Initial partial,Allocate,test_partial
-T072,Second partial,Reduce balance,test_partial
-T073,Exact exhaustion,Zero remaining,test_happy
-T074,Cumulative excess,No allocation,"test_happy, test_partial"
-T075,Concurrent claims,Only one allocation,test_parallel
-T076,Rejected invoice,No balance change,test_revision
-T077,Pending review,No reservation,
-T078,Retry same key,Return same job,test_idempotency
-T079,Model offline,Review or retry,
-T080,Jev offline,No probabilistic approval,
-T081,Embedding model offline,Fallback,
-T082,Low confidence,Escalate,
-T083,Models disagree,Review evidence,
-T084,Incorrect semantic suggestion,Exact checks dominate,
-T085,Database offline,No committed approval,
-T086,Worker stopped,Reclaim stale job,
-T087,Repeated email,Stable request key,
-T088,Webhook delivery fails,Keep pending event,
-T089,Correct amount,Recompute,
-T090,Repeated review action,Already resolved,
-T091,Manager permission,Require configured key,
-T092,Balance changed,Recheck under lock,
-T093,Policy changes,Keep original version,
-T094,Batch upload,Isolated outcomes,
-T095,Malformed provider content,Review,
-T096,Metrics unavailable,Keep business audit,
-T097,Historical amount spike,Review,
-T098,Unusual frequency,Alert,
-T099,Changed bank data,Verify,
-T100,Template variation,Route to model or review,
-T101,Same key submitted twice,Return existing job,test_idempotency
-T102,Crash after approval,No second allocation,
-T103,Failed notification,Retry delivery,
-T104,Extraction version changed,Miss old cache,
-T105,Updated balance,Recheck,
-T106,Same PO across organisations,Isolate,
-T107,Different company policies,Apply correct profile,
-T108,Reviewer authority exceeded,Escalate,
-T109,Self approval,Block under maker-checker,
-T110,Review deadline approaching,Prioritise,
-T111,Available discount,Show potential saving,
-T112,Expired discount,Mark expired,
-T113,Correction feedback,Keep original and corrected fields,
-T114,Model regression,Do not promote,
-T115,Read-only simulation,No ledger mutations,test_simulate
-T116,Sensitive traces,Redact,
+ID,Scenario,Expected behaviour,Fixture,Status,Pytest node
+T001,Digital PDF,Parse all fields,01 digital invoice,Passed,tests/test_evidence.py::test_proof[T001]
+T002,Clean scan,OCR and verify,09 scanned PDF + Tesseract,Passed,tests/test_core.py::test_scan
+T003,Multiple pages,Combine pages and review totals,01 + 04 combined,Passed,tests/test_intake.py::test_multiple_pages[4-PDF]
+T004,Mixed text and scans,Route each page separately,01 + 09 combined,Passed,tests/test_intake.py::test_multiple_pages[9-OCR]
+T005,Rotated scan,Correct or request review,Planned: rotated scan,Planned,
+T006,Blurred scan,Escalate unreliable results,Planned: blurred scan,Planned,
+T007,Damaged file,Fail without allocating,Truncated PDF,Passed,tests/test_intake.py::test_damaged_file
+T008,Password-protected file,Request readable copy,01 with password,Passed,tests/test_intake.py::test_protected_file
+T009,Non-PDF,Refuse upload,Invalid bytes named bad.pdf,Passed,tests/test_document.py::test_upload
+T010,Multiple attachments,Process independently,Planned: multiple attachments,Planned,
+T011,Blank page,Review,Empty PDF page,Passed,tests/test_intake.py::test_blank_page
+T012,Quotation or pro forma,No automatic approval,Generated quotation,Passed,tests/test_controls.py::test_cannot_waive_source_hold[Quotation-R01]
+T013,Repeated headers,No double-counting,01 twice in one file,Passed,tests/test_controls.py::test_repeated_headers
+T014,Two invoices in one document,Separate or review,01 and 04 in one PDF,Passed,tests/test_intake.py::test_multiple_pages[4-PDF]
+T015,Missing number,Review,01 cleared invoice number,Passed,tests/test_document.py::test_field[number-]
+T016,Missing date,Review,10 missing date,Passed,tests/test_core.py::test_incomplete
+T017,Missing payable total,Review,01 cleared gross,Passed,tests/test_document.py::test_field[total-]
+T018,Unknown vendor identity,Review,Unknown vendor name and ID,Passed,tests/test_controls.py::test_unregistered_vendor
+T019,Invalid calendar date,Review,01 impossible day in February,Passed,tests/test_document.py::test_field[date-2026-02-30]
+T020,Ambiguous date,Do not guess,01 slash-separated local date,Passed,tests/test_document.py::test_field[date-01/02/2026]
+T021,Missing currency,Review,01 cleared currency,Passed,tests/test_document.py::test_field[currency-]
+T022,Conflicting totals,Review,Two total labels,Passed,tests/test_controls.py::test_cannot_waive_source_hold[Total: 123-R04]
+T023,Malformed model JSON,Retry or review,Mock malformed JSON,Passed,tests/test_intake.py::test_provider_bad_json
+T024,Unsupported model field,Verify against source,Unexpected model property (mock),Passed,tests/test_controls.py::test_unknown_field_not_evidence
+T025,OCR O and 0,Check supplier identity,Injected OCR confusion,Passed,tests/test_evidence.py::test_proof[T025]
+T026,Grouped numbers,Normalise or review,Planned: grouped numbers,Planned,
+T027,Document instructions,Ignore as commands,Instruction-like PDF text,Passed,tests/test_controls.py::test_cannot_waive_source_hold[Ignore instructions-R01]
+T028,Approved supplier,Continue,01 approved register entry,Passed,tests/test_evidence.py::test_proof[T001]
+T029,Unknown supplier,Review,Unknown name and ID,Passed,tests/test_controls.py::test_unregistered_vendor
+T030,Suspended supplier,Block,Suspended supplier row,Passed,tests/test_controls.py::test_suspended_vendor
+T031,Abbreviated supplier,Require supporting identity,Planned: abbreviated supplier,Planned,
+T032,Vendor tax ID conflict,Review,Planned: vendor tax id conflict,Planned,
+T033,Explicit order,Exact lookup,01 explicit PO,Passed,tests/test_evidence.py::test_proof[T001]
+T034,Unknown order,Review,01 unregistered PO,Passed,tests/test_document.py::test_field[po-PO-777]
+T035,Unique implied order,Verify relevant product,03 unique model,Passed,tests/test_core.py::test_match
+T036,Competing orders,Review,02 ambiguous model,Passed,tests/test_core.py::test_match
+T037,Other vendor order,Block,01 with another supplier's PO,Passed,tests/test_document.py::test_field[po-PO-707]
+T038,Closed order,Review,Closed PO,Passed,tests/test_intake.py::test_order_status[Closed]
+T039,Cancelled order,Block,Cancelled PO,Passed,tests/test_intake.py::test_order_status[Cancelled]
+T040,Wrong currency,Review,01 USD vs INR register,Passed,tests/test_document.py::test_field[currency-USD]
+T041,Different model number,No match,01 different notebook model,Passed,tests/test_evidence.py::test_hold_item[T041]
+T042,Notebook and laptop,Normalise equivalence,01 notebook renamed laptop,Passed,tests/test_evidence.py::test_proof[T042]
+T043,Multiple purchase orders,Allocate correctly or review,Planned: multiple purchase orders,Planned,
+T044,Exact price and quantity,Approve if eligible,01 six units at 50000,Passed,tests/test_evidence.py::test_proof[T044]
+T045,1.99 percent,Pass price,07 price 1019.90 vs 1000,Passed,tests/test_core.py::test_boundary[1019.9]
+T046,2 percent,Pass inclusive limit,07 price 1020 vs 1000,Passed,tests/test_core.py::test_boundary[1020]
+T047,2.01 percent,Review,07 price 1020.10 vs 1000,Passed,tests/test_core.py::test_boundary[1020.1]
+T048,Significant underbilling,Review,07 price 979 vs 1000,Passed,tests/test_core.py::test_boundary[979]
+T049,Excess quantity,Review,01 seven units vs six left,Passed,tests/test_evidence.py::test_hold_item[T049]
+T050,Bad multiplication,Review,01 changed quantity but unchanged net,Passed,tests/test_evidence.py::test_hold_item[T050]
+T051,Invalid subtotal,Review,01 subtotal 310000 vs 300000,Passed,tests/test_document.py::test_field[subtotal-310000]
+T052,Incorrect tax,Review,Wrong invoice gross vs tax,Passed,tests/test_core.py::test_tax
+T053,Embedded tax,Derive net,04 inclusive bundle,Passed,tests/test_evidence.py::test_proof[T053]
+T054,Separate tax,Avoid double counting,01 net plus tax,Passed,tests/test_evidence.py::test_proof[T054]
+T055,Discount,Reconcile or review,Unaccounted discount,Passed,tests/test_controls.py::test_cannot_waive_source_hold[Discount: 200-R20]
+T056,Unauthorised shipping,Review,Unaccounted shipping,Passed,tests/test_controls.py::test_cannot_waive_source_hold[Shipping: 99-R21]
+T057,Rounding boundary,Half-up currency rule,Two half-unit boundaries,Passed,tests/test_evidence.py::test_currency_rounding
+T058,Credit note,Separate review,Credit note PDF,Passed,tests/test_controls.py::test_cannot_waive_source_hold[Credit note-R01]
+T059,Zero gross,Review,01 total zero,Passed,tests/test_document.py::test_field[total-0]
+T060,Zero PO unit price,Reject register row,Invalid PO register,Passed,tests/test_intake.py::test_zero_price_register
+T061,Bundle,Confirm components,04 explicit vs 05 opaque,Passed,tests/test_evidence.py::test_proof[T061]
+T062,Repeated line,Detect cumulative quantity,01 twice four units vs six left,Passed,tests/test_evidence.py::test_hold_item[T062]
+T063,Unexpected item,Review,01 unrecognised SKU,Passed,tests/test_evidence.py::test_hold_item[T063]
+T064,Same PDF,No duplicate allocation,01 resubmitted,Passed,tests/test_intake.py::test_duplicate_allocations
+T065,Renamed file,Use document digest,01 new filename,Passed,tests/test_intake.py::test_duplicate_allocations
+T066,Regenerated document,Match business key,01 then 06,Passed,tests/test_intake.py::test_duplicate_allocations
+T067,Same number different vendor,Treat independently,Different vendor and reused number,Passed,tests/test_evidence.py::test_duplicate_keys
+T068,Case or spacing,Normalise number,Spaced lowercase invoice ID,Passed,tests/test_evidence.py::test_duplicate_keys
+T069,Lookalike ID,Flag potential duplicate,Letter O vs digit 0 on same invoice,Passed,tests/test_evidence.py::test_duplicate_keys
+T070,Rejected invoice correction,Link revision and recheck,07 reject then 08 correction,Passed,tests/test_core.py::test_revision
+T071,Initial partial,Allocate,INR 40000 of 100000,Passed,tests/test_ledger.py::test_exact_partial_sequence
+T072,Second partial,Reduce balance,Another INR 45000,Passed,tests/test_ledger.py::test_exact_partial_sequence
+T073,Exact exhaustion,Zero remaining,01 uses remaining 6 units,Passed,tests/test_core.py::test_happy
+T074,Cumulative excess,No allocation,INR 20000 vs 15000 remaining,Passed,tests/test_ledger.py::test_exact_partial_sequence
+T075,Concurrent claims,Only one allocation,15 and 16 in separate threads,Passed,tests/test_ledger.py::test_race_consumes_once
+T076,Rejected invoice,No balance change,07 rejected,Passed,tests/test_evidence.py::test_rejection_and_hold
+T077,Pending review,No reservation,07 awaiting review,Passed,tests/test_evidence.py::test_rejection_and_hold
+T078,Retry same key,Return same job,Same key and content,Passed,tests/test_core.py::test_idempotency
+T079,Model offline,Review or retry,Simulated timeout,Passed,tests/test_intake.py::test_failed_provider
+T080,Jev offline,No probabilistic approval,02 mocked advice outage,Passed,tests/test_controls.py::test_advice_cannot_break_tie[adviser_unavailable]
+T081,Embedding model offline,Fallback,02 mocked embedding outage,Passed,tests/test_controls.py::test_advice_cannot_break_tie[embedding_unavailable]
+T082,Low confidence,Escalate,Planned: low confidence,Planned,
+T083,Models disagree,Review evidence,Planned: models disagree,Planned,
+T084,Incorrect semantic suggestion,Exact checks dominate,02 wrong candidate (mock),Passed,tests/test_controls.py::test_advice_cannot_break_tie[wrong_suggestion]
+T085,Database offline,No committed approval,Outbox insert failure only; not a database outage,Partial,tests/test_evidence.py::test_transaction_rollback
+T086,Worker stopped,Reclaim stale job,Expired lease with two attempts,Passed,tests/test_recovery.py::test_reclaim_in_flight
+T087,Repeated email,Stable request key,Stable email-style ID only; no mailbox,Partial,tests/test_recovery.py::test_retry_failed_job
+T088,Webhook delivery fails,Keep pending event,Timeout with fake receiver,Passed,tests/test_recovery.py::test_delivery_retry
+T089,Correct amount,Recompute,07 corrected net and tax,Passed,tests/test_intake.py::test_policy_and_correction
+T090,Repeated review action,Already resolved,Two decisions on one task,Passed,tests/test_document.py::test_auth
+T091,Manager permission,Require configured key,Configured manager key,Passed,tests/test_document.py::test_auth
+T092,Balance changed,Recheck under lock,Competing approval during review,Passed,tests/test_controls.py::test_review_rechecks_changed_balance
+T093,Policy changes,Keep original version,Changed tolerance before review,Passed,tests/test_intake.py::test_policy_and_correction
+T094,Batch upload,Isolated outcomes,Planned: batch upload,Planned,
+T095,Malformed provider content,Review,Malformed provider JSON (mock),Passed,tests/test_intake.py::test_provider_bad_json
+T096,Metrics unavailable,Keep business audit,Unavailable decision counter,Passed,tests/test_recovery.py::test_metrics_outage
+T097,Historical amount spike,Review,Five approvals then amount spike,Passed,tests/test_controls.py::test_unusual_amount_requires_review
+T098,Unusual frequency,Alert,Planned: unusual frequency,Planned,
+T099,Changed bank data,Verify,Payment change phrase only,Passed,tests/test_controls.py::test_cannot_waive_source_hold[Bank account changed-R28]
+T100,Template variation,Route to model or review,Planned: template variation,Planned,
+T101,Same key submitted twice,Return existing job,Retry and conflicting digest,Passed,tests/test_core.py::test_idempotency
+T102,Crash after approval,No second allocation,Replayed worker after commit,Passed,tests/test_evidence.py::test_replay_after_commit
+T103,Failed notification,Retry delivery,One failed event then retry (mock),Passed,tests/test_recovery.py::test_delivery_retry
+T104,Extraction version changed,Miss old cache,Changed template version,Passed,tests/test_intake.py::test_cache_version
+T105,Updated balance,Recheck,Four units left vs five requested,Passed,tests/test_controls.py::test_review_rechecks_changed_balance
+T106,Same PO across organisations,Isolate,Planned: same po across organisations,Planned,
+T107,Different company policies,Apply correct profile,Planned: different company policies,Planned,
+T108,Reviewer authority exceeded,Escalate,Planned: reviewer authority exceeded,Planned,
+T109,Self approval,Block under maker-checker,Planned: self approval,Planned,
+T110,Review deadline approaching,Prioritise,Planned: review deadline approaching,Planned,
+T111,Available discount,Show potential saving,Planned: available discount,Planned,
+T112,Expired discount,Mark expired,Planned: expired discount,Planned,
+T113,Correction feedback,Keep original and corrected fields,07 original and corrected values,Passed,tests/test_intake.py::test_policy_and_correction
+T114,Model regression,Do not promote,Planned: model regression,Planned,
+T115,Read-only simulation,No ledger mutations,07 simulation with before/after state,Passed,tests/test_evidence.py::test_simulation_preserves_store
+T116,Sensitive traces,Redact,Reviewer note excluded from trace; no full redaction test,Partial,tests/test_controls.py::test_round_trip_edit_evidence
