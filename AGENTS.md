@@ -2,6 +2,8 @@
 
 ## Start here
 
+For the existing application, read [the continuation handoff](docs/PROGRESS.md) and newest progress entries first. Check the active PR and [remaining scenarios](docs/test-plan.csv) before editing. The first working milestone below is already implemented. Treat it as regression coverage. Resume the first unfinished batch in the handoff and preserve later changes. Use [the audit](docs/AUDIT.md) to distinguish implemented features from design targets.
+
 Build the full five-day Zamp PS-1 take-home project. When asked to start, implement and run the software. Inspect existing files, Git status and local tooling first. Preserve existing work. Record actual progress, checks, blockers and next steps in docs/PROGRESS.md so another session can resume. Treat the five days as a delivery target. Preserve all features below in the backlog and work in demonstrable increments. Do not wait for approval between routine local changes. Ask before publishing, emailing, incurring charges or modifying external systems. Use synthetic data. Never execute payments. Keep credentials local and untracked.
 
 ## Assignment and success criteria
