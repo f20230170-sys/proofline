@@ -41,7 +41,7 @@ T039,Cancelled order,Block,Cancelled PO,Passed,tests/test_intake.py::test_order_
 T040,Wrong currency,Review,01 USD vs INR register,Passed,tests/test_document.py::test_field[currency-USD]
 T041,Different model number,No match,01 different notebook model,Passed,tests/test_evidence.py::test_hold_item[T041]
 T042,Notebook and laptop,Normalise equivalence,01 notebook renamed laptop,Passed,tests/test_evidence.py::test_proof[T042]
-T043,Multiple purchase orders,Allocate correctly or review,Two PO lines in reverse order then duplicate resubmission,Passed,tests/test_procurement.py::test_multi_po_atomic
+T043,Multiple purchase orders,Allocate correctly or review,Two PO lines with one stale amount; both orders; no partial allocation on retry,Passed,tests/test_posting_guard.py::test_two_po_hold_is_atomic[True]
 T044,Exact price and quantity,Approve if eligible,01 six units at 50000,Passed,tests/test_evidence.py::test_proof[T044]
 T045,1.99 percent,Pass price,07 price 1019.90 vs 1000,Passed,tests/test_core.py::test_boundary[1019.9]
 T046,2 percent,Pass inclusive limit,07 price 1020 vs 1000,Passed,tests/test_core.py::test_boundary[1020]
@@ -71,7 +71,7 @@ T069,Lookalike ID,Flag potential duplicate,Letter O vs digit 0 on same invoice,P
 T070,Rejected invoice correction,Link revision and recheck,07 reject then 08 correction,Passed,tests/test_core.py::test_revision
 T071,Initial partial,Allocate,INR 40000 of 100000; opening and allocation reconciliation,Passed,tests/test_ledger.py::test_exact_partial_sequence
 T072,Second partial,Reduce balance,INR 45000 then recheck posted usage and remaining quantity and net,Passed,tests/test_ledger.py::test_exact_partial_sequence
-T073,Exact exhaustion,Zero remaining,01 uses remaining 6 units,Passed,tests/test_core.py::test_happy
+T073,Exact exhaustion,Zero remaining,01 confirms original register then exhausts six units exactly once,Passed,tests/test_posting_guard.py::test_independent_opening_and_recheck
 T074,Cumulative excess,No allocation,INR 20000 vs 15000 remaining; no new posting or balance drift,Passed,tests/test_ledger.py::test_exact_partial_sequence
 T075,Concurrent claims,Only one allocation,15 vs 16 race; independent reconciliation proves one posting,Passed,tests/test_ledger.py::test_race_consumes_once
 T076,Rejected invoice,No balance change,07 rejected,Passed,tests/test_evidence.py::test_rejection_and_hold
@@ -90,7 +90,7 @@ T088,Webhook delivery fails,Keep pending event,Timeout with fake receiver,Passed
 T089,Correct amount,Recompute,07 corrected net and tax,Passed,tests/test_intake.py::test_policy_and_correction
 T090,Repeated review action,Already resolved,Two decisions on one task,Passed,tests/test_document.py::test_auth
 T091,Manager permission,Require configured key,Configured manager key,Passed,tests/test_document.py::test_auth
-T092,Balance changed,Recheck under lock,Competing approval during review,Passed,tests/test_controls.py::test_review_rechecks_changed_balance
+T092,Balance changed,Recheck under lock,Price correction after the reviewer opened the job; ledger drift detected under lock,Passed,tests/test_posting_guard.py::test_drift_after_review_opened
 T093,Policy changes,Keep original version,Changed tolerance before review,Passed,tests/test_intake.py::test_policy_and_correction
 T094,Batch upload,Isolated outcomes,Good PDF + non-PDF + duplicate + corrupt PDF; isolated receipts and worker outcomes,Passed,tests/test_batch.py::test_upload_siblings
 T095,Malformed provider content,Review,Malformed provider JSON (mock),Passed,tests/test_intake.py::test_provider_bad_json

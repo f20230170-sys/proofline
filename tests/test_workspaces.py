@@ -6,12 +6,14 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 from test_core import raw
+from test_posting_guard import register_file
 
 import app
 import demo_access
 import reconciliation
 import storage
 from access import load_directory
+from generate import rows
 
 
 @pytest.fixture
@@ -102,6 +104,32 @@ def test_company_isolation(team, store):
                 "north",
                 "south",
             ]
+
+
+def test_confirmations_require_correct_workspace(team, store):
+
+    url = "procurement/confirm-openings"
+    with store.begin() as c:
+        c.execute(text("update po_openings set origin='legacy' where ref=0"))
+    for user in ("maya", "ravi"):
+        assert (
+            team(
+                user,
+                "POST",
+                url,
+                files=register_file(rows[0]),
+                headers={"X-Manager-Key": "forged"},
+            ).status_code
+            == 403
+        )
+    assert team("asha", "POST", url, files=register_file(rows[0])).status_code == 200
+    with store.connect() as c:
+        assert c.execute(
+            text("select org,actor,ref from opening_confirmations")
+        ).all() == [("north", "asha", 0)]
+    for company, status in [("north", "BALANCED"), ("south", "UNVERIFIED")]:
+        summary = team("asha", "GET", "procurement/reconciliation", company).json()
+        assert summary["status"] == status
 
 
 def test_company_policies(team):
@@ -308,10 +336,14 @@ def test_upgrade_without_spending_twice(store, full):
                 storage.migrate(c)
                 assert app.lines(c) == [line]
                 summary = reconciliation.snapshot(c, "local")
-                assert summary["status"] == ("BALANCED" if full else "UNVERIFIED")
+                assert summary["status"] == "UNVERIFIED"
                 (evidence,) = summary["lines"]
                 assert evidence["posted"] == {"qty": "5", "net": "5000"}
+                assert c.execute(
+                    text("select origin,qty,net from posting_receipts")
+                ).all() == [("backfill", 5, 5000)]
                 if full:
+                    assert evidence["issues"] == ["UNCONFIRMED_LEGACY"]
                     assert (
                         evidence["expected"]
                         == evidence["recorded"]
@@ -339,6 +371,16 @@ def test_upgrade_without_spending_twice(store, full):
                 assert c.execute(text("select sent from outbox")).scalar() == 1
                 assert c.execute(text("select key_id from cache")).scalar() == "digest"
             if full:
+                assert reconciliation.confirm(c, "local", [line], "demo", 3.0) == 1
+                storage.migrate(c)
+                assert reconciliation.snapshot(c, "local")["status"] == "BALANCED"
+                assert app.lines(c) == [line]
+                assert (
+                    c.execute(
+                        text("select count(*) from posting_receipts")
+                    ).scalar_one()
+                    == 1
+                )
                 # Re-upgrading must not use a subsequently modified balance as an opening.
                 c.execute(
                     text("update procurement set body=:v"),

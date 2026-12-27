@@ -59,9 +59,55 @@ def key(row):
     return (row["po"], row["sku"])
 
 
+def same_facts(left, right):
+    return all(left.get(k) == right[k] for k in IDENTITY) and all(
+        number(left.get(k)) is not None and number(left.get(k)) == number(right[k])
+        for k in FACTS
+    )
+
+
+def confirm(c, org, register, actor, when):
+    """Match a manager's independently supplied original register, never a closing balance."""
+    params = {"org": org}
+    old = {
+        key(row): row
+        for row in c.execute(
+            text("select * from po_openings where org=:org and origin='legacy'"), params
+        ).mappings()
+    }
+    eligible = {line["ref"]: line["issues"] for line in snapshot(c, org)["lines"]}
+    proofs = []
+    for item in register:
+        opening = old.get(key(item))
+        if (
+            not opening
+            or not same_facts(item, opening)
+            or eligible[opening["ref"]] not in ([], ["UNCONFIRMED_LEGACY"])
+        ):
+            raise ValueError("Unverified register or history")
+        proofs.append(
+            dict(
+                org=org,
+                ref=opening["ref"],
+                actor=actor,
+                confirmed=when,
+                facts=json.dumps(
+                    {k: item[k] for k in (*IDENTITY, *FACTS)}, sort_keys=True
+                ),
+            )
+        )
+    c.execute(
+        text("""insert into opening_confirmations(org,ref,facts,actor,confirmed)
+        values (:org,:ref,:facts,:actor,:confirmed) on conflict(org,ref) do nothing"""),
+        proofs,
+    )
+    return len(proofs)
+
+
 def read_postings(c, params, issues, index, by_ref):
     """Compare each posting with its committed invoice, even when aggregate sums agree."""
     approved = {}
+    inconsistent = set()
     unresolved = Counter()
     for job, status, body in c.execute(
         text("select id,status,body from jobs where org=:org"), params
@@ -69,7 +115,8 @@ def read_postings(c, params, issues, index, by_ref):
         record = document(body)
         if status != record.get("status") or job != record.get("id"):
             unresolved["DECISION_MISMATCH"] += 1
-        if status != "APPROVED":
+            inconsistent.add(job)
+        if status != "APPROVED" and record.get("status") != "APPROVED":
             continue
         alloc = record.get("alloc")
         if not isinstance(alloc, list) or not alloc:
@@ -85,9 +132,28 @@ def read_postings(c, params, issues, index, by_ref):
             if ref is None:
                 unresolved["UNKNOWN_TARGET"] += 1
                 continue
+            if job in inconsistent:
+                issues[ref].add("DECISION_MISMATCH")
+            if status != "APPROVED":
+                continue
             if (job, ref) in approved:
                 issues[ref].add("DUPLICATE_TARGET")
             approved[job, ref] = (number(item.get("qty")), number(item.get("net")))
+
+    # Compare each posting, not only totals. A damaged register and decision
+    # can agree with a rewritten allocation but cannot rewrite the receipt.
+    receipts = {}
+    for row in c.execute(
+        text("select job,ref,po,sku,qty,net from posting_receipts where org=:org"),
+        params,
+    ).mappings():
+        ref = row["ref"]
+        if ref not in by_ref:
+            unresolved["ORPHAN_RECEIPT"] += 1
+            continue
+        if key(row) != by_ref[ref]:
+            issues[ref].add("WRONG_RECEIPT_LINE")
+        receipts[row["job"], ref] = (key(row), number(row["qty"]), number(row["net"]))
 
     paid = defaultdict(lambda: [Decimal(0), Decimal(0)])
     count = 0
@@ -105,11 +171,18 @@ def read_postings(c, params, issues, index, by_ref):
         if key(row) != by_ref[ref]:
             issues[ref].add("WRONG_LINE")
         stated = approved.pop((row["job"], ref), None)
+        if row["job"] in inconsistent:
+            issues[ref].add("DECISION_MISMATCH")
         if row["status"] != "APPROVED":
             issues[ref].add("UNAPPROVED_POSTING")
         elif stated is None:
             issues[ref].add("UNEXPECTED_POSTING")
         q, n = number(row["qty"]), number(row["net"])
+        receipt = receipts.pop((row["job"], ref), None)
+        if receipt is None:
+            issues[ref].add("MISSING_RECEIPT")
+        elif receipt != (key(row), q, n):
+            issues[ref].add("RECEIPT_MISMATCH")
         if q is None or n is None or min(q, n) <= 0:
             issues[ref].add("INVALID_POSTING")
             continue
@@ -117,12 +190,14 @@ def read_postings(c, params, issues, index, by_ref):
             issues[ref].add("AMOUNT_MISMATCH")
         paid[ref][0] += q
         paid[ref][1] += n
+    for _, ref in receipts:
+        issues[ref].add("MISSING_POSTING")
     for _, ref in approved:
         issues[ref].add("MISSING_POSTING")
     return paid, count, unresolved
 
 
-def compare(row, entry, posted, issues):
+def compare(row, entry, posted, issues, confirmation):
     """Amounts are pre-tax, posted at actual invoice prices, not ordered prices."""
     po, sku, currency = (row.get(k) or entry.get(k) for k in ("po", "sku", "currency"))
     stored_q, stored_n = number(entry.get("qty_left")), number(entry.get("net_left"))
@@ -132,12 +207,14 @@ def compare(row, entry, posted, issues):
         issues.add("MISSING_OPENING")
     elif row["origin"] == "incomplete":
         issues.add("INCOMPLETE_LEGACY")
+    elif row["origin"] == "legacy" and confirmation is None:
+        issues.add("UNCONFIRMED_LEGACY")
+    if confirmation is not None and not same_facts(document(confirmation), row):
+        issues.add("CONFIRMATION_MISMATCH")
     q, p, u, v = (number(row.get(k)) for k in FACTS)
     expected_q = expected_n = dq = dn = None
     if row["origin"] in ("legacy", "import"):
-        if any(row[k] != entry.get(k) for k in IDENTITY) or any(
-            number(entry.get(k)) != number(row.get(k)) for k in FACTS
-        ):
+        if not same_facts(entry, row):
             issues.add("OPENING_CHANGED")
         if (
             None in (q, p, u, v)
@@ -163,7 +240,7 @@ def compare(row, entry, posted, issues):
         "BALANCED"
         if not issues
         else "UNVERIFIED"
-        if issues == {"INCOMPLETE_LEGACY"}
+        if issues <= {"INCOMPLETE_LEGACY", "UNCONFIRMED_LEGACY"}
         else "DRIFT"
     )
     return dict(
@@ -201,6 +278,11 @@ def snapshot(c, org):
             params,
         ).mappings()
     }
+    confirmations = dict(
+        c.execute(
+            text("select ref,facts from opening_confirmations where org=:org"), params
+        ).all()
+    )
     issues = defaultdict(set)
     index = {}
     by_ref = {}
@@ -227,6 +309,7 @@ def snapshot(c, org):
             entries.get(ref, {}),
             paid[ref],
             issues[ref],
+            confirmations.get(ref),
         )
         for ref in by_ref
     ]
@@ -243,6 +326,96 @@ def snapshot(c, org):
         unassigned=dict(gaps),
         lines=lines,
     )
+
+
+def check_claims(c, org, locked, claims):
+    """In the caller's writer transaction, prove the entire bundle before any debit.
+
+    Only receipts and discrepancies attributable to a requested line can stop it.
+    Never turn the workspace summary into an organisation-wide posting switch.
+    """
+    with localcontext() as ctx:
+        ctx.prec = 64
+        evidence = {r["ref"]: r for r in snapshot(c, org)["lines"]}
+    refs = defaultdict(list)
+    for ref, record in locked.items():
+        refs[key(record)].append(ref)
+    seen = set()
+    for claim in sorted(claims, key=key):
+        po, sku = target = key(claim)
+        matches = refs[target]
+        row = evidence[matches[0]] if len(matches) == 1 else None
+        issues = set(row["issues"]) if row else {"AMBIGUOUS_TARGET"}
+        if target in seen:
+            issues.add("DUPLICATE_TARGET")
+        seen.add(target)
+        if row and key(row) != target:
+            issues.add("WRONG_LINE")
+        expected = row["expected"] if row else pair(None, None)
+        actual = row["recorded"] if row else pair(None, None)
+        for unit in ("qty", "net"):
+            amount, limit = number(claim[unit]), number(expected[unit])
+            if amount is None or amount <= 0 or (limit is not None and amount > limit):
+                issues.add("UNSUPPORTED_CLAIM")
+        detail = f"{po} / {sku}: "
+        if issues:
+            detail += (
+                "Posting held. Reconcile this PO line before retrying: "
+                + ", ".join(sorted(issues)).lower().replace("_", " ")
+            )
+        else:
+            detail += (
+                "Ordered amounts less prior use and posted invoices match the register."
+            )
+        yield dict(
+            label="Posting reconciliation",
+            rule="R30",
+            ok=not issues,
+            detail=detail,
+            source="PO opening / decision / posting receipt / current register",
+            control_version="posting-v1",
+            po=po,
+            sku=sku,
+            ref=row["ref"] if row else None,
+            expected=expected,
+            actual=actual,
+            units="quantity and pre-tax net",
+            currency=row["currency"] if row else None,
+            issues=sorted(issues),
+            claim=pair(number(claim["qty"]), number(claim["net"])),
+        )
+
+
+def assert_posted(c, org, job, checks):
+    """Check staged evidence and exact deltas before committing the outcome and outbox."""
+    receipts = {
+        r["ref"]: r
+        for r in c.execute(
+            text(
+                "select ref,po,sku,qty,net from posting_receipts where org=:org and job=:job"
+            ),
+            dict(org=org, job=job),
+        ).mappings()
+    }
+    if len(receipts) != len(checks):
+        raise RuntimeError("Incomplete posting evidence")
+    with localcontext() as ctx:
+        ctx.prec = 64
+        after = {row["ref"]: row for row in snapshot(c, org)["lines"]}
+        for check in checks:
+            ref = check["ref"]
+            row = after[ref]
+            receipt = receipts[ref]
+            if row["issues"] or key(receipt) != key(check):
+                raise RuntimeError("Inconsistent posting evidence")
+            for unit in ("qty", "net"):
+                amount = number(check["claim"][unit])
+                if (
+                    number(receipt[unit]) != amount
+                    or number(row["recorded"][unit])
+                    != number(check["expected"][unit]) - amount
+                ):
+                    raise RuntimeError("Posting does not match decision")
 
 
 def reconcile(engine, org):

@@ -5,6 +5,63 @@ A check does not reserve goods, authorise an invoice, journal a payment, fix a
 balance or switch the source used by the posting worker. Its result is a snapshot;
 run it again after an import or decision. Use synthetic documents only.
 
+## What stops an approval?
+
+The screen is read-only. The worker and reviewer separately run the same R30
+posting check inside the transaction. There is no override.
+
+1. Take the existing writer lock. Resolve each PO and SKU to its actual scoped
+   database reference, not its position in a list. Keep the original document,
+   duplicate, authority, quantity, amount and price checks. A rejection stays a rejection.
+2. For an otherwise eligible invoice, rebuild available units and net from the
+   opening **minus prior consumption minus committed allocations**. Compare
+   decisions, allocations and receipts. Verify the recorded capacity, then
+   require the requested amount to fit. Use actual pre-tax net, not list price.
+3. Check **every target before any debit**. A mismatch on one requested line holds
+   the entire invoice for review with no allocation, receipt or balance change.
+   The event says REVIEW. Other orders remain usable. Unassigned observations
+   stay in the manager report for investigation; they are not attributed to
+   arbitrary lines. Neither correction, tolerance replay nor manual retry can
+   remove a hold without a fresh check. Rejecting a bad document and submitting
+   a properly referenced correction is still valid.
+4. Evidence records the order, SKU, expected and recorded amounts, proposed use,
+   currency, issue codes, source, control and policy versions and evaluation time.
+   The review history preserves the original observations.
+5. Stage the register, journal, receipt, decision, review history and outbox
+   together. Check the full receipt set and both deltas before commit. A technical
+   failure rolls everything back, not just the last purchase order.
+
+**Interview example.** A two-order invoice fits both recorded limits. One order
+shows INR 500,001 but the evidence supports only INR 500,000. A simple
+"can we afford this?" check would pass. R30 instead holds both invoice lines.
+Neither the second order's spare capacity nor a reviewer retry resolves the issue.
+
+```bash
+python -m pytest -q tests/test_posting_guard.py -k 'two_po_hold or lost_receipt'
+```
+
+## Confirming legacy openings
+
+In Procurement, check balances. For a complete but unconfirmed legacy order,
+select the **original order register** and press **Confirm matching lines**.
+Use synthetic CSV/XLSX in the standard import format. This is not Import.
+Do not supply an export of current balances or a later order revision.
+
+- Submit only the relevant historical lines. A manager supplies separate source
+  evidence for PO, SKU, vendor ID, currency, ordered quantity, unit price, prior
+  quantity and prior net. All eight facts and recorded history must match.
+  Validate the entire batch before recording any confirmation. Repeating the
+  same match does not replace the original actor, time or facts.
+- `POST /api/v1/procurement/confirm-openings` accepts multipart field `file` with
+  the same manager authorisation as the report. A 200 response counts matched
+  rows including confirmed matches; a 422 makes no change. Missing historical
+  fields or separate discrepancies require investigation, not guessed usage.
+- Confirmation leaves capacity and approvals untouched. A held invoice still
+  needs the normal review process. This is a manager attestation, not an
+  authenticated ERP feed. The application cannot establish who authored the
+  file. Use named company credentials for accountability; an unconfigured local
+  demo is deliberately open.
+
 ## Demo in under a minute
 
 1. Start a fresh local demo and open Procurement. Run the check. Expand
@@ -40,13 +97,13 @@ order details as a public trace.
 
 - **BALANCED** — every checked line agrees and no unresolved job or posting issue
   was found. This measures internal consistency, not supplier truth or approval eligibility.
-- **UNVERIFIED** — no known discrepancy but some older order facts are missing.
+- **UNVERIFIED** — no known discrepancy but old order facts are missing or unconfirmed.
   Unknown values are null, not zero. Check the original register or prior invoices.
 - **DRIFT** — at least one inconsistency, missing record, invalid value, unmatched
   posting or overdrawn line. Investigate the source evidence before relying on
   the balance. Do not repair by reprocessing, importing over an approved ledger
-  or editing a live database. A mismatch is informational at this stage, not a
-  new block on the existing approval path.
+  or editing a live database. A discrepancy on a claimed line
+  blocks the entire invoice at approval.
 
 `postings` counts journal lines, not invoices. `exceptions` counts affected
 register lines once each plus the observations in `unassigned`, not the number
@@ -104,6 +161,14 @@ or model prompts are included in the response.
   opening capacity. Provenance is `legacy`, `incomplete` or `import`.
   Repeated upgrades do not re-baseline drift or replay a historical debit.
   Legacy facts are a one-time copy, not independent supplier attestation.
+- `003_posting_evidence` copies each current journal line to the scoped
+  `posting_receipts` table as `backfill` **once**. It is a historical comparison
+  point, not independent proof of earlier quantities. New receipts are written
+  with each approval. Database triggers reject ordinary updates and deletes;
+  SQLite also rejects replacement of a receipt. This does not protect against
+  database owners, restoring an old backup or pre-upgrade tampering.
+  `opening_confirmations` retains matched facts and who confirmed them, not
+  the full uploaded file.
 - The report reads the workspace in one snapshot: explicit BEGIN on SQLite,
   repeatable-read/read-only transaction on PostgreSQL. A second connection
   can replace a register between reads without mixing revisions. The SQLite
@@ -111,8 +176,10 @@ or model prompts are included in the response.
   No writer lock is requested by the comparison. A long read can still delay
   a writer in rollback-journal mode.
 
-**Limits.** This is an on-demand workspace scan, not a continuously running
-control. It reads job JSON and retains indexes of order lines and approvals.
+**Limits.** The manager report scans a workspace on demand. The writer now
+runs the same workspace comparison before and after staging a candidate posting.
+It reads job JSON and indexes order lines and approvals, so writer cost grows
+with history. These are demo-scale controls, not a throughput claim.
 It cannot establish independent truth if all evidence was altered consistently,
 reconstruct missing prior invoices, guarantee journal immutability or certify
 old numeric precision. SQLite's existing NUMERIC posting column can coerce
@@ -124,11 +191,11 @@ before that switch.
 ## Local regression checks
 
 ```bash
-python -m pytest -q tests/test_reconciliation.py tests/test_ledger.py tests/test_workspaces.py tests/test_procurement.py
+python -m pytest -q tests/test_posting_guard.py tests/test_reconciliation.py tests/test_ledger.py tests/test_workspaces.py tests/test_procurement.py
 ```
 
 Use an isolated database ending in `_test` for the PostgreSQL variant, as in
-[the handoff](PROGRESS.md). Fixtures clear their own tables. The four files cover
+[the handoff](PROGRESS.md). Fixtures clear their own tables. The files cover
 balanced and damaged records, equal-and-opposite drift, simultaneous register
 replacement, legacy backfill twice with and without opening evidence, independent
 company policy and permissions, and posted quantities after a concurrent claim.

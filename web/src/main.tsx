@@ -210,7 +210,10 @@ function OrderCheck() {
   const [failure, fail] = state("");
   const [pending, busy] = state(false);
 
+  const [original, selectOriginal] = state<File>();
+
   async function check() {
+    selectOriginal(undefined);
     busy(true);
     show(undefined);
     fail("");
@@ -221,6 +224,21 @@ function OrderCheck() {
     } finally {
       busy(false);
     }
+  }
+
+  async function confirmOpenings(file: File) {
+    const evidence = new FormData();
+    evidence.append("file", file);
+    busy(true);
+    fail("");
+    try {
+      await api("/procurement/confirm-openings", evidence);
+    } catch (err) {
+      fail(err instanceof Error ? err.message : "Register check failed");
+      busy(false);
+      return;
+    }
+    await check();
   }
 
   const labels = {
@@ -263,6 +281,34 @@ function OrderCheck() {
               {code.replaceAll("_", " ").toLowerCase()}: {n}
             </p>
           ))}
+          {exceptions.some((row) =>
+            row.issues.includes("UNCONFIRMED_LEGACY"),
+          ) && (
+            <section>
+              <h3>Verify opening balances</h3>
+              <p>
+                Select the original order register, not a current balance
+                export. Include only unconfirmed lines. All rows must match.
+                This records your confirmation without changing balances or
+                releasing invoices.
+              </p>
+              <label>
+                Original register (CSV or XLSX){" "}
+                <input
+                  type="file"
+                  accept=".csv,.xlsx"
+                  disabled={pending}
+                  onChange={(event) => selectOriginal(event.target.files?.[0])}
+                />
+              </label>
+              <button
+                disabled={pending || !original}
+                onClick={() => original && confirmOpenings(original)}
+              >
+                Confirm matching lines
+              </button>
+            </section>
+          )}
           <details open={report.status !== "BALANCED"}>
             <summary>Balance breakdown</summary>
             <p>
@@ -1334,6 +1380,14 @@ function Inspect({ id, run, goBack, member }: any) {
                     {c.label}
                   </b>
                   <small>{c.detail}</small>
+                  {c.control_version === "posting-v1" && !c.ok && (
+                    <small>
+                      Expected: {c.expected.qty ?? "—"} units ·{" "}
+                      {c.expected.net ?? "—"} {c.currency} net. Recorded:{" "}
+                      {c.actual.qty ?? "—"} units · {c.actual.net ?? "—"}{" "}
+                      {c.currency} net.
+                    </small>
+                  )}
                 </div>
               </div>
             ))}

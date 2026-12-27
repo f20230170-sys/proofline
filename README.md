@@ -152,10 +152,17 @@ In a fresh demo, sample 01 takes PO-101 from six units and INR 300,000 net
 to zero. The duplicate and the excess claim must not use the order again.
 Old lines without original quantities or spend show **Opening evidence needed**.
 
-This is a point-in-time check, not an approval or repair. It does not change
-how posting works. Back up an existing demo database and stop all old writers
-before starting the updated app. Startup adds an opening table once and does
-not debit approvals again. Use a fresh demo if you do not need history.
+**What happens on approval?** The screen is read-only. At decision time the
+worker checks the affected lines again, inside the posting transaction.
+If one requested SKU is out by INR 1, the entire invoice goes to Review without
+using either order. Unrelated invoices can still pass. Open **Decision evidence**
+and look for **R30** to compare expected and recorded quantities and net amounts.
+A reviewer cannot override the hold. On complete legacy orders, a manager can
+verify original CSV/XLSX evidence without changing a balance or approving a job.
+
+Before upgrading an existing synthetic demo, back it up and stop old servers
+and workers. Startup captures openings and adds posting receipts once, without
+debiting approvals again. Use a fresh demo if history is unnecessary.
 [Example, API contract, upgrade behaviour and discrepancy drill](docs/RECONCILIATION.md).
 
 ## Alternative Docker path

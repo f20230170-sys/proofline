@@ -121,13 +121,22 @@ def settings(c):
     )
 
 
-def lines(c, *, posting=False):
-    # ref is stable between imports. Take tenant row locks in exactly the
-    # same order for every writer, not in the order supplied by the PDF.
-    query = "select body from procurement where org=:org order by ref"
-    if posting and pg:
+def lines(c):
+    return [
+        json.loads(i)
+        for i in sql(
+            c, "select body from procurement where org=:org order by ref"
+        ).scalars()
+    ]
+
+
+def locked_register(c):
+    # The imported reference is not a list position. Take every tenant lock
+    # in the same stable order regardless of invoice line order.
+    query = "select ref,body from procurement where org=:org order by ref"
+    if pg:
         query += " for update"
-    return [json.loads(i) for i in sql(c, query).scalars()]
+    return {ref: json.loads(body) for ref, body in sql(c, query)}
 
 
 def jobs(c):
@@ -139,7 +148,7 @@ def jobs(c):
     ]
 
 
-def register(c, records, columns=None):
+def validated_register(records, columns=None):
     columns = header if columns is None else columns
     if columns not in (header, [*header, "tax_id"]):
         raise ValueError("Use the sample header, optionally followed by tax_id")
@@ -148,7 +157,6 @@ def register(c, records, columns=None):
     seen = set()
     vendors = {}
     orders = {}
-    existing = lines(c)
     for row in records:
         if len(row) != len(columns):
             raise ValueError("Incorrect column count")
@@ -183,6 +191,12 @@ def register(c, records, columns=None):
         parsed.append(d)
     if not parsed:
         raise ValueError("No purchase orders")
+    return parsed
+
+
+def register(c, records, columns=None):
+    parsed = validated_register(records, columns)
+    existing = lines(c)
     if (
         existing
         and sql(
@@ -444,7 +458,8 @@ def record_action(c, r):
 
 
 def final(c, r, ex, action=None):
-    records = lines(c, posting=True)
+    locked = locked_register(c)
+    records = list(locked.values())
     cfg = settings(c)
     past = jobs(c)
     hist = [
@@ -512,37 +527,54 @@ def final(c, r, ex, action=None):
         )
     if action == "reject":
         r.update(status="REJECTED", reason=r["reviews"][-1]["note"], alloc=[])
+    checks = []
+    if r["status"] == "APPROVED":
+        checks = list(reconciliation.check_claims(c, org(), locked, r["alloc"]))
+        r["checks"].extend(checks)
+        failures = [check["detail"] for check in checks if not check["ok"]]
+        if failures:
+            r.update(status="REVIEW", alloc=[], reason=" · ".join(failures))
     if r["status"] != "APPROVED":
         r["alloc"] = []
     else:
         posted = 0
-        for a in sorted(r["alloc"], key=lambda line: (line["po"], line["sku"])):
-            for j, p in enumerate(records):
-                if (p["sku"], p["po"]) == (a["sku"], a["po"]):
-                    new = dict(
-                        p,
-                        qty_left=str(num(p["qty_left"]) - num(a["qty"])),
-                        net_left=str(num(p["net_left"]) - num(a["net"])),
-                    )
-                    if min(num(new["qty_left"]), num(new["net_left"])) < 0:
-                        raise RuntimeError("Negative PO balance; abort allocation")
-                    updated = sql(
-                        c,
-                        "update procurement set body=:b where org=:org and ref=:j",
-                        b=json.dumps(new),
-                        j=j,
-                    )
-                    if updated.rowcount != 1:
-                        raise RuntimeError("PO line not posted")
-                    sql(
-                        c,
-                        """insert into item_allocations(org,job,ref,po,sku,qty,net)
-                        values(:org,:job,:ref,:po,:sku,:qty,:net)""",
-                        job=r["id"],
-                        ref=j,
-                        **a,
-                    )
-                    posted += updated.rowcount
+        for a, check in zip(
+            sorted(r["alloc"], key=reconciliation.key), checks, strict=True
+        ):
+            j = check["ref"]
+            p = locked[j]
+            new = dict(
+                p,
+                qty_left=str(num(p["qty_left"]) - num(a["qty"])),
+                net_left=str(num(p["net_left"]) - num(a["net"])),
+            )
+            if min(num(new["qty_left"]), num(new["net_left"])) < 0:
+                raise RuntimeError("Negative PO balance; abort allocation")
+            updated = sql(
+                c,
+                "update procurement set body=:b where org=:org and ref=:j",
+                b=json.dumps(new),
+                j=j,
+            )
+            if updated.rowcount != 1:
+                raise RuntimeError("PO line not posted")
+            sql(
+                c,
+                """insert into item_allocations(org,job,ref,po,sku,qty,net)
+                values(:org,:job,:ref,:po,:sku,:qty,:net)""",
+                job=r["id"],
+                ref=j,
+                **a,
+            )
+            sql(
+                c,
+                """insert into posting_receipts(org,job,ref,po,sku,qty,net,origin)
+                values(:org,:job,:ref,:po,:sku,:qty,:net,'decision')""",
+                job=r["id"],
+                ref=j,
+                **a,
+            )
+            posted += updated.rowcount
         if not posted or posted != len(r["alloc"]):
             raise RuntimeError("Not all allocations posted; abort decision")
         r["checks"].append(
@@ -573,6 +605,10 @@ def final(c, r, ex, action=None):
         i=uuid.uuid4().hex,
         b=json.dumps({"id": r["id"], "status": r["status"]}),
     )
+
+    if r["status"] == "APPROVED":
+        # A silent write failure is a technical rollback, never a partially held claim.
+        reconciliation.assert_posted(c, org(), r["id"], checks)
 
 
 def record_committed_decision(r):
@@ -1087,11 +1123,24 @@ def balance_report(x_manager_key: str = Header("")):
     return reconciliation.reconcile(db, org())
 
 
+@api.post("/procurement/confirm-openings")
+def confirm_openings(file: UploadFile, x_manager_key: str = Header("")):
+    """Attest original order evidence without changing a balance or approving a claim."""
+    current.get().require_manager(x_manager_key)
+    return load_register(file, confirm=True)
+
+
 @api.post("/procurement/import")
 def import_sheet(file: UploadFile, x_manager_key: str = Header("")):
     current.get().require_manager(x_manager_key)
+    return load_register(file, confirm=False)
+
+
+def load_register(file, *, confirm):
     try:
-        data = file.file.read(3000000)
+        data = file.file.read(3000001)
+        if len(data) > 3000000:
+            raise ValueError("Register too large")
         records = (
             list(
                 load_workbook(
@@ -1103,6 +1152,11 @@ def import_sheet(file: UploadFile, x_manager_key: str = Header("")):
         )
         with db.begin() as c:
             lock(c)
+            if confirm:
+                evidence = validated_register(records[1:], list(records[0]))
+                return reconciliation.confirm(
+                    c, org(), evidence, current.get().user, time.time()
+                )
             register(c, records[1:], list(records[0]))
         return len(records) - 1
     except ValueError:
@@ -1140,7 +1194,13 @@ def simulate(tolerance: str):
             dict(
                 id=r["id"],
                 before=r["status"],
-                after=decide(r["ex"], r["snapshot"], r["history"], tolerance)["status"],
+                # A tolerance replay cannot resolve a hold on the recorded ledger.
+                after="REVIEW"
+                if any(
+                    x.get("control_version") == "posting-v1" and not x.get("ok")
+                    for x in r.get("checks", [])
+                )
+                else decide(r["ex"], r["snapshot"], r["history"], tolerance)["status"],
             )
             for r in jobs(c)
             if "snapshot" in r and not r["reviews"]

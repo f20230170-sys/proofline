@@ -99,5 +99,35 @@ with sync_playwright() as pw:
     expect(
         table.get_by_role("columnheader", name="Ordered", exact=True)
     ).to_be_visible()
+
+    # Exercise the conditional manager action without rewriting a running ledger.
+    # Backend tests cover real tenant-bound confirmation on both engines.
+    def older_order(route):
+        response = route.fetch()
+        data = response.json()
+        item = data["lines"][0]
+        item.update(status="UNVERIFIED", issues=["UNCONFIRMED_LEGACY"])
+        data.update(status="UNVERIFIED", exceptions=1)
+        route.fulfill(response=response, json=data)
+
+    pattern = "**/procurement/reconciliation"
+    page.route(pattern, older_order)
+    button("Check balances").click()
+    upload = page.get_by_label("Original register (CSV or XLSX)")
+    expect(upload).to_be_visible()
+    verify = button("Confirm matching lines")
+    expect(verify).to_be_disabled()
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+    page.unroute(pattern)
+    # A real import line cannot be falsely attested as a historical opening.
+    upload.set_input_files(
+        {"name": "bad.csv", "mimeType": "text/csv", "buffer": b"not an opening"}
+    )
+    expect(verify).to_be_enabled()
+    verify.click()
+    expect(page.get_by_role("alert")).to_contain_text("Check procurement")
+    button("Check balances").click()
+    expect(page.get_by_text("Balances match", exact=True)).to_be_visible()
+    expect(upload).to_have_count(0)
     assert not errors, errors
     browser.close()

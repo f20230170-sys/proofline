@@ -176,7 +176,10 @@ def test_equal_tampering_still_fails_evidence(store):
         change(c, "PO-101", net_left="1")
     row = line(report(store), "PO-101")
     assert values(row["difference"]) == (0, 0)
-    assert row["issues"] == ["AMOUNT_MISMATCH"] and row["status"] == "DRIFT"
+    assert (
+        row["issues"] == ["AMOUNT_MISMATCH", "RECEIPT_MISMATCH"]
+        and row["status"] == "DRIFT"
+    )
 
 
 def test_corrupt_posting_ref_never_counts_as_other_line(store):
