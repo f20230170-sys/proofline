@@ -6,15 +6,15 @@ Read this section first, then [AGENTS.md](../AGENTS.md), [the audit](AUDIT.md), 
 
 ### Find the correct code
 
-- Repository [f20230170-sys/proofline](https://github.com/f20230170-sys/proofline). At handoff, [PR #1](https://github.com/f20230170-sys/proofline/pull/1) was open and draft on `feature/ledger-guardrails`. Tested routing code: [470af9e2](https://github.com/f20230170-sys/proofline/commit/470af9e2a32c22ddc636b7b17c44dbaf63b91a7e). Resolve the actual branch head before editing; this entry is a documentation-only child. The pre-PR main is not the development baseline.
+- Repository [f20230170-sys/proofline](https://github.com/f20230170-sys/proofline). At handoff, [PR #1](https://github.com/f20230170-sys/proofline/pull/1) was open and draft on `feature/ledger-guardrails`. Tested recovery code: [0da3b569](https://github.com/f20230170-sys/proofline/commit/0da3b56960586faa58424efd8fd08ff69153109f). Resolve the actual branch head before editing; this entry is a documentation-only child. The pre-PR main is not the development baseline.
 - Check the PR state and latest SHA on GitHub first. While open, use its current head. If merged, start from updated main. Preserve uncommitted changes and never reset a user's working tree. When a connector is the only access, fetch files at the resolved SHA. Do not assume a previous chat's temporary directories still exist.
-- Latest local verification: 215 tests on SQLite and 215 on disposable PostgreSQL. The plan has 106/116 passed, 3 partial and 7 planned. See the latest dated entry for commands, browser checks and limits. Earlier figures and hosted checks below refer to older commits.
+- Latest local verification: 218 tests in the SQLite run and 218 on disposable PostgreSQL. The plan has 107/116 passed, 2 partial and 7 planned. See the latest dated entry for commands, browser checks and limits. Earlier figures and hosted checks below refer to older commits.
 - Offline benchmark matched 16/16 known synthetic cases, with 8 reviews and 0 false approvals among 9 expected non-approvals. This does not measure unseen-layout accuracy. Earlier 114-test and 93-scenario figures refer to the prior increment. Latest Mac verification is pending. No reliable overall project percentage is available.
 - The user has a short deadline and wants the full architecture. Prefer working vertical changes, tests, concise updates and a runnable demo after each milestone. Continue unblocked tasks if an integration is unavailable. Do not invent benchmark numbers, silently remove requirements or claim that mocks prove production behaviour.
 
 ### Unfamiliar PDFs — implemented; see verification entry below
 
-T005, T006, T026 and T100 now have regression coverage. T031, T032 and T043 are implemented in the next dated increment. T082 and T083 are verified with offline doubles. **Next: T085** (real interruption of a disposable database). Continue reconciliation and outstanding controls as well. For extraction regressions: Inspect `extract.py` (read_pdf, source_holds, cache_key, extract), `page_reader.py`, `invoice_layout.py`, `evidence.py`, `rules.py`, `app.py`, `generate.py`, `tests/test_intake.py` and `tests/test_evidence.py`. Write failing tests first. Build new synthetic PDFs with independent layouts and known labels. Avoid branching on filenames, fixture IDs or vendor-specific totals. Keep an untouched evaluation split separate from development fixtures.
+T005, T006, T026 and T100 now have regression coverage. T031, T032 and T043 are implemented in the next dated increment. T082 and T083 are verified with offline doubles. T085 now has real isolated process recovery evidence. **Next: T010/T087/T094** (local synthetic message and attachment intake). Continue reconciliation and outstanding controls as well. For extraction regressions: Inspect `extract.py` (read_pdf, source_holds, cache_key, extract), `page_reader.py`, `invoice_layout.py`, `evidence.py`, `rules.py`, `app.py`, `generate.py`, `tests/test_intake.py` and `tests/test_evidence.py`. Write failing tests first. Build new synthetic PDFs with independent layouts and known labels. Avoid branching on filenames, fixture IDs or vendor-specific totals. Keep an untouched evaluation split separate from development fixtures.
 
 | ID | Acceptance evidence |
 | --- | --- |
@@ -27,7 +27,7 @@ For all four, retain source page, raw text, extraction route, warnings and avail
 
 ### Remaining work queue — acceptance checks
 
-Complete batches in order where practical. Keep a scenario partial if any material behaviour remains unverified. The three partial rows at this baseline are T085, T087 and T116.
+Complete batches in order where practical. Keep a scenario partial if any material behaviour remains unverified. The two remaining partial scenarios are T087 and T116.
 
 | Batch | ID | Acceptance evidence |
 | --- | --- | --- |
@@ -36,7 +36,7 @@ Complete batches in order where practical. Keep a scenario partial if any materi
 | Allocation (verified) | T043 | Passed: explicit PO per item, two orders in one transaction, reversed race, second posting failure, retry, cross-company separation and no partial spend. |
 | AI routing (verified offline) | T082 | Passed: field-by-field evidence boundary, OCR floors, explicit reasons, early stop, timeout, bounded fallback and no-key review. See tests/test_routing.py. |
 | AI routing (verified offline) | T083 | Passed: document and provider conflicts, supplier identity, exact PO ties, advisory contradiction and locked recheck. No model-only posting. |
-| Recovery | T085 | Reproduce a real database interruption on an isolated disposable service, then retry after recovery. Assert no partial posting, at most one allocation and correct outbox state. The existing insert-failure test is narrower. |
+| Recovery (verified locally) | T085 | Passed: PostgreSQL 16.2 interrupted after staging the outbox, plus a second crash after commit. Recovered balances, two line postings, one outcome and one pending event independently inspected. |
 | Intake | T010 | Exercise a synthetic multipart email with two PDFs plus a non-PDF. Verify independent jobs and outcomes, stable attachment identity and clear errors. |
 | Intake | T087 | Replay the same email through the intake boundary, including a timeout after acceptance. One job per attachment per workspace, no duplicate spend. Test equal filenames. |
 | Intake | T094 | Batch upload good, invalid and duplicate files together. Present each result and preserve successful siblings when one fails. |
@@ -83,6 +83,31 @@ For browser checks run `bash run.sh --demo` on a fresh ledger. From another term
 After each working increment, update docs/test-plan.csv with real fixture names, test node IDs and honest statuses. check_plan.py verifies evidence links, not assertion quality. Inspect the actual assertions. Add a dated progress entry directly below this handoff with tested commit, code changes, run counts, remaining blockers and next task. Keep regression failures visible. The latest dated entry and current code take precedence over the historical baseline. Respect the user's GitHub authorisation and keep the draft unmerged unless asked. Avoid changing unrelated code or overwriting later commits.
 
 ---
+
+
+## 2026-12-27 — Database interruption and committed outcomes (T085)
+
+[Verified code and three new tests at 0da3b569](https://github.com/f20230170-sys/proofline/commit/0da3b56960586faa58424efd8fd08ff69153109f). Continued on draft PR #1 after both GitHub checks passed for the previous handoff. The next commit records evidence. No email, paid model, payment, external notification, merge or changes to an existing database.
+
+- **Reproduced first:** a forced pre-commit rollback and an immediate PostgreSQL halt both left zero committed allocations but incremented APPROVED once. The counter ran inside `final` before commit. Move it outside the transaction in both `finish` and `review`. Failed review commit followed by successful rejection counts only the latter. A metric failure still cannot reverse a decision. Metrics can undercount on a process exit after commit; consult the durable audit.
+- **Real interruption:** the T085 fixture initialises a private cluster in a new temporary directory. It ignores external connection targets, uses generated credentials, loopback only, and verifies the running server's data directory. Trigger immediate shutdown after two line allocations, the APPROVED job update and the outbox row exist inside the open transaction. Confirm new connections fail. Restart the same cluster and read through a separate pool: the last committed job remains RUNNING, both PO balances are untouched and no allocations or messages exist. No automatic financial rejection or premature lease theft.
+- **Recovery:** reuse the original request key, advance only the synthetic lease timestamp and reclaim attempt 2 under the existing lock. Replay attempt 1 before and after retry. After commit, stop and restart again and resubmit the identical bytes and key. A fresh reader sees one job, one approval, two numeric allocations of one unit and 50,000 net each, one unchanged pending event ID and 100,000 net total debited. No delivery attempted. No 15-minute sleep, lease length reduction or balancing entry.
+- **Run:** use the offline environment above. Local server tools from the installed pgserver package (PostgreSQL 16.2). The restart test always uses its own isolated server, even if the other tests use SQLite or a differently configured PostgreSQL. See README for installation and the skip condition. An initial PostgreSQL harness URL failed the suffix guard because of its query string; the corrected disposable target ends in `_test`. No guard bypassed.
+
+~~~bash
+python -m pytest -q tests/test_outage.py tests/test_recovery.py tests/test_evidence.py tests/test_procurement.py
+python -m pytest -q --junitxml=/tmp/recover-sql.xml
+TEST_DATABASE_URL="${PROOF_DISPOSABLE_TEST_URL:?fresh disposable database only}" python -m pytest -q --junitxml=/tmp/recover-pg.xml
+python tests/check_plan.py /tmp/recover-sql.xml /tmp/recover-pg.xml
+python benchmark.py
+ruff check *.py migrations tests
+ruff format --check app.py tests/test_outage.py tests/temporary_pg.py
+(cd web && npm run build)
+~~~
+
+- **Results:** 63 focused passes per engine. **218 tests passed per suite**, no skips, one pytest plugin warning each. XML plan check **107 passed / 2 partial / 7 planned** of 116. Local known regression 16/16 correct, 8 reviews, zero false approvals among 9 expected non-approvals. Ruff and frontend build passed (existing bundle warning). Local Chromium demo and company switch / independent reviewer scripts passed with fresh ledgers. Not verified on macOS or with Compose here.
+- **Limits:** single-server crash before commit and replay after confirmed commit. No replication or actual lost-ack network test. This tests stale job reclamation, not native LangGraph checkpoint recovery. One pending outcome is not exactly-once receiver delivery. Keep idempotent receivers, opening-balance reconciliation, full normalisation and retry budgets on the roadmap.
+- **Next:** T010 / T087 / T094. Build local attachment intake that isolates a bad file, deduplicates retries when acceptance times out, distinguishes same-named attachments and fences companies. Then test batch UI outcomes. Use only synthetic payloads and no real mail. Keep invoice privacy T116, controls, AI/retrieval, operations, held-out evaluation and demo work in scope.
 
 
 ## 2026-12-27 — Evidence-based escalation and conflicting advice (T082, T083)

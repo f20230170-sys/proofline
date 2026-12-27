@@ -190,6 +190,14 @@ Offline reproduction: `python -m pytest -q tests/test_routing.py` uses synthetic
   Retry a transient failure using the same ID, not a new upload. See the
   [API examples and limitations](docs/AUDIT.md#api-examples).
 
+### What happens if the database goes offline?
+
+If you lose the result of an upload, retry with the **same request key and identical PDF**. Check the original processing ID rather than creating another invoice. If a worker lost its connection before it could record a failure, the job may remain RUNNING until its 15-minute lease expires. Let the worker reclaim it. Do not change the status or balance in SQL. Reprocessing a job marked FAILED is a different operation.
+
+To reproduce the two restart checks, run `python -m pytest -q -rs tests/test_outage.py` in the development environment as a non-root Linux or macOS user. Install local PostgreSQL server tools first (e.g. add the directory containing `pg_config`, `postgres`, `initdb` and `pg_ctl` to PATH). The test recognises installed pgserver binaries too. It starts and stops **only a newly created temporary cluster**, not a database specified by a URL. No Docker, API key or notification target is required. The process test skips without these prerequisites; a skipped test is not proof of recovery. The matrix checker will reject that report.
+
+The test interrupts an approval spanning two purchase orders. Before commit, neither order can lose capacity. After commit, replay must find one approval, two line allocations and one pending notification with the original event ID. The decision counter updates only after commit; it is not a substitute for checking the durable ledger.
+
 ## Integrations and limits
 
 Environment variables are optional. Compose reads .env. For run.sh export variables through your shell. Never commit keys or enable third-party providers on confidential documents. The local default is unauthenticated. WORKSPACE_KEY and MANAGER_KEY add shared-key checks on API and privileged operations. Shared keys alone do not distinguish reviewers. Use the optional isolated rehearsal above to test individual decisions. Use only on a trusted machine.
