@@ -12,3 +12,5 @@ rapidfuzz>=3.13,<5
 httpx>=0.28,<1
 prometheus-client>=0.22,<1
 alembic>=1.15,<2
+numpy>=2,<3
+opencv-python-headless>=4.10,<5

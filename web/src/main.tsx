@@ -658,6 +658,7 @@ function Inspect({ id, run, goBack, member }: any) {
   }, [pg, field, r?.status]);
   if (!r) return <p>Loading…</p>;
   const ex = r.ex || {};
+  const sourcePage = ex.pages?.[pg - 1];
   const staff = member.role !== "demo";
   const changed = Boolean(edit || po);
   const overLimit = staff && !r.within_limit;
@@ -732,6 +733,20 @@ function Inspect({ id, run, goBack, member }: any) {
           </section>
           <section>
             <h3>Source evidence</h3>
+            {sourcePage?.route && (
+              <p>
+                {sourcePage.method === "OCR"
+                  ? "OCR" +
+                    (sourcePage.rotation
+                      ? " · corrected " + sourcePage.rotation + "° clockwise"
+                      : "")
+                  : "PDF text"}
+                {ex.route === "layout-review" && " · Verify changed layout"}
+              </p>
+            )}
+            {sourcePage?.warnings?.map((warning: string) => (
+              <p key={warning}>{warning}</p>
+            ))}
             {Object.entries(ex.evidence || {}).map(([k, [n, line]]: any) => (
               <button
                 className="fact"
@@ -744,7 +759,21 @@ function Inspect({ id, run, goBack, member }: any) {
                     ?.scrollIntoView({ behavior: "smooth", block: "center" });
                 }}
               >
-                {line} <small>p. {n}</small>
+                <span>
+                  {k.startsWith("items.") ? (
+                    <>
+                      Item {Number(k.split(".")[1]) + 1} · {k.split(".")[2]}:{" "}
+                      {ex.sources?.[k]?.raw}
+                    </>
+                  ) : (
+                    line
+                  )}
+                  {ex.sources?.[k]?.value &&
+                    ex.sources[k].raw !== ex.sources[k].value && (
+                      <small> → {ex.sources[k].value}</small>
+                    )}
+                </span>
+                <small>p. {n}</small>
               </button>
             ))}
             <details>

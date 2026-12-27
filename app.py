@@ -818,12 +818,26 @@ def preview(i: str, page: int, field: str = ""):
         )
     try:
         doc = fitz.open(stream=raw, filetype="pdf")
+        if not 1 <= page <= len(doc):
+            raise ValueError()
         p = doc[page - 1]
         if p.rect.get_area() > 2000000:
             raise ValueError()
-        v = r.get("ex", {}).get("evidence", {}).get(field)
-        if v and v[0] == page:
-            for rect in p.search_for(v[1]):
+        ex = r.get("ex", {})
+        source = ex.get("sources", {}).get(field)
+        original = ex.get("evidence", {}).get(field)
+        if source and source["page"] == page and source.get("box"):
+            # New records use the submitted page frame, even after OCR rotation.
+            # PDF annotations are in unrotated points, not preview coordinates.
+            unit = fitz.Rect(0, 0, 1, 1)
+            rect = fitz.Rect(source["box"]) * unit.torect(p.rect) * p.derotation_matrix
+            if not rect.is_empty:
+                mark = p.add_rect_annot(rect)
+                mark.set_colors(stroke=(0.8, 0.44, 0), fill=(1, 0.85, 0.12))
+                mark.set_opacity(0.38)
+                mark.update()
+        elif original and original[0] == page:
+            for rect in p.search_for(original[1]):
                 p.add_highlight_annot(rect)
         return Response(p.get_pixmap(dpi=110).tobytes(), media_type="image/png")
     except Exception:

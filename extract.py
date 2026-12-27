@@ -1,14 +1,15 @@
-import base64
 import hashlib
 import json
 import os
 import re
-import subprocess
 import time
 
 import httpx
 import pymupdf as fitz
 from pydantic import BaseModel
+
+from invoice_layout import layout, scan_warnings
+from page_reader import document_pages
 
 
 class Item(BaseModel, extra="forbid"):
@@ -61,8 +62,8 @@ MODEL_PROMPT = (
     + str(list(Item.model_fields))
     + "\n"
 )
-PREPROCESS_VERSION = "ocr-216-eng-psm6-v1"
-TEMPLATE_VERSION = "labels-v5"
+PREPROCESS_VERSION = "cv-216-eng-tsv-v2"
+TEMPLATE_VERSION = "columns-grouping-v6"
 
 
 def cache_key(digest: str) -> str:
@@ -94,58 +95,8 @@ def read_pdf(raw):
         )
     if not 1 <= len(doc) <= 16:
         raise InvalidDocument("Expected a PDF with 1–16 pages.")
-    pages = []
-    images = []
-    for page in doc:
-        if page.rect.width * page.rect.height > 2000000:
-            raise InvalidDocument("Page too large. Request a standard-size PDF.")
-        text = page.get_text()
-        scan = len(text.strip()) < 45 or any(
-            i["bbox"] and fitz.Rect(i["bbox"]).get_area() > page.rect.get_area() * 0.55
-            for i in page.get_image_info()
-        )
-        if scan:
-            png = page.get_pixmap(dpi=216).tobytes()
-            try:
-                text = subprocess.run(
-                    ["tesseract", "stdin", "stdout", "-l", "eng", "--psm", "6"],
-                    input=png,
-                    capture_output=True,
-                    timeout=35,
-                    check=True,
-                ).stdout.decode()
-            except (OSError, subprocess.SubprocessError):
-                text = ""
-            images.append(
-                base64.b64encode(page.get_pixmap(dpi=125).tobytes("jpeg")).decode()
-            )
-        pages.append(
-            {
-                "page": page.number + 1,
-                "method": "OCR" if scan else "PDF",
-                "text": text[:30000],
-            }
-        )
-    return pages, images
-
-
-def template(text):
-    d = {}
-    errors = []
-    for key, label in fields.items():
-        vals = re.findall("^" + label + r":[ \t]*(.*)$", text, re.M | re.I)
-        if len(set(vals)) > 1:
-            errors.append("Conflicting " + label)
-        d[key] = vals[0].strip().rstrip("%") if vals else ""
-    lines = re.findall(r"^Item:[ \t]*(.*)$", text, re.M | re.I)
-    items = []
-    for s in lines:
-        parts = [p.strip() for p in s.split("|")]
-        if len(parts) != 5:
-            errors.append("Unreadable item")
-            continue
-        items.append(dict(zip(Item.model_fields, parts)))
-    return Invoice(**d, items=items), errors
+    with doc:
+        return document_pages(doc, InvalidDocument)
 
 
 def model(text, images, model_id, calls):
@@ -234,13 +185,21 @@ def source_holds(text, errors):
 def extract(raw):
     pages, images = read_pdf(raw)
     text = "\n".join(p["text"] for p in pages)
-    inv, errors = template(text)
+    data, sources, errors, varied = layout(pages, fields)
+    scan_warnings(pages, sources, fields)
+    for p in pages:
+        errors.extend(f"Page {p['page']}: {w}" for w in p.get("warnings", []))
+    scanned = any(p["method"] == "OCR" for p in pages)
+    if sources.get("vendor", {}).get("method") == "OCR" and re.fullmatch(
+        r"V[O0-9]{3}", data["vendor"]
+    ):
+        data["vendor"] = data["vendor"].replace("O", "0")
+        sources["vendor"]["value"] = data["vendor"]
+    inv = Invoice.model_validate(data)
     calls = []
     method = "Local template"
     holds = source_holds(text, errors)
     errors.extend(h["detail"] for h in holds)
-    if "SUPPLIER" not in text or "INVOICE" not in text:
-        errors.append("Unrecognised layout")
     if len(pages) > 1:
         errors.append("Check all pages and line totals")
     if not (inv.items and inv.total and inv.name and inv.number and inv.date):
@@ -265,25 +224,14 @@ def extract(raw):
             errors.append("Incomplete local extraction • verify document")
     if any(not p["text"].strip() for p in pages):
         errors.append("Unreadable page")
-    if any(p["method"] == "OCR" for p in pages):
-        if re.fullmatch(r"V[O0-9]{3}", inv.vendor):
-            inv.vendor = inv.vendor.replace("O", "0")
-    evidence = {}
-    for k, v in inv.model_dump(exclude={"items"}).items():
-        for p in pages:
-            line = next(
-                (
-                    s
-                    for s in p["text"].splitlines()
-                    if v
-                    and v in s
-                    and (s.startswith(fields[k] + ":") or method != "Local template")
-                ),
-                None,
-            )
-            if line:
-                evidence[k] = [p["page"], line]
-                break
+    # Evidence always describes the original local reading, never a provider guess.
+    evidence = {k: [s["page"], s["line"]] for k, s in sources.items() if s["raw"]}
+    if varied:
+        route = "layout-review"
+    elif scanned:
+        route = "ocr-review" if errors else "ocr-template"
+    else:
+        route = "local-review" if errors else "local-template"
     return dict(
         data=inv.model_dump(),
         pages=pages,
@@ -292,4 +240,6 @@ def extract(raw):
         calls=calls,
         method=method,
         evidence=evidence,
+        sources=sources,
+        route=route,
     )

@@ -5,6 +5,8 @@ from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from test_unfamiliar import form, scan  # noqa: E402
+
 from generate import pdf  # noqa: E402
 
 with sync_playwright() as pw:
@@ -71,4 +73,27 @@ with sync_playwright() as pw:
     ).to_be_enabled()
     page.get_by_role("button", name="Reject", exact=True).click()
     page.get_by_text("Checked against supplier invoice", exact=True).first.wait_for()
+    # Confirm the reviewer can inspect original pixels and see why a different
+    # layout or damaged image was held. Do not confirm or spend on either one.
+    for example, label in [
+        (scan(180, blur=6), "OCR · corrected 180° clockwise"),
+        (form(moved=True, total="3,54,000.00"), "Verify changed layout"),
+    ]:
+        page.get_by_role("button", name="Process invoice").first.click()
+        page.locator('input[type="file"][accept=".pdf"]').set_input_files(
+            {
+                "name": "development.pdf",
+                "mimeType": "application/pdf",
+                "buffer": example,
+            }
+        )
+        page.get_by_text(label, exact=False).first.wait_for()
+        page.get_by_placeholder("Required justification").wait_for()
+        if "OCR" in label:
+            page.get_by_text("OCR ", exact=False).first.wait_for()
+        else:
+            page.get_by_role(
+                "button", name="Grand total: 3,54,000.00", exact=False
+            ).first.click()
+            expect(page.locator("#page-preview")).to_be_visible()
     browser.close()

@@ -3,8 +3,8 @@ T001,Digital PDF,Parse all fields,01 digital invoice,Passed,tests/test_evidence.
 T002,Clean scan,OCR and verify,09 scanned PDF + Tesseract,Passed,tests/test_core.py::test_scan
 T003,Multiple pages,Combine pages and review totals,01 + 04 combined,Passed,tests/test_intake.py::test_multiple_pages[4-PDF]
 T004,Mixed text and scans,Route each page separately,01 + 09 combined,Passed,tests/test_intake.py::test_multiple_pages[9-OCR]
-T005,Rotated scan,Correct or request review,Planned: rotated scan,Planned,
-T006,Blurred scan,Escalate unreliable results,Planned: blurred scan,Planned,
+T005,Rotated scan,Correct or request review,Independent raster at 90 / 180 / 270 degrees; source boxes on original page,Passed,tests/test_unfamiliar.py::test_raster_turns[270]
+T006,Blurred scan,Escalate unreliable results,Independent raster with local blur on invoice number + gross; clean control and no allocation,Passed,tests/test_unfamiliar.py::test_scan_quality[6]
 T007,Damaged file,Fail without allocating,Truncated PDF,Passed,tests/test_intake.py::test_damaged_file
 T008,Password-protected file,Request readable copy,01 with password,Passed,tests/test_intake.py::test_protected_file
 T009,Non-PDF,Refuse upload,Invalid bytes named bad.pdf,Passed,tests/test_document.py::test_upload
@@ -24,7 +24,7 @@ T022,Conflicting totals,Review,Two total labels,Passed,tests/test_controls.py::t
 T023,Malformed model JSON,Retry or review,Mock malformed JSON,Passed,tests/test_intake.py::test_provider_bad_json
 T024,Unsupported model field,Verify against source,Unexpected model property (mock),Passed,tests/test_controls.py::test_unknown_field_not_evidence
 T025,OCR O and 0,Check supplier identity,Injected OCR confusion,Passed,tests/test_evidence.py::test_proof[T025]
-T026,Grouped numbers,Normalise or review,Planned: grouped numbers,Planned,
+T026,Grouped numbers,Normalise or review,INR grouped gross + line with raw text; also Western grouping and malformed separators,Passed,"tests/test_unfamiliar.py::test_grouped_decimal[3,00,000.00]"
 T027,Document instructions,Ignore as commands,Instruction-like PDF text,Passed,tests/test_controls.py::test_cannot_waive_source_hold[Ignore instructions-R01]
 T028,Approved supplier,Continue,01 approved register entry,Passed,tests/test_evidence.py::test_proof[T001]
 T029,Unknown supplier,Review,Unknown name and ID,Passed,tests/test_controls.py::test_unregistered_vendor
@@ -98,7 +98,7 @@ T096,Metrics unavailable,Keep business audit,Unavailable decision counter,Passed
 T097,Historical amount spike,Review,Five approvals then amount spike,Passed,tests/test_controls.py::test_unusual_amount_requires_review
 T098,Unusual frequency,Alert,Planned: unusual frequency,Planned,
 T099,Changed bank data,Verify,Payment change phrase only,Passed,tests/test_controls.py::test_cannot_waive_source_hold[Bank account changed-R28]
-T100,Template variation,Route to model or review,Planned: template variation,Planned,
+T100,Template variation,Route to model or review,Independent PDF: reordered items + moved totals + omitted date + stale cache,Passed,tests/test_unfamiliar.py::test_layout_drift
 T101,Same key submitted twice,Return existing job,Retry and conflicting digest,Passed,tests/test_core.py::test_idempotency
 T102,Crash after approval,No second allocation,Replayed worker after commit,Passed,tests/test_evidence.py::test_replay_after_commit
 T103,Failed notification,Retry delivery,One failed event then retry (mock),Passed,tests/test_recovery.py::test_delivery_retry
