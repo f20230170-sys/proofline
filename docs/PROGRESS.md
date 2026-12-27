@@ -12,9 +12,9 @@ Read this section first, then [AGENTS.md](../AGENTS.md), [the audit](AUDIT.md), 
 - Offline benchmark matched 16/16 known synthetic cases, with 8 reviews and 0 false approvals among 9 expected non-approvals. This does not measure unseen-layout accuracy. Earlier 114-test and 93-scenario figures refer to the prior increment. Latest Mac verification is pending. No reliable overall project percentage is available.
 - The user has a short deadline and wants the full architecture. Prefer working vertical changes, tests, concise updates and a runnable demo after each milestone. Continue unblocked tasks if an integration is unavailable. Do not invent benchmark numbers, silently remove requirements or claim that mocks prove production behaviour.
 
-### First implementation milestone — unfamiliar PDFs
+### Unfamiliar PDFs — implemented; see verification entry below
 
-Start with T005, T006, T026 and T100. Inspect `extract.py` (read_pdf, template, source_holds, cache_key, extract), `evidence.py`, `rules.py`, `app.py`, `generate.py`, `tests/test_intake.py` and `tests/test_evidence.py`. Write failing tests first. Build new synthetic PDFs with independent layouts and known labels. Avoid branching on filenames, fixture IDs or vendor-specific totals. Keep an untouched evaluation split separate from development fixtures.
+T005, T006, T026 and T100 are now exercised locally. **Next: T031, T032 and T043** (identity and allocation), followed by the remaining controls and queue. For extraction regressions: Inspect `extract.py` (read_pdf, source_holds, cache_key, extract), `page_reader.py`, `invoice_layout.py`, `evidence.py`, `rules.py`, `app.py`, `generate.py`, `tests/test_intake.py` and `tests/test_evidence.py`. Write failing tests first. Build new synthetic PDFs with independent layouts and known labels. Avoid branching on filenames, fixture IDs or vendor-specific totals. Keep an untouched evaluation split separate from development fixtures.
 
 | ID | Acceptance evidence |
 | --- | --- |
@@ -83,6 +83,29 @@ For browser checks run `bash run.sh --demo` on a fresh ledger. From another term
 After each working increment, update docs/test-plan.csv with real fixture names, test node IDs and honest statuses. check_plan.py verifies evidence links, not assertion quality. Inspect the actual assertions. Add a dated progress entry directly below this handoff with tested commit, code changes, run counts, remaining blockers and next task. Keep regression failures visible. The latest dated entry and current code take precedence over the historical baseline. Respect the user's GitHub authorisation and keep the draft unmerged unless asked. Avoid changing unrelated code or overwriting later commits.
 
 ---
+
+## 2026-12-27 — Unfamiliar invoice evidence (T005, T006, T026, T100)
+
+[Verified application and tests at 2dfe541a](https://github.com/f20230170-sys/proofline/commit/2dfe541accb00f1caf3ef0bd1842c422ed278033). The follow-up commit is documentation only. Work remains on draft PR #1, not merged. This replaces the **97/116** application baseline above, not the full design.
+
+- The first 21 new cases failed on the prior reader. After implementation, two long rows in the independent development PDFs were clipped and reusing an invoice ID correctly stopped checks at the duplicate rule. Widened the fixture and separated the changed-total case so tax arithmetic is exercised. A moderate-blur control also exposed unclear wording for the invoice number. Fixed the reviewer message. No known failures in the final local runs.
+- `page_reader.py`: rasterise at 216 DPI in grayscale, choose among quarter-turns by distinct heading matches, read word boxes and confidence from Tesseract, measure local digit sharpness with OpenCV. Keep the original page orientation for previews; the API maps the selected word back to the uploaded image. Unclear digits, missing fields, uncertain orientation and OCR timeouts require review. Thresholds are heuristics on synthetic examples, not calibrated error probabilities.
+- `invoice_layout.py` and `extract.py`: validate comma grouping and decimal precision before conversion; retain raw token, local reading, page, line, method, warnings and available boxes. Bind items by explicit column names or hold. Changed layouts are review-only on intake even when the arithmetic fits. New OCR and parser versions participate in the cache key, and error cases are not cached. A stubbed fallback that supplies the missing date still cannot erase a contradictory gross or a bank-change hold. Test cases check the unchanged PO balances and allocation rows. No model received authorisation rights.
+- Reviewers can see OCR correction, warnings, raw/normalised values and item evidence. The preview draws on a temporary PDF, not the original. Regression evidence: `tests/test_unfamiliar.py` (34 cases), `tests/browser.py` and the four new matrix entries. The development PDFs use a separate authoring engine and raster damage. They are **not** held-out labels.
+
+**Checks on this runner:** Python 3.12, Tesseract 5.5.0, SQLite **159 passed** and disposable PostgreSQL 16.2 **159 passed**. One pytest plugin deprecation warning per run. Exact commands after environment cleanup as above:
+
+```bash
+python -m pytest -q --junitxml=/tmp/docs-sql.xml
+TEST_DATABASE_URL="${PROOF_DISPOSABLE_TEST_URL:?disposable database only}" python -m pytest -q --junitxml=/tmp/docs-pg.xml
+python tests/check_plan.py /tmp/docs-sql.xml /tmp/docs-pg.xml
+python benchmark.py
+ruff check *.py migrations tests
+(cd web && npm run build)
+```
+
+- Both XML reports: **101 passed / 3 partial / 12 planned** of 116 scenarios. Known offline regression: **16/16**, 8 reviews, **0 false approvals / 9 expected non-approvals**. No model accuracy claim or change to the evaluation split. Ruff, changed-file formatting, TypeScript/Vite production build (installed modules) and both Playwright scripts passed on isolated local demo and team ledgers with Chromium. Browser tests ran directly against Uvicorn. This does not prove Compose startup, a fresh Mac install, live email, paid APIs or broad OCR accuracy.
+- **Next**: T031/T032 independent identity corroboration and conflicting synthetic tax IDs, then T043 multiple-PO handling under the existing ledger controls. Keep the full backlog and migration reconciliation notes. Verify historical allocations twice before changing balance reads. No live provider, mailbox, external webhook or payment was used. No claim of unseen-document accuracy; the labelled comparison still has to be built and run.
 
 ## Company workspaces and independent review — second local increment
 
