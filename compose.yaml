@@ -1,0 +1,48 @@
+x-app: &app
+  build: .
+  environment:
+    DATABASE_URL: postgresql+psycopg://proof:proof_local@db:5432/proof
+    EXTERNAL_WORKER: "1"
+    OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    TYPESAFE_API_KEY: ${TYPESAFE_API_KEY:-}
+    WORKSPACE_KEY: ${WORKSPACE_KEY:-}
+    MANAGER_KEY: ${MANAGER_KEY:-}
+    NOTIFY_URL: ${NOTIFY_URL:-}
+  depends_on:
+    db:
+      condition: service_healthy
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: proof
+      POSTGRES_PASSWORD: proof_local
+      POSTGRES_DB: proof
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U proof -d proof"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    volumes: [proofdata:/var/lib/postgresql/data]
+  api:
+    <<: *app
+    ports: ["127.0.0.1:8000:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 4s
+      timeout: 4s
+      retries: 15
+  worker:
+    <<: *app
+    command: ["python","app.py"]
+    depends_on:
+      api:
+        condition: service_healthy
+  n8n:
+    profiles: [automation]
+    image: docker.n8n.io/n8nio/n8n:2
+    ports: ["127.0.0.1:5678:5678"]
+    volumes: [n8ndata:/home/node/.n8n]
+volumes:
+  proofdata: {}
+  n8ndata: {}

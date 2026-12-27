@@ -1,0 +1,103 @@
+{
+  "mode": "local templates + OCR, sequential 01 through 16, no human edits",
+  "cases": [
+    {
+      "document": "01-clean.pdf",
+      "expected": "APPROVED",
+      "actual": "APPROVED",
+      "ms": 16
+    },
+    {
+      "document": "02-ambiguous.pdf",
+      "expected": "REVIEW",
+      "actual": "REVIEW",
+      "ms": 9
+    },
+    {
+      "document": "03-implied.pdf",
+      "expected": "APPROVED",
+      "actual": "APPROVED",
+      "ms": 9
+    },
+    {
+      "document": "04-bundle.pdf",
+      "expected": "APPROVED",
+      "actual": "APPROVED",
+      "ms": 9
+    },
+    {
+      "document": "05-opaque-bundle.pdf",
+      "expected": "REVIEW",
+      "actual": "REVIEW",
+      "ms": 9
+    },
+    {
+      "document": "06-regenerated.pdf",
+      "expected": "REJECTED",
+      "actual": "REJECTED",
+      "ms": 9
+    },
+    {
+      "document": "07-discrepancy.pdf",
+      "expected": "REVIEW",
+      "actual": "REVIEW",
+      "ms": 9
+    },
+    {
+      "document": "08-correction.pdf",
+      "expected": "REVIEW",
+      "actual": "REVIEW",
+      "ms": 9
+    },
+    {
+      "document": "09-scan.pdf",
+      "expected": "APPROVED",
+      "actual": "APPROVED",
+      "ms": 1871
+    },
+    {
+      "document": "10-missing-date.pdf",
+      "expected": "REVIEW",
+      "actual": "REVIEW",
+      "ms": 13
+    },
+    {
+      "document": "11-overdraw.pdf",
+      "expected": "REVIEW",
+      "actual": "REVIEW",
+      "ms": 11
+    },
+    {
+      "document": "12-partial.pdf",
+      "expected": "APPROVED",
+      "actual": "APPROVED",
+      "ms": 8
+    },
+    {
+      "document": "13-partial.pdf",
+      "expected": "APPROVED",
+      "actual": "APPROVED",
+      "ms": 13
+    },
+    {
+      "document": "14-partial.pdf",
+      "expected": "REVIEW",
+      "actual": "REVIEW",
+      "ms": 11
+    },
+    {
+      "document": "15-race.pdf",
+      "expected": "APPROVED",
+      "actual": "APPROVED",
+      "ms": 13
+    },
+    {
+      "document": "16-race.pdf",
+      "expected": "REVIEW",
+      "actual": "REVIEW",
+      "ms": 9
+    }
+  ],
+  "correct": 16,
+  "median_ms": 9.0
+}

@@ -1,0 +1,11 @@
+vendor_id,vendor,status,po,po_status,currency,sku,description,quantity,price,prior_qty,prior_net
+V001,Dell Technologies,Approved,PO-101,Open,INR,LAT5440,Latitude 5440 Notebook,10,50000,4,200000
+V001,Dell Technologies,Approved,PO-102,Open,INR,LAT5430,Latitude 5430 Notebook,10,50000,0,0
+V002,Atlas Office,Approved,PO-202,Open,INR,DESK,Standing desk,10,10000,0,0
+V003,Northstar Systems,Approved,PO-303,Open,INR,LAP,Business laptop,1,50000,0,0
+V003,Northstar Systems,Approved,PO-303,Open,INR,MON,Monitor,1,10000,0,0
+V003,Northstar Systems,Approved,PO-303,Open,INR,KEY,Keyboard,1,2000,0,0
+V004,Juniper Print,Approved,PO-404,Open,INR,INK,Print cartridge,20,2500,0,0
+V005,Paper Kite,Suspended,PO-505,Open,INR,PEN,Ink pen,10,100,0,0
+V006,Horizon Supply,Approved,PO-606,Open,INR,BOX,Shipping box,100,100,0,0
+V007,Olive Works,Approved,PO-707,Open,INR,LAMP,Task lamp,10,1000,0,0

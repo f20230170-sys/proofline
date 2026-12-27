@@ -1,0 +1,10 @@
+.venv
+.git
+.env
+web/node_modules
+web/dist
+*.db*
+__pycache__
+.pytest_cache
+.hypothesis
+.ruff_cache

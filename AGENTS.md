@@ -1,0 +1,67 @@
+# Proofline — Every decision backed by evidence
+
+## Start here
+
+Build the full five-day Zamp PS-1 take-home project. When asked to start, implement and run the software. Inspect existing files, Git status and local tooling first. Preserve existing work. Record actual progress, checks, blockers and next steps in docs/PROGRESS.md so another session can resume. Treat the five days as a delivery target. Preserve all features below in the backlog and work in demonstrable increments. Do not wait for approval between routine local changes. Ask before publishing, emailing, incurring charges or modifying external systems. Use synthetic data. Never execute payments. Keep credentials local and untracked.
+
+## Assignment and success criteria
+
+A mid-size company's AP team receives hundreds of PDF invoices by email and manually reconciles them to a purchase order spreadsheet. Accept PDFs from different vendors, machine-readable and scanned pages, itemised and bundled entries, embedded and separate taxes, explicit and implied PO references, missing identifiers, dates and totals. Verify approved vendors, tolerances, duplicates and cumulative allocations. Return a clear decision with visible intermediate steps. Demonstrate 2–4 nontrivial exceptions. The selected four are below. The exact original brief takes precedence if supplied. The implementation choices and thresholds here are our design assumptions.
+
+## First working milestone
+
+Start with a vertical slice. Build a real upload page, API, database migration, sample procurement workbook, generated PDF, extraction, matching, rule trace and persistent result. Seed vendor V001, open PO-101 for ten Latitude 5440 laptops at INR 50,000 each before tax. Seed a prior allocation of four units. Upload INV-505 for six units, INR 300,000 net and INR 54,000 separately stated tax. Verify INR 354,000 gross, approve, show zero remaining, then retry the request and verify a single allocation. Upload a different invoice against the exhausted PO and show review with evidence. Test the actual PDF path without relying on filenames or fixed answers. Provide one local startup command, health check, sample file locations and exact commands run. Continue through the remaining milestones as requested.
+
+## Architecture
+
+- One modular Python 3.12 codebase, FastAPI service plus background worker. Pydantic schemas, SQLAlchemy, Alembic, Decimal and PostgreSQL NUMERIC. PostgreSQL with pgvector, JSONB, job leases, LangGraph checkpoints, extraction cache and transactional outbox. Docker volume for PDFs with an object storage interface.
+- React, TypeScript, Vite, Tailwind, shadcn/ui, TanStack Query, React-PDF, Recharts. SSE for progress with durable event IDs and reconnect. Eight pages — overview, processing, invoice explorer, review queue, procurement, business rules, AI performance, policy simulator. Use an accessible three-pane workspace for PDF highlights, execution timeline and rule evidence. Prioritise readable tables, empty/error states and reviewer actions.
+- Intake via manual upload or n8n email attachment webhook. Capture message and attachment IDs. Validate format, limits, encryption and corruption. Process each attachment independently. Import CSV/XLSX vendors, purchase orders, items and prior invoices with validation errors per row. Keep snapshot versions.
+- Process each PDF page via PyMuPDF, OpenCV preprocessing and Tesseract for scans. Preserve page, source text and bounding boxes when available. Cache verified extraction by organisation, document hash, preprocessing, template, model, prompt and schema version. Never reuse stale financial decisions.
+- Verify provider availability and SDK details before live integration. Try verified vendor templates then GPT-5.4 Nano for unfamiliar documents and GPT-5.4 Mini for hard scans or unresolved extraction. Require structured outputs, source checks and nulls for missing values. Treat invoice contents as data only. Redact unnecessary fields before external calls and logs. Use labelled fixtures or local extraction when APIs are unavailable. Keep real adapters separate from fixtures. Never substitute fake live results.
+- Check explicit PO via SQL. Conflicting references require review. For missing references filter by organisation, vendor, currency, status and dates, then use RapidFuzz, Sentence Transformers with pgvector, and TypeSafe Jev for ambiguous bounded comparisons only. Enforce exact product constraints, reject model-number conflicts and route ties to review. Calibrate thresholds on labelled examples. Do not infer identity solely from scores.
+- Policy RAG uses versioned contracts and policy sections with effective dates, page and source metadata. Filter before retrieval, rank relevant clauses and cite them in explanations. Only approved structured rules can authorise decisions.
+- LangGraph handles branching, bounded retry, persistent review interrupts and resumption. n8n handles email, notifications, SLA reminders and daily reports. Keep financial logic in the backend. Use unsent drafts and a local simulation for external accounting actions.
+
+## Decision contract
+
+APPROVED means eligible for further AP processing. MANUAL_REVIEW means missing, uncertain, discrepant or blocked evidence. REJECTED is for confirmed duplicates or explicit documented hard stops. Distinguish retryable technical failure and PROCESSING_FAILED from financial outcomes. Record each check as PASS, FAIL or SKIPPED with reason, expected and actual values, units, rule version, source evidence and timestamp. Show candidate POs, extraction method, fallback paths, recorded cost and latency. Explain outcomes with templates based on recorded facts.
+
+Implement these 30 checks in order of dependency. Default to review for unresolved discrepancies. Explicitly handle zero prices and amounts, negative documents, discounts and rounding. Default unit price variance is absolute and inclusive at 2%, still subject to hard cumulative quantity and net balance limits. Compare partial invoices against relevant PO lines, never against the original full PO total. Use currency-specific rounding and a stated tax basis. Example 18% tax is synthetic.
+
+R01–R06 document validity, mandatory number, valid date, stated payable total, approved vendor, consistent identity.
+R07–R12 exact file duplicate, business duplicate, possible duplicate, PO existence, PO status, vendor association.
+R13–R18 currency, product equivalence, available quantity, price tolerance, line arithmetic, subtotal.
+R19–R24 tax, discounts, other charges, gross total, outstanding balance, cumulative units.
+R25–R30 bundle allocations, historical anomalies, approval authority, payment detail changes, revision consistency, transactional recheck.
+
+Separate idempotent retries from new duplicate submissions and legitimate revisions. Scope identity to organisation and vendor. Preserve prior versions and reviewer history. Within one transaction lock affected PO rows in stable order, recheck all balances, enforce uniqueness, persist decision, allocations, audit and outbox. Pending and rejected invoices consume no balance. Revalidate on corrections and review resume. Ensure retry-safe outbox delivery.
+
+## Data and API contracts
+
+Use organisations, users, roles, vendors, purchase_orders, po_items, invoices, invoice_items, invoice_revisions, item_allocations, extracted_fields, extraction_cache, processing_jobs, workflow_runs, workflow_events, validation_results, business_rules, ai_calls, evaluation_cases, review_tasks, review_actions, audit_logs, outbox_events, idempotency_keys, policy_documents and policy_chunks. Use foreign keys and migrations. Plan many-to-many line allocations. Enforce organisation boundaries and reviewer authority.
+
+Under /api/v1 expose invoice submission with Idempotency-Key and 202 processing ID, list/detail/document/trace/events/reprocess, reviews with correct/clarify/approve/reject, procurement import, vendors, purchase orders, analytics overview/costs/exceptions/models, versioned rules and read-only simulations. Include /health and /metrics. Document request, response and error examples. Persist actual events for the UI.
+
+## Four demo exceptions
+
+1. Missing PO with similar Latitude 5440 and 5430 candidates. Show exact distinguishing evidence, then remove it to demonstrate escalation.
+2. Bundle of INR 50,000 + 10,000 + 2,000 with INR 73,160 gross including 18% tax. Verify INR 62,000 net. Require component evidence even when totals agree.
+3. INR 100,000 PO with 40,000 and 45,000 allocated. Hold a new 20,000 invoice. Also race two 40,000 invoices against 50,000 remaining. Exactly one allocation can succeed.
+4. Regenerated PDF with unchanged vendor and invoice identity versus an explicitly linked correction after rejection. Prevent double-counting and preserve revision history.
+
+## Full five-day plan
+
+1. Scaffold frontend/backend, Docker Compose, procurement migrations and synthetic sample generator. Run the first slice. Add mixed-PDF/OCR handling and extraction provider adapters.
+2. Complete financial rules, idempotency, concurrency tests, hybrid matching, Jev, LangGraph and policy RAG. Implement statistical anomalies and explainable risk ranking with mandatory controls taking precedence.
+3. Complete APIs and all eight pages, SSE, side-by-side evidence, human review, role checks, maker-checker approval limits, corrections and n8n integration.
+4. Benchmark, add privacy-aware LangSmith tracing, Prometheus metrics, extraction cache, retry recovery, SLA prioritisation, early-payment discount detection, clarification drafts, human feedback dataset, policy replay, exception analytics, CI and deployment configuration. Verify customer-specific configurations using two synthetic profiles. Simulations never modify real allocations.
+5. Run regression, integration, concurrency and browser tests. Fix failures, verify clean setup, document limitations, prepare a five-minute demo script, README, architecture and interview notes. Keep a local fallback for the live demo.
+
+## Verification and handoff
+
+Maintain docs for assignment, PRD, architecture, tech stack, schema, business rules, AI pipeline, API contracts, UI, evaluation, test matrix, deployment, implementation plan and progress. Create a 116-scenario matrix covering T01–14 ingestion and OCR, T15–27 extraction and evidence, T28–43 vendor and PO, T44–63 money/tax/quantity, T64–78 duplicates and partials, T79–96 providers, failures and reviews, T97–116 risks, retries, cache, isolation, permissions, SLAs, feedback and simulations. Record fixture, expected result, actual status and test reference. Distinguish planned from passing.
+
+Use Pytest, Hypothesis, real PostgreSQL integration tests, Playwright and Ruff. Test 1.99%, 2% and 2.01%, malformed outputs, missing data, conflicting IDs, cache invalidation, retries, crashes, sensitive log redaction and role boundaries. CI runs deterministic checks and builds using GitHub Actions. Keep paid evaluation separate.
+
+Compare generative baseline, Jev hybrid and optimised cascade on the same held-out labelled invoices with identical mandatory rules. Report numerator and denominator for false approvals, field and PO accuracy, review rate, cost per invoice, model calls avoided, p95 latency, cold and warm caches. Separate observed results from projected labour savings. Never invent metrics. Summarise each milestone with changes, commands run, results, remaining blockers and the next concrete task.

@@ -1,0 +1,770 @@
+import React, { useState as state, useEffect as effect } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  QueryClient,
+  QueryClientProvider,
+  useQuery,
+} from "@tanstack/react-query";
+import {
+  FileUp,
+  Layers,
+  Inbox,
+  PanelLeft,
+  Landmark,
+  SlidersHorizontal,
+  Activity,
+  FlaskConical,
+  Plus,
+  ArrowUpRight,
+  CheckCircle2,
+  AlertTriangle,
+  XCircle,
+  Clock,
+  ChevronRight,
+  ChevronLeft,
+  ArrowLeft,
+  Search,
+  Files,
+  ArrowRight,
+  UploadCloud,
+  ScanLine,
+  ShieldCheck,
+} from "lucide-react";
+import { BarChart, Bar, ResponsiveContainer, XAxis, Tooltip } from "recharts";
+import "./style.css";
+const icons = [
+  PanelLeft,
+  FileUp,
+  Files,
+  Inbox,
+  Landmark,
+  SlidersHorizontal,
+  Activity,
+  FlaskConical,
+];
+const nav = [
+  "Overview",
+  "Process invoice",
+  "All invoices",
+  "Review queue",
+  "Procurement",
+  "Business rules",
+  "AI performance",
+  "Policy simulator",
+];
+const q = new QueryClient();
+const base = "/api/v1";
+const key = sessionStorage.getItem("key") || "";
+async function api(path: string, body?: any, method = "POST") {
+  const form = body instanceof FormData;
+  const res = await fetch(base + path, {
+    headers: {
+      "X-Workspace-Key": key,
+      "X-Manager-Key": sessionStorage.getItem("manager") || "",
+      ...(!form ? { "Content-Type": "application/json" } : {}),
+    },
+    method: body ? method : "GET",
+    body: body ? (form ? body : JSON.stringify(body)) : undefined,
+  });
+  if (!res.ok) {
+    if (res.status === 401 || res.status === 403) {
+      const code = prompt(res.status === 401 ? "Workspace key" : "Manager key");
+      if (code) {
+        sessionStorage.setItem(res.status === 401 ? "key" : "manager", code);
+        location.reload();
+      }
+    }
+    throw Error((await res.json()).detail || "Request failed");
+  }
+  return res.json();
+}
+const money = (x: any, c = "INR") =>
+  x !== undefined && x !== null && x !== ""
+    ? (c === "INR" ? "₹" : c + " ") +
+      Number(x).toLocaleString("en-IN", { maximumFractionDigits: 2 })
+    : "—";
+function estimated(calls: any[]) {
+  let cost = 0;
+  for (const c of calls) {
+    if (!c.usage || !["gpt-5.4-mini", "gpt-5.4-nano"].includes(c.model))
+      return "Unpriced";
+    const mini = c.model.endsWith("mini");
+    cost +=
+      (c.usage.prompt_tokens * (mini ? 0.75 : 0.2) +
+        c.usage.completion_tokens * (mini ? 4.5 : 1.25)) /
+      1000000;
+  }
+  return "$" + cost.toFixed(5);
+}
+const time = (t: number) =>
+  new Date(t * 1000).toLocaleTimeString("en-IN", {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });
+function Status({ s }: any) {
+  const I =
+    s === "APPROVED"
+      ? CheckCircle2
+      : s === "REVIEW"
+        ? AlertTriangle
+        : s === "REJECTED" || s === "FAILED"
+          ? XCircle
+          : Clock;
+  return (
+    <span className={"pill " + s}>
+      <I size={14} />
+      {s === "REVIEW" ? "Needs review" : s.toLowerCase()}
+    </span>
+  );
+}
+function App() {
+  const [page, go] = state(0),
+    [id, setId] = state(""),
+    [search, filter] = state(""),
+    [error, err] = state(""),
+    [tol, setTol] = state("2"),
+    [sim, simulate] = state<any>(null);
+  const {
+    data: d,
+    error: e,
+    refetch,
+  } = useQuery({
+    queryKey: ["overview"],
+    queryFn: () => api("/overview"),
+    refetchInterval: 3000,
+    retry: false,
+  });
+  function open(n: number, i = "") {
+    go(n);
+    setId(i);
+    filter("");
+    err("");
+    window.scrollTo(0, 0);
+  }
+  async function run(f: () => Promise<any>) {
+    try {
+      err("");
+      await f();
+      await refetch();
+    } catch (e: any) {
+      err(e.message);
+    }
+  }
+  function sample(name: string) {
+    run(async () => open(1, (await api("/samples/" + name, {})).id));
+  }
+  function upload(file: File, po = false) {
+    if (!file) return;
+    run(async () => {
+      const body = new FormData();
+      body.append("file", file);
+      let res = await api(po ? "/procurement/import" : "/invoices", body);
+      if (!po) open(1, res.id);
+      else alert(res + " rows imported");
+    });
+  }
+  if (!d) return <main>{e ? e.message : "Opening Proofline…"}</main>;
+  const jobs = d.jobs,
+    review = jobs
+      .filter((a: any) => a.status === "REVIEW")
+      .sort(
+        (a: any, b: any) => b.priority - a.priority || a.created - b.created,
+      ),
+    approved = jobs.filter((a: any) => a.status === "APPROVED"),
+    rejected = jobs.filter((a: any) => a.status === "REJECTED"),
+    calls = jobs.flatMap((a: any) => a.calls),
+    visible = (page === 3 ? review : jobs).filter((a: any) =>
+      JSON.stringify(a).toLowerCase().includes(search.toLowerCase()),
+    );
+  function list(rows: any[]) {
+    return (
+      <div className="scroll">
+        <table>
+          <thead>
+            <tr>
+              {["Invoice", "Supplier", "Order", "Amount", "Decision", ""].map(
+                (t) => (
+                  <th key={t}>{t}</th>
+                ),
+              )}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((a) => (
+              <tr key={a.id} onClick={() => open(1, a.id)}>
+                <td>
+                  <b>{a.number || a.file}</b>
+                  <small>
+                    {time(a.created)} · {a.source}
+                  </small>
+                </td>
+                <td>{a.name || "—"}</td>
+                <td>{a.po || "—"}</td>
+                <td>{money(a.total, a.currency)}</td>
+                <td>
+                  <Status s={a.status} />
+                </td>
+                <td>
+                  <ChevronRight size={16} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {!rows.length && <p className="empty">No invoices here yet.</p>}
+      </div>
+    );
+  }
+  return (
+    <>
+      <aside>
+        <div className="logo">
+          <Layers color="#c6f486" size={32} /> Proofline
+        </div>
+        <div className="cap">WORKSPACE</div>
+        {nav.map((n, k) => {
+          let Icon = icons[k];
+          return (
+            <React.Fragment key={n}>
+              {k === 4 && <div className="cap">CONTROLS</div>}
+              <button
+                className={page === k ? "selected" : ""}
+                onClick={() => open(k)}
+              >
+                <Icon size={17} />
+                {n}
+                {k === 3 && <em>{review.length}</em>}
+              </button>
+            </React.Fragment>
+          );
+        })}
+        <footer>
+          <b>AP workspace</b>
+          <small>
+            {d.db} · {d.ai ? "AI enabled" : "Local extraction"}
+          </small>
+        </footer>
+      </aside>
+      <main>
+        <header>
+          <span>
+            Accounts payable　/　<b>{nav[page]}</b>
+          </span>
+          <span className="live">●　{d.ai ? "Connected" : "Local mode"}</span>
+        </header>
+        <div className="top">
+          <div>
+            <div className="eyebrow">PROOFLINE　 /　 FINANCE</div>
+            <h1>{id ? "Invoice inspection" : nav[page]}</h1>
+          </div>
+          {page !== 1 ? (
+            <button onClick={() => open(1)}>
+              <Plus /> Process invoice
+            </button>
+          ) : (
+            <button className="outline" onClick={() => open(id ? 2 : 0)}>
+              <ArrowLeft /> {id ? "All invoices" : "Overview"}
+            </button>
+          )}
+        </div>
+        {error && <p className="error">{error}</p>}
+        {page === 0 && (
+          <>
+            <div className="stats">
+              {[
+                ["Received", jobs.length, Files],
+                ["Approved", approved.length, CheckCircle2],
+                ["Needs review", review.length, Inbox],
+                ["Rejected", rejected.length, XCircle],
+              ].map(([l, n, I]: any, k) => (
+                <button
+                  key={l}
+                  className="card stat"
+                  onClick={() => {
+                    open(k === 2 ? 3 : 2);
+                    if (k === 1 || k === 3)
+                      filter(k === 1 ? "APPROVED" : "REJECTED");
+                  }}
+                >
+                  <span>
+                    <I size={18} />
+                    {l}
+                  </span>
+                  <strong>{n}</strong>
+                </button>
+              ))}
+            </div>
+            <section className="hero">
+              <div>
+                <div className="eyebrow">GUIDED DEMO　 /　 01</div>
+                <h2>Follow the evidence.</h2>
+                <p>
+                  Run a six-unit invoice against the last six units on PO-101.
+                  Inspect every check and the remaining balance.
+                </p>
+                <button onClick={() => sample(d.samples[0])}>
+                  Process sample <ArrowRight />
+                </button>{" "}
+                <button className="link" onClick={() => open(1)}>
+                  All samples
+                </button>
+              </div>
+              <div className="art">
+                <div>
+                  <ScanLine size={29} />
+                  <hr />
+                  <hr />
+                  <hr />
+                  <b>₹3,54,000</b>
+                  <ShieldCheck size={50} />
+                </div>
+              </div>
+            </section>
+            <section>
+              <div className="bar">
+                <h3>Recent invoices</h3>
+                <button className="link" onClick={() => open(2)}>
+                  View all <ArrowUpRight />
+                </button>
+              </div>
+              {list(jobs.slice(0, 6))}
+            </section>
+          </>
+        )}
+        {page === 1 && !id && (
+          <>
+            <label
+              className="drop"
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => {
+                e.preventDefault();
+                upload(e.dataTransfer.files[0]);
+              }}
+            >
+              <UploadCloud size={34} />
+              <h3>Drop an invoice or click to browse</h3>
+              <span>PDF · 12 MB maximum · 16 pages</span>
+              <input
+                hidden
+                type="file"
+                accept=".pdf"
+                onChange={(e) => upload(e.target.files![0])}
+              />
+            </label>
+            <h3>Test documents</h3>
+            <p>
+              Samples use the same live ledger as uploads. Run 01 before 06 and
+              11. Reject 07 before processing 08.
+            </p>
+            <div className="grid">
+              {d.samples.map((n: string) => (
+                <div key={n} className="card sample">
+                  <a href={"/samples/" + n} target="_blank">
+                    {n}
+                  </a>
+                  <button className="outline" onClick={() => sample(n)}>
+                    Run <ArrowRight />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+        {id && <Inspect key={id} id={id} run={run} />}
+        {(page === 2 || page === 3) && (
+          <section>
+            <div className="bar">
+              <Search size={18} />
+              <input
+                placeholder="Search invoice, vendor, PO or reason"
+                value={search}
+                onChange={(e) => filter(e.target.value)}
+              />
+            </div>
+            {list(visible)}
+          </section>
+        )}
+        {page === 4 && (
+          <section>
+            <div className="bar">
+              <a href="/samples/procurement.xlsx">Workbook template ↗</a>
+              <label className="btn">
+                Import CSV / XLSX
+                <input
+                  type="file"
+                  hidden
+                  onChange={(e) => upload(e.target.files![0], true)}
+                />
+              </label>
+            </div>
+            <p>
+              Import replaces the register. Locked after the first approval.
+            </p>
+            <div className="scroll">
+              <table>
+                <thead>
+                  <tr>
+                    {[
+                      "Order",
+                      "Vendor",
+                      "Item",
+                      "Available",
+                      "Unit price",
+                      "Net left",
+                    ].map((x) => (
+                      <th key={x}>{x}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {d.pos.map((p: any) => (
+                    <tr key={p.po + p.sku}>
+                      <td>{p.po}</td>
+                      <td>
+                        {p.vendor}
+                        <small>{p.status}</small>
+                      </td>
+                      <td>{p.description}</td>
+                      <td>
+                        {p.qty_left} / {p.quantity}
+                      </td>
+                      <td>{money(p.price, p.currency)}</td>
+                      <td>{money(p.net_left, p.currency)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        )}
+        {(page === 5 || page === 7) && (
+          <section>
+            <h3>Unit price tolerance</h3>
+            <p>
+              Active policy v{d.rules.version} · ±{d.rules.tolerance}%.
+              Remaining quantity and net balance limits always apply.
+            </p>
+            <input
+              type="range"
+              min="0"
+              max="10"
+              step=".25"
+              value={tol}
+              onChange={(e) => setTol(e.target.value)}
+            />{" "}
+            ±{tol}%{" "}
+            <button
+              onClick={() =>
+                run(async () => {
+                  if (page === 7)
+                    simulate(await api("/simulations?tolerance=" + tol));
+                  else await api("/rules", { tolerance: tol }, "PUT");
+                })
+              }
+            >
+              {page === 7 ? "Replay historical decisions" : "Save new version"}
+            </button>
+            {page === 7 ? (
+              <>
+                <p>
+                  Read-only. Each unreviewed result is tested against its
+                  original procurement snapshot. Prior allocations remain fixed.
+                </p>
+                {sim &&
+                  sim.map((s: any) => (
+                    <div className="bar" key={s.id}>
+                      {s.id}
+                      <Status s={s.before} /> → <Status s={s.after} />
+                    </div>
+                  ))}
+              </>
+            ) : (
+              <>
+                <h3>Policy history</h3>
+                {d.rules.changes.map(([t, a, b]: any) => (
+                  <p key={t}>
+                    {time(t)}　{a}% → {b}%
+                  </p>
+                ))}
+              </>
+            )}
+          </section>
+        )}
+        {page === 6 && (
+          <section>
+            <h3>Extraction routes</h3>
+            <p>
+              {calls.length} recorded provider calls ·{" "}
+              {jobs.filter((a: any) => a.cached).length} cache hits ·{" "}
+              {
+                jobs.filter(
+                  (a: any) => a.method === "Local template" && !a.cached,
+                ).length
+              }{" "}
+              local parses
+            </p>
+            <ResponsiveContainer width="100%" height={200}>
+              <BarChart
+                data={Array.from(new Set(jobs.map((j: any) => j.method)))
+                  .filter(Boolean)
+                  .map((m) => ({
+                    name: m,
+                    count: jobs.filter((j: any) => j.method === m).length,
+                  }))}
+              >
+                <XAxis dataKey="name" />
+                <Tooltip />
+                <Bar
+                  dataKey="count"
+                  fill="#187764"
+                  maxBarSize={80}
+                  radius={6}
+                />
+              </BarChart>
+            </ResponsiveContainer>
+            <p>
+              Estimated API cost {estimated(calls)} · assumes standard input /
+              output rates, excludes local compute and discounts. Run times
+              include queue and review time.
+            </p>
+            <h3>Measured run times</h3>
+            {jobs
+              .filter((a: any) => a.finished)
+              .map((a: any) => (
+                <div className="bar" key={a.id}>
+                  {a.file}
+                  <b>
+                    {a.method} {a.cached ? "· cache" : ""}
+                  </b>
+                  {(a.finished - a.created).toFixed(2)} s
+                </div>
+              ))}
+          </section>
+        )}
+      </main>
+    </>
+  );
+}
+function Inspect({ id, run }: any) {
+  const [pg, page] = state(1),
+    [field, highlight] = state(""),
+    [note, set] = state(""),
+    [edit, change] = state(""),
+    [po, select] = state(""),
+    [url, image] = state(""),
+    [events, show] = state<any[]>([]);
+  const { data: r, refetch } = useQuery({
+    queryKey: ["detail", id],
+    queryFn: () => api("/invoices/" + id),
+    refetchInterval: (q) =>
+      ["QUEUED", "RUNNING"].includes(q.state.data?.status) ? 500 : false,
+  });
+  effect(() => {
+    if (!key) {
+      const stream = new EventSource(base + "/invoices/" + id + "/events");
+      stream.onmessage = (e) => show(JSON.parse(e.data));
+      stream.onerror = () => stream.close();
+      return () => stream.close();
+    }
+  }, [id]);
+  effect(() => {
+    let src = "";
+    fetch(base + "/invoices/" + id + "/page/" + pg + "?field=" + field, {
+      headers: { "X-Workspace-Key": key },
+    })
+      .then((r) => (r.ok ? r.blob() : null))
+      .then((b) => {
+        if (b) {
+          src = URL.createObjectURL(b);
+          image(src);
+        }
+      });
+    return () => URL.revokeObjectURL(src);
+  }, [pg, field, r?.status]);
+  if (!r) return <p>Loading…</p>;
+  const ex = r.ex || {};
+  return (
+    <>
+      <section>
+        <div className="bar">
+          <h3>{r.file}</h3>
+          <Status s={r.status} />
+        </div>
+        <p>{r.reason}</p>
+        {r.alerts?.length > 0 && (
+          <p>
+            Priority {r.priority}/100 · {r.alerts.join(" · ")}
+          </p>
+        )}
+        {r.guidance?.map(([ref, , tip]: any) => (
+          <p key={ref}>
+            <b>{ref}</b>　{tip}
+          </p>
+        ))}
+        {r.terms?.due && (
+          <small>
+            Due {r.terms.due} · Potential 2% discount{" "}
+            {money(r.terms.potential, ex.data.currency)} by {r.terms.deadline}{" "}
+            {r.terms.deadline < new Date().toISOString().slice(0, 10)
+              ? "(expired)"
+              : ""}
+          </small>
+        )}
+        <small>
+          {r.id}　·　{r.source}　·　{r.po || "No PO"}　·　{ex.method}
+        </small>
+      </section>
+      <div className="work">
+        <div>
+          <section>
+            <div className="bar">
+              <button
+                disabled={pg === 1}
+                className="outline"
+                onClick={() => page(pg - 1)}
+              >
+                <ChevronLeft />
+              </button>
+              Page {pg} / {ex.pages?.length || 1}
+              <button
+                disabled={pg >= (ex.pages?.length || 1)}
+                className="outline"
+                onClick={() => page(pg + 1)}
+              >
+                <ChevronRight />
+              </button>
+            </div>
+            {url && (
+              <img id="page-preview" alt="Invoice source page" src={url} />
+            )}
+          </section>
+          <section>
+            <h3>Source evidence</h3>
+            {Object.entries(ex.evidence || {}).map(([k, [n, line]]: any) => (
+              <button
+                className="fact"
+                key={k}
+                onClick={() => {
+                  page(n);
+                  highlight(k);
+                  document
+                    .querySelector("#page-preview")
+                    ?.scrollIntoView({ behavior: "smooth", block: "center" });
+                }}
+              >
+                {line} <small>p. {n}</small>
+              </button>
+            ))}
+            <details>
+              <summary>Extracted text</summary>
+              <pre>{ex.pages?.map((p: any) => p.text).join("\n")}</pre>
+            </details>
+          </section>
+        </div>
+        <div>
+          <section>
+            <h3>Execution timeline</h3>
+            {(events.length > r.events.length ? events : r.events).map(
+              (ev: any, k: number) => (
+                <div className="step" key={k}>
+                  <CheckCircle2 size={15} />
+                  {ev.label}
+                  <small>{time(ev.time)}</small>
+                </div>
+              ),
+            )}
+          </section>
+          <section>
+            <h3>Decision evidence</h3>
+            {r.checks.map((c: any, k: number) => (
+              <div className={"row " + (c.ok ? "" : "fail")} key={k}>
+                {c.ok ? (
+                  <CheckCircle2 size={17} />
+                ) : (
+                  <AlertTriangle size={17} />
+                )}
+                <div>
+                  <b>{c.label}</b>
+                  <small>{c.detail}</small>
+                </div>
+              </div>
+            ))}
+            {r.candidates?.map((c: any) => (
+              <p key={c.po + c.sku}>
+                {c.po} · {c.description} · similarity {c.score}/100
+              </p>
+            ))}
+            <details>
+              <summary>Recorded evidence and model usage</summary>
+              <pre>{JSON.stringify(r, null, 2)}</pre>
+            </details>
+          </section>
+        </div>
+      </div>
+      {r.status === "REVIEW" && (
+        <section>
+          <h3>Review decision</h3>
+          <p>
+            Verify the source before confirming. Corrections trigger all checks
+            again.
+          </p>
+          <details>
+            <summary>Suggested clarification draft</summary>
+            <p>
+              Dear {ex.data.name || "supplier"}, please clarify the following
+              for invoice {ex.data.number || r.file}. {r.reason}. Please provide
+              supporting documentation so we can complete our checks.
+            </p>
+          </details>
+          <input
+            placeholder="Confirmed PO (optional)"
+            value={po}
+            onChange={(e) => select(e.target.value)}
+          />
+          <details>
+            <summary>Correct extracted fields</summary>
+            <textarea
+              rows={15}
+              value={edit || JSON.stringify(ex.data, null, 2)}
+              onChange={(e) => change(e.target.value)}
+            />
+          </details>
+          <textarea
+            placeholder="Required justification"
+            value={note}
+            onChange={(e) => set(e.target.value)}
+          />
+          {["approve", "reject", "clarify"].map((a) => (
+            <button
+              key={a}
+              disabled={!note.trim()}
+              onClick={() =>
+                run(async () => {
+                  await api("/reviews/" + id + "/" + a, {
+                    note,
+                    po,
+                    data: edit ? JSON.parse(edit) : undefined,
+                  });
+                  await refetch();
+                  set("");
+                })
+              }
+            >
+              {a === "approve"
+                ? "Verify & recheck"
+                : a === "reject"
+                  ? "Reject"
+                  : "Record clarification request"}
+            </button>
+          ))}
+        </section>
+      )}
+    </>
+  );
+}
+createRoot(document.getElementById("root")!).render(
+  <QueryClientProvider client={q}>
+    <App />
+  </QueryClientProvider>,
+);

@@ -1,0 +1,117 @@
+ID,Scenario,Expected behaviour,Evidence (blank means planned)
+T001,Digital PDF,Parse all fields,test_happy
+T002,Clean scan,OCR and verify,test_scan
+T003,Multiple pages,Combine pages and review totals,
+T004,Mixed text and scans,Route each page separately,
+T005,Rotated scan,Correct or request review,
+T006,Blurred scan,Escalate unreliable results,
+T007,Damaged file,Fail without allocating,
+T008,Password-protected file,Request readable copy,
+T009,Non-PDF,Refuse upload,
+T010,Multiple attachments,Process independently,
+T011,Blank page,Review,
+T012,Quotation or pro forma,No automatic approval,
+T013,Repeated headers,No double-counting,
+T014,Two invoices in one document,Separate or review,
+T015,Missing number,Review,
+T016,Missing date,Review,test_incomplete
+T017,Missing payable total,Review,
+T018,Unknown vendor identity,Review,
+T019,Invalid calendar date,Review,
+T020,Ambiguous date,Do not guess,
+T021,Missing currency,Review,
+T022,Conflicting totals,Review,
+T023,Malformed model JSON,Retry or review,
+T024,Unsupported model field,Verify against source,
+T025,OCR O and 0,Check supplier identity,test_scan
+T026,Grouped numbers,Normalise or review,
+T027,Document instructions,Ignore as commands,
+T028,Approved supplier,Continue,
+T029,Unknown supplier,Review,
+T030,Suspended supplier,Block,
+T031,Abbreviated supplier,Require supporting identity,
+T032,Vendor tax ID conflict,Review,
+T033,Explicit order,Exact lookup,test_happy
+T034,Unknown order,Review,
+T035,Unique implied order,Verify relevant product,test_match
+T036,Competing orders,Review,test_match
+T037,Other vendor order,Block,
+T038,Closed order,Review,
+T039,Cancelled order,Block,
+T040,Wrong currency,Review,
+T041,Different model number,No match,
+T042,Notebook and laptop,Normalise equivalence,
+T043,Multiple purchase orders,Allocate correctly or review,
+T044,Exact price and quantity,Approve if eligible,test_happy
+T045,1.99 percent,Pass price,test_boundary
+T046,2 percent,Pass inclusive limit,test_boundary
+T047,2.01 percent,Review,test_boundary
+T048,Significant underbilling,Review,test_boundary
+T049,Excess quantity,Review,
+T050,Bad multiplication,Review,
+T051,Invalid subtotal,Review,
+T052,Incorrect tax,Review,test_tax
+T053,Embedded tax,Derive net,test_match
+T054,Separate tax,Avoid double counting,
+T055,Discount,Reconcile or review,
+T056,Unauthorised shipping,Review,
+T057,Rounding boundary,Half-up currency rule,
+T058,Credit note,Separate review,
+T059,Zero gross,Review,
+T060,Zero PO unit price,Reject register row,
+T061,Bundle,Confirm components,test_match
+T062,Repeated line,Detect cumulative quantity,
+T063,Unexpected item,Review,
+T064,Same PDF,No duplicate allocation,test_happy
+T065,Renamed file,Use document digest,
+T066,Regenerated document,Match business key,test_happy
+T067,Same number different vendor,Treat independently,
+T068,Case or spacing,Normalise number,
+T069,Lookalike ID,Flag potential duplicate,
+T070,Rejected invoice correction,Link revision and recheck,test_revision
+T071,Initial partial,Allocate,test_partial
+T072,Second partial,Reduce balance,test_partial
+T073,Exact exhaustion,Zero remaining,test_happy
+T074,Cumulative excess,No allocation,"test_happy, test_partial"
+T075,Concurrent claims,Only one allocation,test_parallel
+T076,Rejected invoice,No balance change,test_revision
+T077,Pending review,No reservation,
+T078,Retry same key,Return same job,test_idempotency
+T079,Model offline,Review or retry,
+T080,Jev offline,No probabilistic approval,
+T081,Embedding model offline,Fallback,
+T082,Low confidence,Escalate,
+T083,Models disagree,Review evidence,
+T084,Incorrect semantic suggestion,Exact checks dominate,
+T085,Database offline,No committed approval,
+T086,Worker stopped,Reclaim stale job,
+T087,Repeated email,Stable request key,
+T088,Webhook delivery fails,Keep pending event,
+T089,Correct amount,Recompute,
+T090,Repeated review action,Already resolved,
+T091,Manager permission,Require configured key,
+T092,Balance changed,Recheck under lock,
+T093,Policy changes,Keep original version,
+T094,Batch upload,Isolated outcomes,
+T095,Malformed provider content,Review,
+T096,Metrics unavailable,Keep business audit,
+T097,Historical amount spike,Review,
+T098,Unusual frequency,Alert,
+T099,Changed bank data,Verify,
+T100,Template variation,Route to model or review,
+T101,Same key submitted twice,Return existing job,test_idempotency
+T102,Crash after approval,No second allocation,
+T103,Failed notification,Retry delivery,
+T104,Extraction version changed,Miss old cache,
+T105,Updated balance,Recheck,
+T106,Same PO across organisations,Isolate,
+T107,Different company policies,Apply correct profile,
+T108,Reviewer authority exceeded,Escalate,
+T109,Self approval,Block under maker-checker,
+T110,Review deadline approaching,Prioritise,
+T111,Available discount,Show potential saving,
+T112,Expired discount,Mark expired,
+T113,Correction feedback,Keep original and corrected fields,
+T114,Model regression,Do not promote,
+T115,Read-only simulation,No ledger mutations,test_simulate
+T116,Sensitive traces,Redact,
