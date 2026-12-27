@@ -6,15 +6,15 @@ Read this section first, then [AGENTS.md](../AGENTS.md), [the audit](AUDIT.md), 
 
 ### Find the correct code
 
-- Repository [f20230170-sys/proofline](https://github.com/f20230170-sys/proofline). At handoff, [PR #1](https://github.com/f20230170-sys/proofline/pull/1) was open and draft on `feature/ledger-guardrails`. Tested offline gate: [f2eb6654](https://github.com/f20230170-sys/proofline/commit/f2eb66544aab177291b8219716831a7f5f38f312). Check the current remote head, including this documentation-only child. Never assume the old main is up to date.
+- Repository [f20230170-sys/proofline](https://github.com/f20230170-sys/proofline). At handoff, [PR #1](https://github.com/f20230170-sys/proofline/pull/1) was open and draft on `feature/ledger-guardrails`. Verified T116 [code](https://github.com/f20230170-sys/proofline/commit/10e03d96b258daee220d791ea3fd8749d45d58ea). Tested offline gate: [f2eb6654](https://github.com/f20230170-sys/proofline/commit/f2eb66544aab177291b8219716831a7f5f38f312). Check the current remote head, including this documentation-only child. Never assume the old main is up to date.
 - Check the PR state and latest SHA on GitHub first. While open, use its current head. If merged, start from updated main. Preserve uncommitted changes and never reset a user's working tree. When a connector is the only access, fetch files at the resolved SHA. Do not assume a previous chat's temporary directories still exist.
-- Latest local verification: **256 passing tests on SQLite and 256 on disposable PostgreSQL**. The plan has **115/116 passed, T116 partial, zero planned**. This is scenario coverage, not a completion percentage. See the first dated entry below for commands, scope and timing.
+- Latest local verification: **269 passes on SQLite and 269 on disposable PostgreSQL**. **116/116 scenarios passed** in both XML reports. This is not a percentage of total architecture delivery. See the first dated entry for verification and limitations.
 - Offline checks: 16/16 familiar demos and, separately, [14/14 new synthetic decisions](EVALUATION.md), 131/132 critical cells, 0/8 false approvals. The new split is now a regression suite. No live provider or generalisation claim. New Mac verification is pending.
 - The user has a short deadline and wants the full architecture. Prefer working vertical changes, tests, concise updates and a runnable demo after each milestone. Continue unblocked tasks if an integration is unavailable. Do not invent benchmark numbers, silently remove requirements or claim that mocks prove production behaviour.
 
 ### Unfamiliar PDFs — implemented; see verification entry below
 
-T005, T006, T026 and T100 now have regression coverage. T031, T032 and T043 are implemented in the next dated increment. T082 and T083 are verified with offline doubles. T085 now has real isolated process recovery evidence. T010, T087 and T094 now have local attachment and browser evidence. T098 and T110–112 now have offline evidence on both databases and in the queue. T114 now blocks an offline reader regression. **Next: T116** (trace privacy and provider payload minimisation). Continue reconciliation and outstanding controls as well. For extraction regressions: Inspect `extract.py` (read_pdf, source_holds, cache_key, extract), `page_reader.py`, `invoice_layout.py`, `evidence.py`, `rules.py`, `app.py`, `generate.py`, `tests/test_intake.py` and `tests/test_evidence.py`. Write failing tests first. Build new synthetic PDFs with independent layouts and known labels. Avoid branching on filenames, fixture IDs or vendor-specific totals. Keep an untouched evaluation split separate from development fixtures.
+T005, T006, T026 and T100 now have regression coverage. T031, T032 and T043 are implemented in the next dated increment. T082 and T083 are verified with offline doubles. T085 now has real isolated process recovery evidence. T010, T087 and T094 now have local attachment and browser evidence. T098 and T110–112 now have offline evidence on both databases and in the queue. T114 now blocks an offline reader regression. T116 is verified [offline](PRIVACY.md). **Next: opening-balance reconciliation.** Continue reconciliation and outstanding controls as well. For extraction regressions: Inspect `extract.py` (read_pdf, source_holds, cache_key, extract), `page_reader.py`, `invoice_layout.py`, `evidence.py`, `rules.py`, `app.py`, `generate.py`, `tests/test_intake.py` and `tests/test_evidence.py`. Write failing tests first. Build new synthetic PDFs with independent layouts and known labels. Avoid branching on filenames, fixture IDs or vendor-specific totals. Keep an untouched evaluation split separate from development fixtures.
 
 | ID | Acceptance evidence |
 | --- | --- |
@@ -25,9 +25,9 @@ T005, T006, T026 and T100 now have regression coverage. T031, T032 and T043 are 
 
 For all four, retain source page, raw text, extraction route, warnings and available coordinates. Increment extraction cache version when semantics change. A fallback may resolve an OCR reading but must never clear a conflicting financial or bank-change hold. Verify the reviewer sees the cause and the ledger remains unchanged on failure.
 
-### Remaining work queue — acceptance checks
+### Scenario matrix — local acceptance evidence
 
-Complete batches in order where practical. Keep a scenario partial if any material behaviour remains unverified. T114 is exercised locally. T116 is the only partial row; no planned rows remain. T010/T087/T094 cover the local boundary, not mailbox deployment.
+Complete batches in order where practical. Keep a scenario partial if any material behaviour remains unverified. T114 is exercised locally. T116 now passes offline; no partial or planned rows remain. T010/T087/T094 cover the local boundary, not mailbox deployment.
 
 | Batch | ID | Acceptance evidence |
 | --- | --- | --- |
@@ -45,7 +45,7 @@ Complete batches in order where practical. Keep a scenario partial if any materi
 | Operations (verified locally) | T111 | Passed: Verified printed terms, gross basis, Decimal rounding by currency, expiry-inclusive estimates and isolated workspace totals. |
 | Operations (verified locally) | T112 | Passed: First expired second, malformed and conflicted terms, zero active totals on expiry, review resolution and no ledger or event drift. |
 | Evaluation (offline) | T114 | Passed: independent labels, pinned inputs and controls, 14 new PDFs through the real worker. One lost correct cell, an inappropriate approval or a degraded reader blocks promotion. See [metrics and limits](EVALUATION.md). Provider arms not run. |
-| Privacy | T116 | Inject synthetic canaries into PDF text, notes, headers, model failures and identifiers. Check exported logs, traces, provider payload minimisation and error messages. Preserve authorised internal evidence separately. |
+| Privacy (verified locally) | T116 | Passed: synthetic markers, captured application logs and SDK request, provider projections and notification replay. Detailed reviewer evidence retained. See [limits](PRIVACY.md). |
 
 ### Work beyond the 116 scenarios
 
@@ -62,6 +62,7 @@ Use Python 3.12, Node 24 and Tesseract English. Follow README setup. From the re
 ```bash
 unset OPENAI_API_KEY TYPESAFE_API_KEY EMBEDDINGS NOTIFY_URL EXTERNAL_WORKER
 unset WORKSPACE_KEY MANAGER_KEY PROOFLINE_ACCESS_FILE TEST_DATABASE_URL DATABASE_URL
+unset LANGSMITH_API_KEY LANGCHAIN_API_KEY PROOFLINE_SAFE_TRACING
 export LANGSMITH_TRACING=false LANGCHAIN_TRACING_V2=false
 python -m pip install -r requirements-dev.txt
 python -m pytest -q --junitxml=/tmp/proof-sql.xml
@@ -85,6 +86,29 @@ After each working increment, update docs/test-plan.csv with real fixture names,
 
 ---
 
+## 2026-12-28 — Support diagnostics without invoice contents (T116)
+
+[Tested implementation](https://github.com/f20230170-sys/proofline/commit/10e03d96b258daee220d791ea3fd8749d45d58ea). PR #1 open and draft on the same branch at verification. Code and scenario evidence precede this documentation-only handoff. Local execution is separate from hosted CI.
+
+- **Business case.** A support engineer needs to know which checks failed, not the supplier bank memo or reviewer identity. Read the reduced `/trace` body. For amounts, attributions and recorded allocations use private `/evidence` instead. This changes the old trace contract. Job detail still holds the full notes. Both projections share existing workspace checks; no separate help-desk role.
+- **Boundary.** Block inherited graph tracing. Export only opt-in summaries of the processing commit, not a later human decision. A sink failure cannot reverse a posting. Return fixed request/worker errors and suppress diagnostic URLs. Reduce queued and replayed notifications to status and event ID. OCR stays local; restrict paid reader inputs to selected labelled scalar facts and matching input to per-request product token aliases. No financial rule changes. [Projection details, adapter trade-offs and limits](PRIVACY.md).
+- **Test-first findings.** The original paths exposed invoice evidence, decoder details and exception metadata. New tests pair canary exclusions with retained source and review evidence, including requests rejected before processing. A retry test expected a driver exception to escape; it now checks a generic 500 **and** reuses the first committed receipt. A race test distinguishes the just-committed worker result from a later reviewer action. The grading fixture captures the installed SDK request before transport, not a live destination.
+- **Local verification.** Python 3.12. 13 focused privacy tests. **269 passed on SQLite, 269 passed on isolated PostgreSQL**, no skips and one pytest plugin deprecation warning each. Both XML reports checked against all **116 passed** plan rows. Ruff lint and changed-file format, diff check, TypeScript/Vite production build, Chromium demo and two-company Playwright flows passed. System Chromium launcher had no binary and the Playwright download failed; both flows used a temporary Chromium 149 shell from the npm package, not a new app dependency.
+- **Financial regression.** Original synthetic cases: 16/16 expected, 0/9 false approvals. Separate T114 local reader passed cold and warm; 14/14 decisions, 6/6 eligible approvals, 0/8 false approvals, 131/132 fields. The dropped-total negative control was blocked (exit 1). These are offline regression sets, not model performance estimates.
+- **Limits.** The matrix now has evidence for every row; this is not architecture completion. No live tracing, paid AI, email, Compose, hosted run or fresh Mac check claimed. No tests of remote log retention or gateways. Keep visual fallback on the backlog until crops can be independently minimised and verified. No change to authority, allocation logic, rule versions or T114 labels.
+
+Reproduce with the verification loop above, Pytest XML for both engines and:
+
+```bash
+python -m pytest -q tests/test_privacy.py tests/test_batch.py
+python benchmark.py
+python -m evaluation
+python -m evaluation --candidate drop-total  # expect 1
+ruff check *.py migrations tests evaluation
+(cd web && npm run build)
+```
+
+**Next: reconcile the ledger before switching balance reads.** Compare opening quantities and net spend with recorded prior use, posted allocations and current remaining capacity per workspace, PO and SKU. Use decimal arithmetic and test both fresh and legacy databases twice, including drift and repeated upgrades. Prove detection is read-only before any repair or switch. Do not silently rewrite balances or change pinned regression outcomes. Continue the rest of the architecture queue above.
 
 ## 2026-12-27 — Holdout and offline promotion decision (T114)
 

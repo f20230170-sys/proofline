@@ -35,8 +35,8 @@ a claim of failure. No part of the target is dropped.
 | Durability and recovery | SQLAlchemy transactions, database jobs/cache/outbox, stale-attempt fence, manual retry for technical errors, recorded event cursor, locked recheck and rollback. Outbox retries retain the event ID. T085 covers a real process outage. The best-effort decision counter runs outside both posting transactions. | Current jobs and procurement are JSON in SQL, PDFs are blobs. Alembic scopes legacy rows, members and numeric allocations. Normalise the remaining line, field, policy and task bodies. Independently reconcile opening balances and enforce journal immutability. Replace coarse writer and ordered register locks with fine-grained line locks. Add persistent graph interrupts/checkpoints, worker liveness, retry budgets and backoff. Extend local process tests to failover and lost commit acknowledgements. Delivery is at-least-once, not exactly-once. |
 | AI and retrieval | Template + Tesseract; optional schema-validated adapters; candidate ranking and local policy advice. Cache keys include extractor configuration. T082–T083: source checks before escalation, protected PDF readings, bounded PO choices and visible reasons. Offline doubles cover gaps, conflicts, timeout, malformed output and agreeing on the wrong SKU. | Verify current provider contracts before live use. Unknown layouts, strict source grounding, redaction, calibration on new vendors, calibrated vendor filters, pgvector and advisory matching remain incomplete or unverified. Versioned policy/contract ingestion, access filtering, dated citations and retrieval evaluation remain open. No model may authorise an allocation. |
 | API, access and operator UI | Eight React views, PDF previews, evidence, events, policy replay, queue, review notes, corrected fields, metrics, scoped documents, events, caches, outbox and per-person correction history. Browser exercised independent review and a company switch. | List/filter/detail and analytics resource contracts, error examples and pagination; identity enrolment, revocation and rotation, finer read permissions, database-enforced scope and tamper-resistant audit. Complete accessible three-pane UI, keyboard and mobile checks and requested component/PDF stack. Demo auth is not production identity. |
-| Operations and analytics | Optional notification adapter. Inactive n8n workflow: resolved attachment mapping and form contract exercised against the local API. Historical amount check, workspace-local supplier frequency, deadline queue, draft clarification, per-currency active estimates, counters and read-only policy replay. | Real n8n import, mailbox trigger and error handling, reminders, daily reports, configurable SLA policies, verified settlement state, feedback dataset, local accounting simulation, exception analytics, privacy-aware tracing and metric aggregation. Never send or execute payments. |
-| Evaluation and delivery | Pytest, Hypothesis, two engines, Chromium, Ruff, production frontend build, local 16-document regression and [T114 offline reader gate](EVALUATION.md). Fourteen separate labelled PDFs, frozen outcomes, cold/warm evidence and a blocked negative control. | T116 trace privacy is partial. Verify hosted CI and Compose, clean install, profiles and demo. No live comparison, spend, calls avoided or representative scan population measured. Separate future projections from observations. |
+| Operations and analytics | Status-only notifications and [T116 support summaries](PRIVACY.md) with an offline SDK capture. Inactive n8n workflow: resolved attachment mapping and form contract exercised against the local API. Historical amount check, workspace-local supplier frequency, deadline queue, draft clarification, per-currency active estimates, counters and read-only policy replay. | Real n8n import, mailbox trigger and error handling, reminders, daily reports, configurable SLA policies, verified settlement state, feedback dataset, local accounting simulation, exception analytics, hosted trace governance and metric aggregation. Never send or execute payments. |
+| Evaluation and delivery | Pytest, Hypothesis, two engines, Chromium, Ruff, production frontend build, local 16-document regression and [T114 offline reader gate](EVALUATION.md). Fourteen separate labelled PDFs, frozen outcomes, cold/warm evidence and a blocked negative control. | T116 passed at offline boundaries only. Hosted tracing, infrastructure logs and retention remain unverified. Verify hosted CI and Compose, clean install, profiles and demo. No live comparison, spend, calls avoided or representative scan population measured. Separate future projections from observations. |
 
 ### Attachment acceptance (T010 / T087 / T094)
 
@@ -49,7 +49,7 @@ a claim of failure. No part of the target is dropped.
 In the optional `--teams` exercise, every API request needs the individual
 `X-Workspace-Key`. The server derives the organisation from that key. The overview
 returns the current user, role and INR gross ceiling, never a key. Document bytes,
-previews, event streams and trace reads check the same scope as invoice detail.
+previews, event streams, evidence and trace reads check the same scope as invoice detail.
 A foreign processing ID behaves like a missing one (404). Global counters and a
 shared notification URL are not exposed in this mode. Each organisation starts
 with a separate 2% policy; the T107 fixture changes only North to 5%.
@@ -68,7 +68,7 @@ with a separate 2% policy; the T107 fixture changes only North to 5%.
    The response is a JSON status string. A missing or stale revision gives 409:
    read the new evidence before resubmitting. 403 means no authority. 422 means
    invalid input; it is not a financial rejection. Inspect `prior_reviews` in
-   the trace to see actor, role, ceiling and policy at decision time.
+   the private evidence view (/evidence) to see actor, role, ceiling and policy at decision time.
 
 The startup directory is a local simulation, not enterprise SSO. Access is
 application-enforced, not database row-level security. Each company shares
@@ -106,7 +106,7 @@ No new schema or external credentials are needed.
 Use only synthetic invoices on loopback. These examples assume keys are unset.
 If shared keys are configured, use the workspace header on API calls and the manager
 header for privileged operations. Do not put credentials in a URL. Interactive schemas
-are at /docs. The original PDF and decision trace contain private business data even
+are at /docs. The original PDF and decision evidence contain private business data even
 when the reviewer note is omitted.
 
 ```bash
@@ -115,7 +115,8 @@ curl -fsS -H 'Idempotency-Key: synthetic:1' -F "file=@samples/01-clean.pdf" "$ap
 # 202 {"id":"..."}; use the returned ID, not the filename.
 id=REPLACE_WITH_ID
 curl -fsS "$api/invoices/$id"
-curl -fsS "$api/invoices/$id/trace"
+curl -fsS "$api/invoices/$id/trace"  # support summary
+curl -fsS "$api/invoices/$id/evidence"  # private finance record
 curl -fsS "$api/invoices/$id/document" -o /tmp/proofline-source.pdf
 curl -N -H 'Last-Event-ID: 1' "$api/invoices/$id/events"
 ```
@@ -123,7 +124,7 @@ curl -N -H 'Last-Event-ID: 1' "$api/invoices/$id/events"
 Use a fresh demo for this sequence: processing 01 again after approval is a
 duplicate, not a new test of the happy path. No idempotency key means a new
 submission. A conflicting payload under an existing key returns 409.
-The trace reads stored checks; it does not authorise or recompute. Older records
+The support trace omits identifiers and explanations. The evidence endpoint reads stored checks; it does not authorise or recompute. Older records
 may lack rule IDs. The original-document response returns the uploaded bytes,
 not a sanitised PDF. Only open trusted synthetic samples.
 
