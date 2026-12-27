@@ -114,7 +114,11 @@ def insights(ex, decision, hist):
     previous = [
         float(num(h["total"]))
         for h in hist
-        if norm(h["name"]) == norm(d["name"])
+        if (
+            h["vendor_key"] == decision["vendor_key"]
+            if h.get("vendor_key") and decision.get("vendor_key")
+            else norm(h["name"]) == norm(d["name"])
+        )
         and h["status"] == "APPROVED"
         and h["currency"] == d["currency"]
     ]
@@ -123,7 +127,7 @@ def insights(ex, decision, hist):
         mad = statistics.median(abs(v - median) for v in previous)
         if abs(float(num(d["total"])) - median) > max(4 * mad, median * 0.5):
             alerts.append("Amount outside historical range")
-    if not d["po"]:
+    if not d["po"] and not any(i.get("po") for i in d.get("items", [])):
         alerts.append("Missing explicit PO")
     if any(
         "duplicate" in c["label"].lower() and not c["ok"] for c in decision["checks"]

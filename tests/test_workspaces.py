@@ -346,3 +346,28 @@ def test_revision_and_duplicate_only_use_five_units(team, store):
         assert c.execute(
             text("select org,job,qty,net from item_allocations")
         ).all() == [("north", ids[0], 5, 5000)]
+
+
+def test_split_uses_only_own_register(team, store):
+    from generate import split_invoice
+
+    with store.begin() as c:
+        c.execute(
+            text("delete from procurement where org='north' and body like '%PO-102%'")
+        )
+    for company, expected in (("north", "REVIEW"), ("south", "APPROVED")):
+        res = team(
+            "maya",
+            "POST",
+            "invoices",
+            company,
+            files={"file": ("split.pdf", split_invoice())},
+        )
+        assert res.status_code == 202
+        app.process(app.claim())
+        job = lookup(team, res.json()["id"], org=company)
+        assert job["status"] == expected
+    with store.begin() as c:
+        assert c.execute(
+            text("select org,po from item_allocations order by po")
+        ).all() == [("south", "PO-101"), ("south", "PO-102")]

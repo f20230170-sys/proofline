@@ -2,9 +2,13 @@
 
 import json
 import os
+import sys
 from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from generate import split_invoice  # noqa: E402
 
 directory = json.loads(Path(os.environ["PROOFLINE_ACCESS_FILE"]).read_text())
 base = os.environ.get("BASE_URL", "http://127.0.0.1:8000")
@@ -68,5 +72,14 @@ with sync_playwright() as pw:
     button("Switch user").click()
     login("maya", "south")
     expect(page.get_by_text("No invoices here yet.", exact=True)).to_be_visible()
+    button("Process invoice").first.click()
+    page.locator('input[type="file"][accept=".pdf"]').set_input_files(
+        {"name": "orders.pdf", "mimeType": "application/pdf", "buffer": split_invoice()}
+    )
+    expect(page.get_by_text("Posted allocations", exact=True)).to_be_visible()
+    for order in ("PO-101", "PO-102"):
+        row = page.locator("p").filter(has_text=order).filter(has_text="Qty 1")
+        expect(row).to_have_count(1)
+        expect(row).to_contain_text("50,000")
     assert not errors, errors
     browser.close()

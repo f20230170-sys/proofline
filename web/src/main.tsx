@@ -472,7 +472,9 @@ function App() {
               )}
             </div>
             <p>
-              Import replaces the register. Locked after the first approval.
+              Import replaces the register. Locked after the first approval. You
+              can add tax_id as the last column. Use text to preserve leading
+              zeros.
             </p>
             <div className="scroll">
               <table>
@@ -496,7 +498,12 @@ function App() {
                       <td>{p.po}</td>
                       <td>
                         {p.vendor}
-                        <small>{p.status}</small>
+                        <small>
+                          {p.status}
+                          {p.tax_id
+                            ? " · Tax ID ending " + p.tax_id.slice(-4)
+                            : ""}
+                        </small>
                       </td>
                       <td>{p.description}</td>
                       <td>
@@ -662,6 +669,11 @@ function Inspect({ id, run, goBack, member }: any) {
   const staff = member.role !== "demo";
   const changed = Boolean(edit || po);
   const overLimit = staff && !r.within_limit;
+  const lineOrders =
+    ex.data?.items?.some((i: any) => i.po) ||
+    Object.keys(ex.sources || {}).some((k) => /^items\.\d+\.po$/.test(k)) ||
+    ex.sources?.po?.raw?.includes(",");
+  const severalOrders = new Set((r.alloc || []).map((a: any) => a.po)).size > 1;
   const held = r.checks.some((c: any) => c.blocking && !c.ok);
   return (
     <>
@@ -683,6 +695,17 @@ function Inspect({ id, run, goBack, member }: any) {
               </p>
             ))}
           </details>
+        )}
+        {r.status === "APPROVED" && severalOrders && (
+          <div>
+            <h3>Posted allocations</h3>
+            {r.alloc.map((a: any) => (
+              <p key={a.po + ":" + a.sku}>
+                <b>{a.po}</b> · {a.sku} · Qty {a.qty} ·{" "}
+                {money(a.net, ex.data.currency)} net
+              </p>
+            ))}
+          </div>
         )}
         {r.alerts?.length > 0 && (
           <p>
@@ -891,11 +914,18 @@ function Inspect({ id, run, goBack, member }: any) {
               supporting documentation so we can complete our checks.
             </p>
           </details>
-          <input
-            placeholder="Confirmed PO (optional)"
-            value={po}
-            onChange={(e) => select(e.target.value)}
-          />
+          {lineOrders ? (
+            <p>
+              Check each line against the original PO references. A single order
+              cannot replace them. No balance changes until every line passes.
+            </p>
+          ) : (
+            <input
+              placeholder="Confirmed PO (optional)"
+              value={po}
+              onChange={(e) => select(e.target.value)}
+            />
+          )}
           <details>
             <summary>Correct extracted fields</summary>
             <textarea

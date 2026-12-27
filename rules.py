@@ -9,6 +9,7 @@ import httpx
 from rapidfuzz.fuzz import token_sort_ratio
 
 from extract import source_holds
+from supplier import resolve, same_supplier
 
 
 def num(x):
@@ -110,12 +111,14 @@ def decide(ex, rows, history, tol, selected="", verified=False, authorised=False
 
     po = selected or d["po"]
     rejected = False
+    supplier = resolve(ex, rows)
 
     def result():
         fails = [c for c in checks if not c["ok"]]
         status = "REJECTED" if rejected else ("REVIEW" if fails else "APPROVED")
         return dict(
             status=status,
+            vendor_key=supplier.vendor_id,
             checks=checks,
             po=po,
             alloc=alloc if status == "APPROVED" else [],
@@ -164,27 +167,33 @@ def decide(ex, rows, history, tol, selected="", verified=False, authorised=False
         num(d["total"]) > 0,
         f"Payable {d['total'] or 'missing'} {d['currency']}".strip(),
     )
-    same = [
-        r
-        for r in rows
-        if norm(r["vendor"]) == norm(d["name"])
-        and (not d["vendor"] or d["vendor"] == r["vendor_id"])
-    ]
     check(
         "Vendor identity",
-        len({r["vendor_id"] for r in same}) == 1 and same[0]["status"] == "Approved"
-        if same
-        else False,
-        "Approved vendor " + same[0]["vendor_id"]
-        if same and same[0]["status"] == "Approved"
-        else "Vendor unknown, conflicting or suspended",
+        supplier.valid,
+        (
+            "Approved vendor " + supplier.vendor_id
+            if supplier.valid
+            else supplier.reason or "Supplier identifiers disagree"
+        ),
     )
-    if not same:
+    if not any(h.get("rule") == "R06" for h in holds):
+        check(
+            "Supplier identifiers",
+            supplier.valid,
+            supplier.conflict or supplier.reason,
+            blocking=bool(supplier.conflict),
+        )
+    if not supplier.valid:
         return result()
+    same = [r for r in rows if r["vendor_id"] == supplier.vendor_id]
+
+    def same_account(h):
+        return same_supplier(h, supplier.vendor_id, same[0]["vendor"])
+
     past = [
         h
         for h in history
-        if norm(h["name"]) == norm(d["name"])
+        if same_account(h)
         and norm(h["number"]) == norm(d["number"])
         and norm(d["number"])
     ]
@@ -224,7 +233,7 @@ def decide(ex, rows, history, tol, selected="", verified=False, authorised=False
         h
         for h in history
         if h["status"] == "APPROVED"
-        and norm(h["name"]) == norm(d["name"])
+        and same_account(h)
         and h["date"] == d["date"]
         and h["currency"] == d["currency"]
         and num(h["total"]) == num(d["total"])
@@ -239,41 +248,131 @@ def decide(ex, rows, history, tol, selected="", verified=False, authorised=False
         )
     items = d["items"]
     check("Item detail", items, "Item rows: " + str(len(items)))
-    if not po:
-        possible = {
-            r["po"]
-            for r in same
-            if r["currency"] == d["currency"]
-            and r["po_status"] == "Open"
-            and num(r["qty_left"]) > 0
-        }
-        hits = [
-            k
-            for k in possible
-            if items
-            and all(any(eligible(i, r) for r in same if r["po"] == k) for i in items)
-        ]
-        if len(hits) == 1:
-            po = hits[0]
-    lines = [r for r in same if r["po"] == po]
-    check(
-        "Purchase order",
-        lines and lines[0]["po_status"] == "Open",
-        ("Reviewer selected " if selected else "Explicit " if d["po"] else "Inferred ")
-        + po
-        if lines and lines[0]["po_status"] == "Open"
-        else "No unique open PO for this vendor",
-    )
-    if not lines:
+    # Any explicit per-line reference disables single-order inference. A
+    # register with enough money is not evidence of where a line belongs.
+    sources = ex.get("sources", {})
+    source_header = sources.get("po", {}).get("raw", "")
+    source_refs = {
+        k: v["raw"]
+        for k, v in sources.items()
+        if k.startswith("items.") and k.endswith(".po")
+    }
+    split = bool(source_refs) or any(i.get("po") for i in items)
+    # A recheck must not reassign a printed line or collapse a header list
+    # to a single PO. Read the PDF evidence, not just the edited JSON.
+    if split or "," in source_header or "," in po:
+        unchanged = (
+            len(items) == len(source_refs) > 0
+            and source_header == d["po"]
+            and all(
+                source_refs.get(f"items.{n}.po") == line.get("po")
+                for n, line in enumerate(items)
+            )
+        )
+        if not unchanged:
+            check(
+                "Purchase order",
+                False,
+                "Cannot replace source PO references • request a consistent invoice",
+                source="PDF",
+                blocking=True,
+            )
+            return result()
+    if split:
+        refs = [i.get("po", "").strip() for i in items]
+        if not refs or not all(refs):
+            check(
+                "Purchase order",
+                False,
+                "Each invoice line needs one explicit PO reference",
+                blocking=True,
+            )
+            return result()
+        keys = sorted(set(refs))
+        po = ", ".join(keys)
+        declared = [s.strip() for s in d["po"].split(",")] if d["po"] else []
+        if (declared and sorted(declared) != keys) or (selected and selected != po):
+            check(
+                "Purchase order",
+                False,
+                "Conflicting header and line PO references • check the original",
+                blocking=True,
+            )
+            return result()
+    else:
+        if not po:
+            possible = {
+                r["po"]
+                for r in same
+                if r["currency"] == d["currency"]
+                and r["po_status"] == "Open"
+                and num(r["qty_left"]) > 0
+            }
+            hits = [
+                k
+                for k in possible
+                if items
+                and all(
+                    any(eligible(i, r) for r in same if r["po"] == k) for i in items
+                )
+            ]
+            if len(hits) == 1:
+                po = hits[0]
+        keys = [po]
+        refs = [po] * len(items)
+    by_po = {key: [] for key in keys}
+    for r in rows:
+        if r["po"] in by_po:
+            by_po[r["po"]].append(r)
+    all_linked = True
+    for order, lines in by_po.items():
+        if not lines:
+            check(
+                "Purchase order",
+                False,
+                f"{order or 'Missing'} • no unique PO for this supplier",
+                po=order,
+            )
+            continue
+        first = lines[0]
+        how = (
+            "Line reference"
+            if split
+            else "Reviewer selected"
+            if selected
+            else "Explicit"
+            if d["po"]
+            else "Inferred"
+        )
+        check("Purchase order", True, f"{how} {order}", po=order)
+        check(
+            "PO status",
+            first["po_status"] == "Open",
+            f"{order} • {first['po_status']}",
+            po=order,
+        )
+        belongs = first["vendor_id"] == supplier.vendor_id
+        all_linked &= belongs
+        check(
+            "Order supplier",
+            belongs,
+            f"{order} • vendor {supplier.vendor_id}"
+            if belongs
+            else f"{order} • supplier mismatch",
+            po=order,
+        )
+        check(
+            "Currency",
+            d["currency"] == first["currency"] and d["currency"] != "",
+            f"{order} • {d['currency'] or 'Missing'} vs {first['currency']}",
+            po=order,
+        )
+    if not all_linked or not all(by_po.values()):
         return result()
-    check(
-        "Currency",
-        d["currency"] == lines[0]["currency"] and d["currency"] != "",
-        f"{d['currency'] or 'Missing'} vs {lines[0]['currency']}",
-    )
     used = set()
     subtotal = D(0)
-    for i in items:
+    for order, i in zip(refs, items, strict=True):
+        lines = by_po[order]
         q, price, n = map(num, [i["qty"], i["price"], i["net"]])
         subtotal += n
         check(
@@ -295,7 +394,9 @@ def decide(ex, rows, history, tol, selected="", verified=False, authorised=False
         check(
             "Product identity",
             valid,
-            i["description"]
+            order
+            + " / "
+            + i["description"]
             + " • "
             + (
                 "components verified"
@@ -317,28 +418,31 @@ def decide(ex, rows, history, tol, selected="", verified=False, authorised=False
         )
         for r in matches:
             key = r["sku"]
+            ref = (order, key)
             amount = n if not bundle else q * num(r["price"])
             check(
                 "Available quantity",
-                key not in used and q <= num(r["qty_left"]),
-                f"{key} • {q} requested / {r['qty_left']} left",
+                ref not in used and q <= num(r["qty_left"]),
+                f"{order} / {key} • {q} requested / {r['qty_left']} left",
                 actual=str(q),
                 expected=r["qty_left"],
                 units="units",
                 sku=key,
+                po=order,
             )
             available = num(r["net_left"])
             check(
                 "Remaining line balance",
                 0 < amount <= available,
-                f"{po} / {key} • {amount} requested / {available} available • projected {available - amount}",
+                f"{order} / {key} • {amount} requested / {available} available • projected {available - amount}",
                 actual=str(amount),
                 expected=str(available),
                 units=d["currency"],
                 sku=key,
+                po=order,
             )
-            used.add(key)
-            alloc.append(dict(po=po, sku=key, qty=str(q), net=str(amount)))
+            used.add(ref)
+            alloc.append(dict(po=order, sku=key, qty=str(q), net=str(amount)))
     rate = num(d["inclusive"] or d["rate"])
     gross = num(d["total"])
     inc = bool(d["inclusive"])
@@ -372,15 +476,20 @@ def decide(ex, rows, history, tol, selected="", verified=False, authorised=False
         allocated == net,
         f"Allocated {allocated} vs invoice net {net}",
     )
-    left = sum(num(r["net_left"]) for r in lines)
-    check(
-        "Remaining PO balance",
-        0 < net <= left,
-        f"{net} requested / {left} available • projected {left - net}",
-        actual=str(net),
-        expected=str(left),
-        units=d["currency"],
-    )
+    # Reconcile each header independently. Never borrow a surplus from a
+    # different order. Invoice-wide tax, duplicates and authority stay global.
+    for order, lines in by_po.items():
+        requested = sum((num(a["net"]) for a in alloc if a["po"] == order), D(0))
+        left = sum(num(r["net_left"]) for r in lines)
+        check(
+            "Remaining PO balance",
+            0 < requested <= left,
+            f"{order} • {requested} requested / {left} available • projected {left - requested}",
+            actual=str(requested),
+            expected=str(left),
+            units=d["currency"],
+            po=order,
+        )
     if gross >= 1000000:
         check(
             "Approval authority",

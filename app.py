@@ -29,6 +29,7 @@ from generate import header, root
 from intelligence import insights, rank
 from rules import decide, num, suggest
 from storage import migrate, provision
+from supplier import resolve, tax_token
 
 base = Path(__file__).parent
 db = create_engine(
@@ -108,13 +109,13 @@ def settings(c):
     )
 
 
-def lines(c):
-    return [
-        json.loads(i)
-        for i in sql(
-            c, "select body from procurement where org=:org order by ref"
-        ).scalars()
-    ]
+def lines(c, *, posting=False):
+    # ref is stable between imports. Take tenant row locks in exactly the
+    # same order for every writer, not in the order supplied by the PDF.
+    query = "select body from procurement where org=:org order by ref"
+    if posting and pg:
+        query += " for update"
+    return [json.loads(i) for i in sql(c, query).scalars()]
 
 
 def jobs(c):
@@ -126,21 +127,34 @@ def jobs(c):
     ]
 
 
-def register(c, records):
+def register(c, records, columns=None):
+    columns = header if columns is None else columns
+    if columns not in (header, [*header, "tax_id"]):
+        raise ValueError("Use the sample header, optionally followed by tax_id")
+    tax_owners = {}
     parsed = []
     seen = set()
     vendors = {}
     orders = {}
     existing = lines(c)
     for row in records:
-        if len(row) != len(header):
+        if len(row) != len(columns):
             raise ValueError("Incorrect column count")
-        d = dict(zip(header, [str(x).strip() if x is not None else "" for x in row]))
-        if not all(d.values()):
+        d = dict(zip(columns, [str(x).strip() if x is not None else "" for x in row]))
+        if not all(d[col] for col in header):
             raise ValueError("Missing values")
         key = (d["po"], d["sku"])
         link = (d["vendor_id"], d["currency"], d["po_status"])
-        vendor = (d["vendor"], d["status"])
+        tax = d.get("tax_id", "")
+        if tax:
+            if not isinstance(row[-1], str) or not tax_token(tax):
+                raise ValueError(
+                    "Use a text tax ID with letters or digits and optional hyphens"
+                )
+            tax = d["tax_id"] = tax_token(tax)
+            if tax_owners.setdefault(tax, d["vendor_id"]) != d["vendor_id"]:
+                raise ValueError("One tax ID cannot identify different vendors")
+        vendor = (d["vendor"], d["status"], tax)
         if (
             key in seen
             or orders.setdefault(d["po"], link) != link
@@ -342,15 +356,19 @@ def match(s):
     ex = s["ex"]
     d = ex["data"]
     with db.begin() as c:
+        register_rows = lines(c)
+        identity = resolve(ex, register_rows)
         opts = [
             p
-            for p in lines(c)
-            if p["vendor_id"] == d["vendor"]
+            for p in register_rows
+            if identity.valid
+            and p["vendor_id"] == identity.vendor_id
             and p["currency"] == d["currency"]
             and p["po_status"] == "Open"
             and num(p["qty_left"]) > 0
         ]
-    if not d["po"]:
+    named_order = d["po"] or any(item.get("po") for item in d["items"])
+    if not named_order and identity.valid:
         ex["candidates"] = suggest(d, opts, ex["calls"])
         try:
             with db.begin() as c:
@@ -360,7 +378,14 @@ def match(s):
     with db.begin() as c:
         lock(c)
         r = owned(c, s)
-        trace(r, "PO lookup" if d["po"] else "Ranked open purchase orders")
+        trace(
+            r,
+            "Supplier unresolved • skipped PO suggestions"
+            if not identity.valid
+            else "PO lookup"
+            if named_order
+            else "Ranked open purchase orders",
+        )
         put(c, r)
     return {"ex": ex}
 
@@ -383,11 +408,11 @@ def record_action(c, r):
 
 
 def final(c, r, ex, action=None):
-    records = lines(c)
+    records = lines(c, posting=True)
     cfg = settings(c)
     past = jobs(c)
     hist = [
-        dict(h["ex"]["data"], status=h["status"])
+        dict(h["ex"]["data"], status=h["status"], vendor_key=h.get("vendor_key"))
         for h in past
         if h["id"] != r["id"] and h["status"] in ["APPROVED", "REVIEW", "REJECTED"]
     ]
@@ -455,7 +480,7 @@ def final(c, r, ex, action=None):
         r["alloc"] = []
     else:
         posted = 0
-        for a in r["alloc"]:
+        for a in sorted(r["alloc"], key=lambda line: (line["po"], line["sku"])):
             for j, p in enumerate(records):
                 if (p["sku"], p["po"]) == (a["sku"], a["po"]):
                     new = dict(
@@ -933,17 +958,15 @@ def import_sheet(file: UploadFile, x_manager_key: str = Header("")):
         records = (
             list(
                 load_workbook(
-                    io.BytesIO(data), read_only=True, data_only=True
+                    io.BytesIO(data), read_only=True, data_only=False
                 ).active.values
             )
             if file.filename.endswith(".xlsx")
             else list(csv.reader(io.StringIO(data.decode("utf-8-sig"))))
         )
-        if list(records[0]) != header:
-            raise ValueError("Use the sample header")
         with db.begin() as c:
             lock(c)
-            register(c, records[1:])
+            register(c, records[1:], list(records[0]))
         return len(records) - 1
     except ValueError as e:
         raise HTTPException(422, str(e))

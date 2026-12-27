@@ -29,8 +29,8 @@ T027,Document instructions,Ignore as commands,Instruction-like PDF text,Passed,t
 T028,Approved supplier,Continue,01 approved register entry,Passed,tests/test_evidence.py::test_proof[T001]
 T029,Unknown supplier,Review,Unknown name and ID,Passed,tests/test_controls.py::test_unregistered_vendor
 T030,Suspended supplier,Block,Suspended supplier row,Passed,tests/test_controls.py::test_suspended_vendor
-T031,Abbreviated supplier,Require supporting identity,Planned: abbreviated supplier,Planned,
-T032,Vendor tax ID conflict,Review,Planned: vendor tax id conflict,Planned,
+T031,Abbreviated supplier,Require supporting identity,Synthetic short name with valid or missing code and duplicate replay,Passed,tests/test_procurement.py::test_vendor_abbreviation
+T032,Vendor tax ID conflict,Review,Synthetic tax conflict and attempted reviewer overwrite,Passed,tests/test_procurement.py::test_tax_conflict[xlsx]
 T033,Explicit order,Exact lookup,01 explicit PO,Passed,tests/test_evidence.py::test_proof[T001]
 T034,Unknown order,Review,01 unregistered PO,Passed,tests/test_document.py::test_field[po-PO-777]
 T035,Unique implied order,Verify relevant product,03 unique model,Passed,tests/test_core.py::test_match
@@ -41,7 +41,7 @@ T039,Cancelled order,Block,Cancelled PO,Passed,tests/test_intake.py::test_order_
 T040,Wrong currency,Review,01 USD vs INR register,Passed,tests/test_document.py::test_field[currency-USD]
 T041,Different model number,No match,01 different notebook model,Passed,tests/test_evidence.py::test_hold_item[T041]
 T042,Notebook and laptop,Normalise equivalence,01 notebook renamed laptop,Passed,tests/test_evidence.py::test_proof[T042]
-T043,Multiple purchase orders,Allocate correctly or review,Planned: multiple purchase orders,Planned,
+T043,Multiple purchase orders,Allocate correctly or review,Two PO lines in reverse order then duplicate resubmission,Passed,tests/test_procurement.py::test_multi_po_atomic
 T044,Exact price and quantity,Approve if eligible,01 six units at 50000,Passed,tests/test_evidence.py::test_proof[T044]
 T045,1.99 percent,Pass price,07 price 1019.90 vs 1000,Passed,tests/test_core.py::test_boundary[1019.9]
 T046,2 percent,Pass inclusive limit,07 price 1020 vs 1000,Passed,tests/test_core.py::test_boundary[1020]

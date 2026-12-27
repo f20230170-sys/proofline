@@ -14,6 +14,12 @@ PLAIN = re.compile(r"[+-]?[0-9]{1,12}(?:\.[0-9]{1,4})?")
 AMOUNTS = {"subtotal", "total", "tax", "price", "net", "qty"}
 ALIASES = {
     "supplier id": "vendor",
+    "vendor tax id": "tax_id",
+    "supplier tax id": "tax_id",
+    "tax id": "tax_id",
+    "gstin": "tax_id",
+    "vendor gstin": "tax_id",
+    "supplier gstin": "tax_id",
     "supplier": "name",
     "invoice reference": "number",
     "invoice number": "number",
@@ -29,6 +35,9 @@ ALIASES = {
     "invoice total": "total",
 }
 COLUMNS = {
+    "po": "po",
+    "purchase order": "po",
+    "po number": "po",
     "sku": "sku",
     "product code": "sku",
     "description": "description",
@@ -90,7 +99,8 @@ def layout(pages, labels):
             norm = label.strip().casefold()
             key = lookup.get(norm) or ALIASES.get(norm)
             if sep and key:
-                varied |= norm not in lookup
+                # These are recognised identity labels, not an inferred new layout.
+                varied |= norm not in lookup and key != "tax_id"
                 raw = value.strip()
                 if key in seen and sources.get(key, {}).get("raw", "") != raw:
                     issues.append("Conflicting " + labels[key])
@@ -116,19 +126,24 @@ def layout(pages, labels):
                 if norm != "item" and len(set(header) - {None}) >= 2:
                     columns = (
                         header
-                        if len(header) == 5 and set(header) == set(USUAL)
+                        if len(header) == len(set(header))
+                        and set(header) in (set(USUAL), {*USUAL, "po"})
                         else None
                     )
                     table = True
                     if not columns:
                         issues.append("Unrecognised item columns; verify layout")
-                    varied |= columns != USUAL
+                    varied |= columns not in (USUAL, ["po", *USUAL])
                     continue
             prefix = sep and norm == "item"
             if not prefix and "|" not in line:
                 continue
             cells = list(_cells(line, line.find(":") + 1 if prefix else 0))
-            if not columns or len(cells) != 5 or line.count("|") != 4:
+            if (
+                not columns
+                or len(cells) != len(columns)
+                or line.count("|") != len(columns) - 1
+            ):
                 issues.append("Unreadable item or missing column labels")
                 continue
             varied |= not prefix

@@ -70,6 +70,28 @@ After switching branches, rebuild the UI even if an older web/dist exists:
 `(cd web && npm ci && npm run build)`. Then run `bash run.sh --demo`.
 No database reset is required. Keep the newly printed path for this session.
 
+## Two purchase orders on one invoice (optional, offline)
+
+Use a **fresh demo** without processing sample 01: it consumes the last units on one of the orders.
+In a second terminal at the repository root:
+
+~~~bash
+.venv/bin/python -c 'from generate import procurement_demo; print(procurement_demo())'
+open .demo/procurement
+~~~
+
+1. In **Procurement**, import **register.csv** before the first approval. It adds a synthetic tax identifier. Standard CSV and XLSX files still work.
+2. Upload **conflict.pdf** through **Process invoice**. The short name and vendor code suggest one supplier but the tax ID disagrees. Compare R06 with the original. Expect **Review**, no change to either balance. Editing the ID cannot clear the source conflict.
+3. Upload **split.pdf**. The supplier identifiers agree and each item references a different purchase order. Expect **Approved** with two posted allocations of ₹50,000 net each (₹1,00,000 net, ₹18,000 tax, ₹1,18,000 gross). PO-101 goes from 6 units to 5 and PO-102 from 10 to 9. Upload it again: no second debit.
+
+The generator replaces only these three files in the ignored demo directory. It does not import them, contact a service or change the 16 benchmark inputs. Approval never sends a payment.
+
+### Supported register and invoice fields
+
+- Optionally append a final CSV/XLSX column **tax_id**. Use text (6–32 characters including any internal hyphens; ASCII letters/digits only otherwise); preserve leading zeroes. Case is ignored, hyphens are not. Use one value consistently on all rows for a supplier. Blank means unknown. The same ID cannot belong to two suppliers within one company. This is a comparison to synthetic master data, not government verification.
+- The local reader recognises Vendor tax ID, Supplier tax ID and GSTIN labels. A printed ID that is missing from the register or conflicts with it prevents approval. A unique abbreviation still needs the original vendor code or verified tax ID. Neither an item match nor a model score substitutes for it.
+- Keep the five-column item format for single orders. For several orders, prepend **PO** to the item headings and put one reference at the start of each row. A header may be empty or list the same distinct orders separated by commas. Every PO must be open and match the organisation, approved supplier and currency. No guessing how to divide a line or using another order's surplus. Request a consistent replacement for conflicting references.
+
 ## Alternative Docker path
 
 With Docker Desktop running, execute `docker compose up --build` from this directory. This builds the UI and starts PostgreSQL, FastAPI and an external worker. Open the same local URL. Run `docker compose down` to stop and retain data. For a new Docker ledger use a different Compose project name after stopping the old instance. The Compose definition was prepared but Docker was unavailable in the build environment.

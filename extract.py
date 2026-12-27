@@ -13,6 +13,7 @@ from page_reader import document_pages
 
 
 class Item(BaseModel, extra="forbid"):
+    po: str = ""
     sku: str
     description: str
     qty: str
@@ -22,6 +23,7 @@ class Item(BaseModel, extra="forbid"):
 
 class Invoice(BaseModel, extra="forbid"):
     vendor: str = ""
+    tax_id: str = ""
     name: str = ""
     number: str = ""
     date: str = ""
@@ -39,6 +41,7 @@ class Invoice(BaseModel, extra="forbid"):
 
 fields = dict(
     vendor="Vendor ID",
+    tax_id="Vendor tax ID",
     name="Vendor",
     number="Invoice No",
     date="Invoice Date",
@@ -63,7 +66,7 @@ MODEL_PROMPT = (
     + "\n"
 )
 PREPROCESS_VERSION = "cv-216-eng-tsv-v2"
-TEMPLATE_VERSION = "columns-grouping-v6"
+TEMPLATE_VERSION = "supplier-po-lines-v7"
 
 
 def cache_key(digest: str) -> str:
@@ -171,6 +174,8 @@ def source_holds(text, errors):
         if re.search(pattern, text, re.I)
     ]
     for error in errors:
+        if error == "Conflicting Vendor tax ID":
+            continue  # R06 supplies the specific hold below.
         if error.startswith("Conflicting "):
             holds.append(
                 dict(
@@ -199,6 +204,16 @@ def extract(raw):
     calls = []
     method = "Local template"
     holds = source_holds(text, errors)
+    if "Conflicting Vendor tax ID" in errors or (
+        "tax_id" in sources and not data["tax_id"]
+    ):
+        holds.append(
+            dict(
+                rule="R06",
+                label="Supplier identifiers",
+                detail="Missing or conflicting supplier tax IDs • request a consistent replacement",
+            )
+        )
     errors.extend(h["detail"] for h in holds)
     if len(pages) > 1:
         errors.append("Check all pages and line totals")

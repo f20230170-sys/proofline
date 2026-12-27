@@ -7,7 +7,7 @@ from playwright.sync_api import expect, sync_playwright
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from test_unfamiliar import form, scan  # noqa: E402
 
-from generate import pdf  # noqa: E402
+from generate import pdf, split_invoice  # noqa: E402
 
 with sync_playwright() as pw:
     browser = pw.chromium.launch(
@@ -96,4 +96,18 @@ with sync_playwright() as pw:
                 "button", name="Grand total: 3,54,000.00", exact=False
             ).first.click()
             expect(page.locator("#page-preview")).to_be_visible()
+    page.get_by_role("button", name="Process invoice").first.click()
+    page.locator('input[type="file"][accept=".pdf"]').set_input_files(
+        {
+            "name": "conflict.pdf",
+            "mimeType": "application/pdf",
+            "buffer": split_invoice(no="ORDER-CONFLICT", header_po="PO-101"),
+        }
+    )
+    page.get_by_placeholder("Required justification").fill(
+        "Compare both order references"
+    )
+    expect(page.get_by_text("Check each line against", exact=False)).to_be_visible()
+    expect(page.get_by_placeholder("Confirmed PO (optional)")).to_have_count(0)
+    expect(page.get_by_role("button", name="Verify & recheck")).to_be_disabled()
     browser.close()

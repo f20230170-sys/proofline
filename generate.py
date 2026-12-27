@@ -171,8 +171,12 @@ def pdf(
     day="2026-12-12",
     extra="",
     total=None,
+    vendor_name=None,
+    line_orders=False,
 ):
     vendor = next((r[1] for r in rows if r[0] == v), v)
+    if vendor_name is not None:
+        vendor = vendor_name
     buf = io.BytesIO()
     c = Canvas(buf, pagesize=(595, 842), invariant=1)
     color = "#203f58" if variant else "#145943"
@@ -202,7 +206,8 @@ def pdf(
     line(
         38,
         343,
-        "SKU   /   DESCRIPTION   /   QUANTITY   /   UNIT PRICE   /   NET",
+        ("PO / " if line_orders else "")
+        + "SKU   /   DESCRIPTION   /   QUANTITY   /   UNIT PRICE   /   NET",
         11,
         True,
         color,
@@ -212,7 +217,8 @@ def pdf(
     if revision:
         line(38, 476, "Replaces: " + revision)
     if extra:
-        line(38, 494, extra, 10)
+        for n, note in enumerate(extra.splitlines()):
+            line(38, 494 + n * 14, note, 10)
     tax = round(net * rate / 100, 2)
     vals = (
         [f"Tax inclusive: {rate}%"]
@@ -319,6 +325,45 @@ for i in [1, 2]:
         items=["INK | Print cartridge | 16 | 2500 | 40000"],
         net=40000,
     )
+
+
+def split_invoice(
+    *, header_po="PO-101, PO-102", second="PO-102", qty=1, reverse=False, **kwargs
+):
+    """Two independent order references. Leave the existing benchmark unchanged."""
+    items = [
+        "PO-101 | LAT5440 | Latitude 5440 Notebook | 1 | 50000 | 50000",
+        f"{second} | LAT5430 | Latitude 5430 Notebook | {qty} | 50000 | {qty * 50000}",
+    ]
+    return pdf(
+        po=header_po,
+        items=items[::-1] if reverse else items,
+        net=(1 + qty) * 50000,
+        line_orders=True,
+        **kwargs,
+    )
+
+
+def procurement_demo():
+    """Write only synthetic documents, outside the 16-case regression set."""
+    target = root.parent / ".demo" / "procurement"
+    target.mkdir(parents=True, exist_ok=True)
+    with (target / "register.csv").open("w", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow([*header, "tax_id"])
+        for row in rows:
+            writer.writerow([*row, "SYN-IN-1010" if row[0] == "V001" else ""])
+    for name, code in (("conflict", "SYN-IN-7777"), ("split", "SYN-IN-1010")):
+        (target / (name + ".pdf")).write_bytes(
+            split_invoice(
+                no="DEMO-" + name.upper(),
+                vendor_name="Dell Tech",
+                extra="Vendor tax ID: " + code,
+            )
+        )
+    return target
+
+
 if __name__ == "__main__":
     with (root / "procurement.csv").open("w") as f:
         csv.writer(f).writerows([header] + rows)
