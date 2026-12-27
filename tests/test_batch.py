@@ -277,8 +277,9 @@ def test_retry_after_partial_commit(client, monkeypatch):
     files = [("invoice.pdf", raw(1)), ("invoice.pdf", raw(7))]
     with monkeypatch.context() as m:
         m.setattr(app, "sql", interrupt)
-        with pytest.raises(TimeoutError):
-            batch(client, files)
+        # The interrupted request fails closed, but never reveals driver text.
+        failure = batch(client, files)
+        assert failure.status_code == 500 and "simulated outage" not in failure.text
     (accepted,) = app.overview()["jobs"]
     first, second = batch(client, files).json()["results"]
     assert first["id"] == accepted["id"] and first["receipt"] == "REUSED"

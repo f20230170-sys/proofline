@@ -73,16 +73,16 @@ def test_decision_evidence(store, monkeypatch):
         job = process(1)
         before = ledger(store)
         path = "/api/v1/invoices/" + job["id"]
-        for endpoint in ("document", "trace"):
+        for endpoint in ("document", "trace", "evidence"):
             assert http.get(f"{path}/{endpoint}").status_code == 401
         http.headers.update({"X-Workspace-Key": "fixture"})
-        for endpoint in ("document", "trace"):
+        for endpoint in ("document", "trace", "evidence"):
             assert http.get(f"/api/v1/invoices/unknown/{endpoint}").status_code == 404
         doc = http.get(path + "/document")
         assert doc.content == raw(1)
         assert doc.headers["content-type"] == "application/pdf"
         assert "no-store" in doc.headers["cache-control"]
-        trace = http.get(path + "/trace").json()
+        trace = http.get(path + "/evidence").json()
         assert trace["status"] == "APPROVED"
         assert trace["checks"] == job["checks"]
         assert all(
@@ -100,7 +100,7 @@ def test_decision_evidence(store, monkeypatch):
             c.get("rule") == "R23" and float(c["actual"]) == 300000
             for c in trace["checks"]
         )
-        assert http.get(path + "/trace").json() == trace and ledger(store) == before
+        assert http.get(path + "/evidence").json() == trace and ledger(store) == before
 
 
 def test_review_rechecks_changed_balance(store):

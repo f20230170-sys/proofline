@@ -29,6 +29,7 @@ fi
 if [ "$#" -eq 1 ]; then
   # Never use an inherited external database, provider, trace sink or webhook.
   unset PROOFLINE_ACCESS_FILE OPENAI_API_KEY TYPESAFE_API_KEY EMBEDDINGS NOTIFY_URL EXTERNAL_WORKER
+  unset PROOFLINE_SAFE_TRACING
   unset LANGSMITH_TRACING LANGCHAIN_TRACING_V2 LANGSMITH_API_KEY LANGCHAIN_API_KEY
   export LANGSMITH_TRACING=false LANGCHAIN_TRACING_V2=false
   mkdir -p .demo
@@ -43,4 +44,4 @@ if [ "$#" -eq 1 ]; then
   echo "Synthetic demo: fresh ledger at $demo_dir/proofline.db; external integrations disabled."
 fi
 if ! command -v tesseract >/dev/null; then echo "Tesseract missing. Install it to enable OCR."; fi
-exec python -m uvicorn app:app --host 127.0.0.1 --port 8000
+exec python -m uvicorn app:app --no-access-log --host 127.0.0.1 --port 8000

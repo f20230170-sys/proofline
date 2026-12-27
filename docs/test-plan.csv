@@ -114,4 +114,4 @@ T112,Expired discount,Mark expired,First second past local midnight; invalid ter
 T113,Correction feedback,Keep original and corrected fields,07 original and corrected values,Passed,tests/test_intake.py::test_policy_and_correction
 T114,Model regression,Do not promote,Quay-v1 14 labelled invoices; total removed before rules; cold and warm gate,Passed,tests/test_evaluation.py::test_reader_regression_blocks_promotion
 T115,Read-only simulation,No ledger mutations,07 simulation with before/after state,Passed,tests/test_evidence.py::test_simulation_preserves_store
-T116,Sensitive traces,Redact,Reviewer note excluded from trace; no full redaction test,Partial,tests/test_controls.py::test_round_trip_edit_evidence
+T116,Sensitive traces,Redact,Canaries in synthetic PDF notes headers errors and IDs; offline SDK wire capture and retained evidence,Passed,tests/test_privacy.py::test_sensitive_trace_boundaries

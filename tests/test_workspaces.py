@@ -88,7 +88,7 @@ def test_company_isolation(team, store):
             org=org, user="maya", role="maker", limit_inr=0
         )
         assert team("maya", "GET", f"invoices/{i}/document", org).content == raw(1)
-    for suffix in ("", "/document", "/page/1", "/trace", "/events"):
+    for suffix in ("", "/document", "/page/1", "/trace", "/evidence", "/events"):
         assert (
             team("asha", "GET", f"invoices/{one}{suffix}", "south").status_code == 404
         )
@@ -154,7 +154,7 @@ def test_authority(team):
     assert decide(team, "asha", i, "approve").json() == "APPROVED"
     assert balance(team) == (5, 5000)
     assert decide(team, "asha", i, "approve").status_code == 409
-    trace = team("asha", "GET", f"invoices/{i}/trace").json()
+    trace = team("asha", "GET", f"invoices/{i}/evidence").json()
     assert [e["actor"] for e in trace["prior_reviews"]] == ["maya", "asha"]
     assert trace["prior_reviews"][-1]["limit_inr"] == 1000000
     assert balance(team) == (5, 5000)

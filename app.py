@@ -9,22 +9,28 @@ import threading
 import time
 import uuid
 from contextlib import asynccontextmanager, contextmanager
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import NamedTuple, TypedDict
 
 import httpx
 import pymupdf as fitz
 from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, UploadFile
-from fastapi.responses import Response, StreamingResponse
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from langgraph.graph import END, START, StateGraph
+from langsmith import tracing_context
 from openpyxl import load_workbook
 from prometheus_client import Counter, generate_latest
 from sqlalchemy import bindparam, create_engine, event, text
+from starlette.exceptions import HTTPException as StarletteError
 
+import diagnostics
 import intake
 import operations
 from access import LOCAL, authenticate, current, load_directory
+from disclosure import advisory
 from evidence import stamp_checks
 from extract import InvalidDocument, Invoice, cache_key, extract
 from generate import header, root
@@ -35,13 +41,16 @@ from supplier import resolve, tax_token
 
 base = Path(__file__).parent
 db = create_engine(
-    os.getenv("DATABASE_URL", "sqlite:///proofline.db"), pool_pre_ping=True
+    os.getenv("DATABASE_URL", "sqlite:///proofline.db"),
+    pool_pre_ping=True,
+    hide_parameters=True,
 )
 pg = db.dialect.name == "postgresql"
 count = Counter("proofline_results", "Decisions", ["status"])
 
 
 directory = ()
+diagnostics.protect_logs()
 
 
 def org():
@@ -322,6 +331,7 @@ def claim():
 class State(TypedDict):
     id: str
     attempt: int
+    started: datetime
     ex: dict
 
 
@@ -380,7 +390,7 @@ def match(s):
     named_order = d["po"] or any(item.get("po") for item in d["items"])
     routing = ex.setdefault("routing", {})
     if not named_order and identity.valid and not ex.get("errors"):
-        offered = suggest(d, opts, ex["calls"])
+        offered = advisory(suggest, d, opts, ex["calls"])
         ex["candidates"] = [row.copy() for row in offered]
         try:
             with db.begin() as c:
@@ -557,7 +567,7 @@ def final(c, r, ex, action=None):
         c,
         "insert into outbox(id,body,org) values(:i,:b,:org)",
         i=uuid.uuid4().hex,
-        b=json.dumps({k: r[k] for k in ["id", "status", "po", "reason"]}),
+        b=json.dumps({"id": r["id"], "status": r["status"]}),
     )
 
 
@@ -567,7 +577,16 @@ def record_committed_decision(r):
         count.labels(r["status"]).inc()
     except Exception:
         # Observability is best-effort, unlike the decision and transactional outbox.
-        logging.warning("Decision counter unavailable for job %s", r["id"])
+        logging.warning("Decision counter unavailable")
+
+
+def observe(record, started):
+    # Use the commit snapshot. A fresh read could already see a human decision.
+    if os.getenv("PROOFLINE_SAFE_TRACING") == "1":
+        try:
+            diagnostics.emit(record, started)
+        except Exception:
+            logging.warning("Diagnostic summary unavailable")
 
 
 def finish(s):
@@ -576,6 +595,7 @@ def finish(s):
         r = owned(c, s)
         final(c, r, s["ex"])
     record_committed_decision(r)
+    observe(r, s["started"])
     return {}
 
 
@@ -593,9 +613,13 @@ def process(claimed: Claim):
 
 
 def _process(claimed: Claim):
-    state = {"id": claimed.id, "attempt": claimed.attempt}
+    started = datetime.now(timezone.utc)
+    state = {"id": claimed.id, "attempt": claimed.attempt, "started": started}
     try:
-        graph.invoke(state)
+        # A graph input contains internal IDs; its intermediate state contains the PDF.
+        # A parent callback must not inherit any of it, even if shell tracing is on.
+        with tracing_context(enabled=False, parent=False):
+            graph.invoke(state)
     except Superseded:
         return
     except Exception as e:
@@ -605,12 +629,20 @@ def _process(claimed: Claim):
                 r = owned(c, state)
             except Superseded:
                 return
-            logging.error("Processing error %s %s", claimed.id, type(e).__name__)
-            r.update(status="FAILED", reason="Processing failed • " + type(e).__name__)
+            logging.error("Processing error; check worker health")
             if isinstance(e, InvalidDocument):
-                r.update(retryable=False, reason=str(e))
+                r.update(
+                    retryable=False,
+                    reason="Invalid document. Request a readable copy from the supplier.",
+                )
+            else:
+                r.update(
+                    reason="Processing failed. Retry or contact the administrator."
+                )
+            r["status"] = "FAILED"
             trace(r, r["reason"])
             put(c, r)
+        observe(r, started)
 
 
 def dispatch(url):
@@ -626,12 +658,17 @@ def dispatch(url):
             httpx.post(
                 url,
                 headers={"Idempotency-Key": e["id"]},
-                json=dict(json.loads(e["body"]), event_id=e["id"]),
+                json={
+                    "event_id": e["id"],
+                    "status": diagnostics.category(
+                        json.loads(e["body"]).get("status"), diagnostics.STATES
+                    ),
+                },
                 timeout=5,
             ).raise_for_status()
         except httpx.HTTPError:
             # Do not let a single rejected event stop the rest of this batch.
-            logging.warning("Notification pending for event %s", e["id"])
+            logging.warning("Notification pending")
             continue
         with db.begin() as c:
             sql(c, "update outbox set sent=1 where org=:org and id=:i", i=e["id"])
@@ -664,6 +701,38 @@ async def lifespan(app):
 
 
 app = FastAPI(title="Proofline", lifespan=lifespan)
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid_input(request, exc):
+    # Pydantic validation failures can contain the full submitted value and aliases.
+    return JSONResponse(
+        {"detail": "Check the request fields and headers"}, status_code=422
+    )
+
+
+@app.exception_handler(StarletteError)
+async def http_problem(request, exc):
+    # Multipart parser errors can include arbitrary boundary bytes.
+    detail = "Malformed request" if exc.status_code == 400 else exc.detail
+    return JSONResponse(
+        {"detail": detail}, status_code=exc.status_code, headers=exc.headers
+    )
+
+
+@app.middleware("http")
+async def protect_response(request, call_next):
+    try:
+        response = await call_next(request)
+    except Exception:
+        # Do not let the ASGI server stringify a database exception or graph state.
+        logging.error("Request failed; check service health")
+        response = JSONResponse(
+            {"detail": "Request could not be completed"}, status_code=500
+        )
+    if request.scope["path"].startswith("/api/") or response.status_code >= 400:
+        response.headers["Cache-Control"] = "private, no-store"
+    return response
 
 
 async def auth(x_workspace_key: str = Header("")):
@@ -802,6 +871,14 @@ def original_document(i: str):
 
 
 @api.get("/invoices/{i}/trace")
+def diagnostic_trace(i: str):
+    """Support projection only. Never include free text, identifiers or amounts."""
+    with db.begin() as c:
+        row = read(c, i)
+    return diagnostics.summary(row)
+
+
+@api.get("/invoices/{i}/evidence")
 def decision_trace(i: str):
     """Only persisted decisions. Never replay against today's balances on a read."""
     row = detail(i)
@@ -1017,8 +1094,10 @@ def import_sheet(file: UploadFile, x_manager_key: str = Header("")):
             lock(c)
             register(c, records[1:], list(records[0]))
         return len(records) - 1
-    except ValueError as e:
-        raise HTTPException(422, str(e))
+    except ValueError:
+        raise HTTPException(
+            422, "Check procurement header, values and row consistency"
+        ) from None
     except Exception:
         raise HTTPException(422, "Check workbook format")
 

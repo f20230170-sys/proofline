@@ -9,6 +9,8 @@ import app as a
 @pytest.fixture
 def store(tmp_path, monkeypatch):
     for key in (
+        "LANGSMITH_API_KEY",
+        "PROOFLINE_SAFE_TRACING",
         "OPENAI_API_KEY",
         "TYPESAFE_API_KEY",
         "MANAGER_KEY",

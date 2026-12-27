@@ -4,7 +4,6 @@ Only the bounded field excerpts survive in the saved job. TSV word geometry is
 temporary; orientation is chosen from labels, never by picking a fitting PO.
 """
 
-import base64
 import os
 import re
 import subprocess
@@ -66,7 +65,24 @@ def ocr_rows(image, rotation, remaining):
         capture_output=True,
         check=True,
         timeout=min(20, remaining),
-        env={**os.environ, "OMP_THREAD_LIMIT": "1"},
+        # Local OCR needs executable and language locations, not app credentials.
+        env={
+            **{
+                k: os.environ[k]
+                for k in (
+                    "PATH",
+                    "TESSDATA_PREFIX",
+                    "TMPDIR",
+                    "LANG",
+                    "LC_ALL",
+                    "SYSTEMROOT",
+                    "LD_LIBRARY_PATH",
+                    "DYLD_LIBRARY_PATH",
+                )
+                if k in os.environ
+            },
+            "OMP_THREAD_LIMIT": "1",
+        },
     ).stdout.decode()
     groups = defaultdict(list)
     height, width = image.shape
@@ -167,18 +183,14 @@ def page_evidence(page, deadline):
 
 def document_pages(doc, invalid):
     pages = []
-    images = []
     deadline = time.monotonic() + OCR_BUDGET
     for page in doc:
         if page.rect.get_area() > 2000000:
             raise invalid("Page too large. Request a standard-size PDF.")
         p = page_evidence(page, deadline)
         pages.append(p)
-        if p["method"] == "OCR" and len(images) < 4 and os.getenv("OPENAI_API_KEY"):
-            images.append(
-                base64.b64encode(page.get_pixmap(dpi=125).tobytes("jpeg")).decode()
-            )
-    return pages, images
+    # Visual fallback is local only: do not build an outbound copy of a scan.
+    return pages, []
 
 
 def source_for(page, row, raw, start):
