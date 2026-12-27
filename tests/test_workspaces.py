@@ -371,3 +371,30 @@ def test_split_uses_only_own_register(team, store):
         assert c.execute(
             text("select org,po from item_allocations order by po")
         ).all() == [("south", "PO-101"), ("south", "PO-102")]
+
+
+def test_email_scope(team):
+    def post(org):
+        result = team(
+            "maya",
+            "POST",
+            "intake/email",
+            org,
+            data={"message_id": "shared", "attachment_ids": ["slot"]},
+            files={"files": ("bill.pdf", raw(1))},
+        )
+        assert result.status_code == 202, result.text
+        return result.json()["results"][0]
+
+    a, b = post("north"), post("south")
+    assert a["receipt"] == b["receipt"] == "ACCEPTED" and a["id"] != b["id"]
+    assert post("north")["id"] == a["id"] and post("south")["id"] == b["id"]
+    for _ in range(2):
+        app.process(app.claim())
+    assert app.claim() is None
+    assert (
+        lookup(team, a["id"])["status"]
+        == lookup(team, b["id"], org="south")["status"]
+        == "APPROVED"
+    )
+    assert team("maya", "GET", "invoices/" + a["id"], "south").status_code == 404

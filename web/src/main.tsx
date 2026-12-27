@@ -93,10 +93,11 @@ function SignIn() {
     </main>
   );
 }
-async function api(path: string, body?: any, method = "POST") {
+async function api(path: string, body?: any, method = "POST", group?: string) {
   const form = body instanceof FormData;
   const res = await fetch(base + path, {
     headers: {
+      ...(group ? { "Idempotency-Key": group } : {}),
       "X-Workspace-Key": key,
       "X-Manager-Key": sessionStorage.getItem("manager") || "",
       ...(!form ? { "Content-Type": "application/json" } : {}),
@@ -105,7 +106,11 @@ async function api(path: string, body?: any, method = "POST") {
     body: body ? (form ? body : JSON.stringify(body)) : undefined,
   });
   if (!res.ok) {
-    const detail = (await res.json()).detail || "Request failed";
+    const failure = await res.json().catch(() => null);
+    const detail =
+      typeof failure?.detail === "string"
+        ? failure.detail
+        : "Request failed (" + res.status + ")";
     if (res.status === 401) throw new SignInRequired(detail);
     if (
       res.status === 403 &&
@@ -163,7 +168,22 @@ function Status({ s }: any) {
     </span>
   );
 }
+type Delivery = {
+  group: string;
+  busy?: boolean;
+  files?: File[];
+  error?: string;
+  results?: {
+    index: number;
+    file: string;
+    receipt: "ACCEPTED" | "REUSED" | "INVALID" | "CONFLICT";
+    id?: string;
+    error?: string;
+  }[];
+};
+
 function App() {
+  const [delivery, setDelivery] = state<Delivery | null>(null);
   const [page, go] = state(0),
     [id, setId] = state(""),
     [search, filter] = state(""),
@@ -208,6 +228,40 @@ function App() {
       if (!po) open(1, res.id);
       else alert(res + " rows imported");
     });
+  }
+  async function sendBatch(files: File[], group: string) {
+    setDelivery({ group, files, busy: true });
+    const form = new FormData();
+    files.forEach((file) => form.append("files", file));
+    try {
+      const { results } = await api("/invoices/batch", form, "POST", group);
+      setDelivery({ group, results });
+      await refetch();
+    } catch (cause) {
+      // A lost response does not mean the server rolled back. Keep the same
+      // file order and request key until the receipt is acknowledged.
+      const message =
+        cause instanceof Error ? cause.message : "Upload interrupted";
+      setDelivery({ group, files, error: message });
+    }
+  }
+  function invoices(input: FileList | null) {
+    const files = Array.from(input || []);
+    if (!files.length || delivery?.busy) return;
+    if (
+      files.length > 10 ||
+      files.reduce((size, f) => size + f.size, 0) > 36_000_000
+    ) {
+      err(
+        "Split this into smaller batches: up to 10 files and 36 MB per request.",
+      );
+      return;
+    }
+    err("");
+    setDelivery(null);
+    if (files.length === 1) return upload(files[0]);
+    const group = crypto.getRandomValues(new Uint32Array(4)).join("-");
+    void sendBatch(files, group);
   }
   if (e instanceof SignInRequired) return <SignIn />;
   if (!d) return <main>{e ? e.message : "Opening Proofline…"}</main>;
@@ -402,19 +456,85 @@ function App() {
               onDragOver={(e) => e.preventDefault()}
               onDrop={(e) => {
                 e.preventDefault();
-                upload(e.dataTransfer.files[0]);
+                invoices(e.dataTransfer.files);
               }}
             >
               <UploadCloud size={34} />
-              <h3>Drop an invoice or click to browse</h3>
-              <span>PDF · 12 MB maximum · 16 pages</span>
+              <h3>Drop invoices or click to browse</h3>
+              <span>
+                Up to 10 PDFs · 12 MB and 16 pages each · 36 MB per request
+              </span>
               <input
-                hidden
+                className="file-picker"
                 type="file"
                 accept=".pdf"
-                onChange={(e) => upload(e.target.files![0])}
+                multiple
+                disabled={delivery?.busy}
+                onChange={(e) => {
+                  invoices(e.currentTarget.files);
+                  e.currentTarget.value = "";
+                }}
               />
             </label>
+            {delivery && (
+              <section aria-label="Batch results" aria-live="polite">
+                <div className="bar">
+                  <h3>Batch results</h3>
+                  {!delivery.busy && (
+                    <button className="link" onClick={() => setDelivery(null)}>
+                      Dismiss
+                    </button>
+                  )}
+                </div>
+                {delivery.busy && (
+                  <p>Uploading {delivery.files?.length} files…</p>
+                )}
+                {delivery.error && delivery.files && (
+                  <div role="alert">
+                    <p>
+                      {delivery.error}. Some files may already have arrived.
+                    </p>
+                    <button
+                      className="outline"
+                      onClick={() => sendBatch(delivery.files!, delivery.group)}
+                    >
+                      Retry same batch
+                    </button>
+                  </div>
+                )}
+                {delivery.results?.map((row) => {
+                  const job = row.id && jobs.find((j: any) => j.id === row.id);
+                  return (
+                    <div className="bar batch-item" key={row.index}>
+                      <div>
+                        <b>
+                          {row.index + 1}. {row.file}
+                        </b>
+                        {row.receipt === "REUSED" && (
+                          <small>Original job · retry received</small>
+                        )}
+                        {row.error && <small>{row.error}</small>}
+                        {job && <small>{job.reason}</small>}
+                      </div>
+                      {row.id ? (
+                        <div className="row">
+                          <Status s={job?.status || "QUEUED"} />
+                          <button
+                            className="outline"
+                            aria-label={`Inspect file ${row.index + 1}: ${row.file}`}
+                            onClick={() => open(1, row.id)}
+                          >
+                            Inspect
+                          </button>
+                        </div>
+                      ) : (
+                        <span className="pill FAILED">Not accepted</span>
+                      )}
+                    </div>
+                  );
+                })}
+              </section>
+            )}
             <h3>Test documents</h3>
             <p>
               Samples use the same live ledger as uploads. Run 01 before 06 and

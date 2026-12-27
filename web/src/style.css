@@ -496,3 +496,29 @@ main.signin {
   flex-wrap: wrap;
 }
 header:has(.staff) { flex-wrap: wrap; }
+
+.drop:focus-within {
+  outline: 2px solid #126552;
+  outline-offset: 3px;
+}
+.file-picker {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.batch-item {
+  border-top: 1px solid #edf1ec;
+  padding: 14px 0;
+  overflow-wrap: anywhere;
+}
+.batch-item > div:first-child {
+  flex: 1 1 230px;
+  min-width: 0;
+}
+.batch-item .row {
+  border: 0;
+  align-items: center;
+  padding: 0;
+  flex-wrap: wrap;
+}

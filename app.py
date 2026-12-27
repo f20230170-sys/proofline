@@ -22,6 +22,7 @@ from openpyxl import load_workbook
 from prometheus_client import Counter, generate_latest
 from sqlalchemy import bindparam, create_engine, event, text
 
+import intake
 from access import LOCAL, authenticate, current, load_directory
 from evidence import stamp_checks
 from extract import InvalidDocument, Invoice, cache_key, extract
@@ -216,7 +217,13 @@ def init():
 
 
 def submit(raw, name, key=None, source="Upload"):
-    if len(raw) > 12000000 or not raw.startswith(b"%PDF-"):
+    return enqueue(raw, name, key, source)[0]
+
+
+def enqueue(raw, name, key, source, *, intake_ref=None):
+    if intake_ref is None and key and key.startswith(intake.PREFIX):
+        raise HTTPException(422, "Reserved request key")
+    if len(raw) > intake.MAX_FILE or not raw.startswith(b"%PDF-"):
         raise HTTPException(422, "Expected PDF up to 12 MB")
     digest = hashlib.sha256(raw).hexdigest()
     i = uuid.uuid4().hex[:16]
@@ -235,6 +242,8 @@ def submit(raw, name, key=None, source="Upload"):
         checks=[],
         reason="Waiting for worker",
     )
+    if intake_ref is not None:
+        r["intake"] = intake_ref
     trace(r, "PDF received")
     with db.begin() as c:
         lock(c)
@@ -245,7 +254,7 @@ def submit(raw, name, key=None, source="Upload"):
             if old:
                 if read(c, old)["digest"] != digest:
                     raise HTTPException(409, "Request key reused for another PDF")
-                return old
+                return old, True
         sql(
             c,
             "insert into files(digest,raw,org) values(:d,:raw,:org) on conflict do nothing",
@@ -261,7 +270,7 @@ def submit(raw, name, key=None, source="Upload"):
             t=t,
             b=json.dumps(r),
         )
-    return i
+    return i, False
 
 
 class Claim(NamedTuple):
@@ -725,6 +734,9 @@ def sample(name: str):
     return {"id": submit((root / name).read_bytes(), name, source="Sample")}
 
 
+api.include_router(intake.routes(enqueue))
+
+
 @api.post("/invoices", status_code=202)
 async def upload(
     file: UploadFile,
@@ -733,7 +745,10 @@ async def upload(
 ):
     return {
         "id": submit(
-            await file.read(12000001), file.filename, idempotency_key, x_source
+            await file.read(intake.MAX_FILE + 1),
+            file.filename,
+            idempotency_key,
+            x_source,
         )
     }
 

@@ -118,4 +118,35 @@ with sync_playwright() as pw:
     expect(page.get_by_text("Check each line against", exact=False)).to_be_visible()
     expect(page.get_by_placeholder("Confirmed PO (optional)")).to_have_count(0)
     expect(page.get_by_role("button", name="Verify & recheck")).to_be_disabled()
+    # A response can disappear after the server has committed every sibling.
+    # Only the retry receipt should be needed to find both independent decisions.
+    page.get_by_role("button", name="Process invoice").first.click()
+
+    def lose_response(route):
+        response = route.fetch()
+        assert response.status == 202
+        route.abort()
+
+    page.route("**/api/v1/invoices/batch", lose_response, times=1)
+    part = (
+        Path(__file__).resolve().parents[1] / "samples" / "12-partial.pdf"
+    ).read_bytes()
+    doc = {"name": "repeated.pdf", "mimeType": "application/pdf", "buffer": part}
+    invalid = {**doc, "name": "wrong.pdf", "buffer": b"not a document"}
+    page.locator('input[type="file"][accept=".pdf"]').set_input_files(
+        [doc, invalid, doc]
+    )
+    receipt = page.get_by_role("region", name="Batch results")
+    receipt.get_by_role("button", name="Retry same batch").click()
+    expect(receipt.get_by_text("Original job", exact=False)).to_have_count(2)
+    expect(receipt.get_by_text("Not accepted")).to_have_count(1)
+    expect(receipt.get_by_text("Expected PDF", exact=False)).to_have_count(1)
+    expect(receipt.get_by_text("approved", exact=True)).to_be_visible(timeout=12000)
+    expect(receipt.get_by_text("rejected", exact=True)).to_be_visible(timeout=12000)
+    expect(receipt.get_by_role("button", name="Inspect file")).to_have_count(2)
+    page.set_viewport_size({"width": 390, "height": 844})
+    expect(receipt).to_be_visible()
+    assert receipt.evaluate("(el) => el.scrollWidth <= el.clientWidth")
+    receipt.get_by_role("button", name="Inspect file 1: repeated.pdf").click()
+    expect(page.get_by_role("heading", name="repeated.pdf")).to_be_visible()
     browser.close()
