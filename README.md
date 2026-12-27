@@ -206,6 +206,36 @@ Use a fresh ledger. All named samples appear under Process invoice. Clicking the
 
 If 08 is submitted while 07 is pending, it stays in review. Reject 07 and recheck 08 with evidence. The demo is stateful. Replaying approved invoices will trigger duplicate protection.
 
+### Which review should I open first?
+
+Open **Review queue**. The first row has the earliest review deadline. Inspect it
+to see the reason, original evidence, deadline and any supplier alert. A deadline
+tells the reviewer when to investigate, never whether the invoice should pass.
+
+- **Clock.** The demo sets a 48-hour target from receipt, including weekends.
+  Net due dates and active discounts can shorten that target. The last calendar
+  day counts through midnight in India (IST, UTC+05:30); the first instant of
+  the next day is outside the window. Without reliable terms the original
+  target remains. Ties use higher risk, then older receipt, then job ID.
+- **Supplier volume.** Compare the supplier's recent seven days with the previous
+  eight weeks in this company. For example, eight historical invoices imply one
+  a week. Two recent approvals and a third new invoice trigger an alert. The
+  reviewer sees the counts and threshold. Cold starts don't trigger an alert.
+- **Discounts.** Supported examples: `Net 30`, `2/10 Net 30` and
+  `1.5%/10, Net 30`. The day printed on the invoice is day zero. The estimate
+  uses the printed gross total, including tax, with a half-up round on each
+  invoice. Eligible amounts are grouped by currency, never converted or combined.
+  The total covers **open reviews**, before search, and refreshes on the next poll.
+  A price dispute may still have a potential discount. A displayed amount is
+  not a confirmed saving, a payment instruction or a reason to release a hold.
+
+Use case 07 on a fresh demo to see a price hold alongside terms. Its fixed date
+can legitimately show an expired window. To reproduce the last eligible second
+and the first expired second independent of the demo date, run
+`python -m pytest -q tests/test_operations.py tests/test_workspaces.py::test_frequency_scope tests/test_workspaces.py::test_queue_tenant_totals`.
+The demo rules, supported formats and read-only API fields are in the
+[operations audit](docs/AUDIT.md#review-queue-policy).
+
 ## What is implemented
 
 - Python and FastAPI API, SQLAlchemy with PostgreSQL or SQLite, three LangGraph stages (parse, match, final), durable job records and an outbox. Document bytes are deduplicated by SHA-256. Decisions use a fresh procurement snapshot taken under a transaction lock. SQLite uses BEGIN IMMEDIATE. PostgreSQL takes a transaction-scoped advisory lock for the whole workspace so every writer follows the same order. This is a small-volume design.

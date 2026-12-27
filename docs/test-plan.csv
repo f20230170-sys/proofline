@@ -96,7 +96,7 @@ T094,Batch upload,Isolated outcomes,Good PDF + non-PDF + duplicate + corrupt PDF
 T095,Malformed provider content,Review,Malformed provider JSON (mock),Passed,tests/test_intake.py::test_provider_bad_json
 T096,Metrics unavailable,Keep business audit,Unavailable decision counter,Passed,tests/test_recovery.py::test_metrics_outage
 T097,Historical amount spike,Review,Five approvals then amount spike,Passed,tests/test_controls.py::test_unusual_amount_requires_review
-T098,Unusual frequency,Alert,Planned: unusual frequency,Planned,
+T098,Unusual frequency,Alert,Eight-week baseline; cold start; distinct numbers; window edges; independent companies,Passed,tests/test_workspaces.py::test_frequency_scope
 T099,Changed bank data,Verify,Payment change phrase only,Passed,tests/test_controls.py::test_cannot_waive_source_hold[Bank account changed-R28]
 T100,Template variation,Route to model or review,Independent PDF: reordered items + moved totals + omitted date + stale cache,Passed,tests/test_unfamiliar.py::test_layout_drift
 T101,Same key submitted twice,Return existing job,Retry and conflicting digest,Passed,tests/test_core.py::test_idempotency
@@ -108,9 +108,9 @@ T106,Same PO across organisations,Isolate,"Same PDF and request key in two orgs;
 T107,Different company policies,Apply correct profile,"PO-707 under North 5% and South 2%; separate balances",Passed,tests/test_workspaces.py::test_company_policies
 T108,Reviewer authority exceeded,Escalate,"Gross 5900 over reviewer 5000 INR; manager approval and one net posting",Passed,tests/test_workspaces.py::test_authority
 T109,Self approval,Block under maker-checker,"Submitter and editor denied; independent reviewer rejects; no allocation",Passed,tests/test_workspaces.py::test_independent_reviewer
-T110,Review deadline approaching,Prioritise,Planned: review deadline approaching,Planned,
-T111,Available discount,Show potential saving,Planned: available discount,Planned,
-T112,Expired discount,Mark expired,Planned: expired discount,Planned,
+T110,Review deadline approaching,Prioritise,Offset-aware clock; overdue; receipt fallback; stable urgency ties; no threshold override,Passed,tests/test_operations.py::test_review_deadline
+T111,Available discount,Show potential saving,Inclusive last day; gross basis; separate currencies and per-bill half-up rounding,Passed,tests/test_operations.py::test_active_terms
+T112,Expired discount,Mark expired,First second past local midnight; invalid terms; no closed or stale estimates in totals,Passed,tests/test_operations.py::test_discount_expiry
 T113,Correction feedback,Keep original and corrected fields,07 original and corrected values,Passed,tests/test_intake.py::test_policy_and_correction
 T114,Model regression,Do not promote,Planned: model regression,Planned,
 T115,Read-only simulation,No ledger mutations,07 simulation with before/after state,Passed,tests/test_evidence.py::test_simulation_preserves_store

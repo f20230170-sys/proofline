@@ -35,7 +35,7 @@ a claim of failure. No part of the target is dropped.
 | Durability and recovery | SQLAlchemy transactions, database jobs/cache/outbox, stale-attempt fence, manual retry for technical errors, recorded event cursor, locked recheck and rollback. Outbox retries retain the event ID. T085 covers a real process outage. The best-effort decision counter runs outside both posting transactions. | Current jobs and procurement are JSON in SQL, PDFs are blobs. Alembic scopes legacy rows, members and numeric allocations. Normalise the remaining line, field, policy and task bodies. Independently reconcile opening balances and enforce journal immutability. Replace coarse writer and ordered register locks with fine-grained line locks. Add persistent graph interrupts/checkpoints, worker liveness, retry budgets and backoff. Extend local process tests to failover and lost commit acknowledgements. Delivery is at-least-once, not exactly-once. |
 | AI and retrieval | Template + Tesseract; optional schema-validated adapters; candidate ranking and local policy advice. Cache keys include extractor configuration. T082–T083: source checks before escalation, protected PDF readings, bounded PO choices and visible reasons. Offline doubles cover gaps, conflicts, timeout, malformed output and agreeing on the wrong SKU. | Verify current provider contracts before live use. Unknown layouts, strict source grounding, redaction, calibration on new vendors, calibrated vendor filters, pgvector and advisory matching remain incomplete or unverified. Versioned policy/contract ingestion, access filtering, dated citations and retrieval evaluation remain open. No model may authorise an allocation. |
 | API, access and operator UI | Eight React views, PDF previews, evidence, events, policy replay, queue, review notes, corrected fields, metrics, scoped documents, events, caches, outbox and per-person correction history. Browser exercised independent review and a company switch. | List/filter/detail and analytics resource contracts, error examples and pagination; identity enrolment, revocation and rotation, finer read permissions, database-enforced scope and tamper-resistant audit. Complete accessible three-pane UI, keyboard and mobile checks and requested component/PDF stack. Demo auth is not production identity. |
-| Operations and analytics | Optional notification adapter. Inactive n8n workflow: resolved attachment mapping and form contract exercised against the local API. Historical amount check, risk priority, draft clarification, simple terms, counters and read-only policy replay. | Real n8n import, mailbox trigger and error handling, reminders, daily reports, risk frequency, discount lifecycle and SLA queues, feedback dataset, local accounting simulation, exception analytics, privacy-aware tracing and metric aggregation. Never send or execute payments. |
+| Operations and analytics | Optional notification adapter. Inactive n8n workflow: resolved attachment mapping and form contract exercised against the local API. Historical amount check, workspace-local supplier frequency, deadline queue, draft clarification, per-currency active estimates, counters and read-only policy replay. | Real n8n import, mailbox trigger and error handling, reminders, daily reports, configurable SLA policies, verified settlement state, feedback dataset, local accounting simulation, exception analytics, privacy-aware tracing and metric aggregation. Never send or execute payments. |
 | Evaluation and delivery | Pytest, Hypothesis, two engines, Chromium, Ruff, production frontend build, local 16-document regression and test references. CI and Compose definitions exist. | Finish every partial/planned row, verify CI and Compose, perform clean-install rehearsal, run both company profiles and record demo. Held-out evaluation, false approval, extraction/PO accuracy, review, calls avoided, cost and cold/warm latency per route remain open. Report estimates separately. |
 
 ### Attachment acceptance (T010 / T087 / T094)
@@ -74,6 +74,32 @@ The startup directory is a local simulation, not enterprise SSO. Access is
 application-enforced, not database row-level security. Each company shares
 read visibility internally. Manager rule changes and auto-approval are not a
 second review of every invoice. The audit journal is not protected from a DB admin.
+
+### Review queue policy
+
+These are explicit demonstration defaults, not inferred company contracts.
+`operations.py` receives a workspace-filtered register. The current financial
+decision, its line postings and R01–R30 evidence are settled by the existing
+transaction before the advisory frequency signal. It can add 20 points to the
+displayed score (maximum 100), never a failed rule or an authorisation. The
+historical **amount** hold remains distinct. The review clock and terms are
+computed on reads; no background timer rewrites a decision, review, PO or outbox.
+
+| Signal | Evidence and boundaries | What it does not prove |
+| --- | --- | --- |
+| T098 | At locked evaluation, anchor on the current receipt time t. The current invoice counts as one. Prior distinct approvals received in [t−7 days, t) join it. Use [t−63 days, t−7 days) for history. Require at least 8 baseline invoices. Alert at 3 or more current-week invoices and strictly over twice the eight-week average. Most recent earlier receipt wins per normalised number. | Exact workspace and resolved vendor ID only. No filename or supplier-name grouping. Do not count pending siblings, rejections, other companies, self or duplicate attempts. Sparse or seasonal histories can mislead. No inference of misconduct. |
+| T110 | Earliest of received + 48 hours, start of day after the reliable net due date, or start of day after an active discount cutoff. IST throughout. At cutoff, overdue; within 24 hours inclusive, soon; otherwise scheduled. When a discount expires it drops out, leaving the net or original target. Ties: risk descending, original receipt ascending, job ID ascending. | No holiday calendar, negotiated SLA or automatic reminders. Receipt never resets on corrections. No date-based override of a mandatory check. |
+| T111 / T112 | Parse only a complete printed Net term (1–365 calendar days) with optional percentage and days (positive, less than 100%, at most 2 fractional places; days 1 through net). Count from issue day zero through the end of the last qualifying date. Require matching local PDF readings of date and terms. Estimates also need original gross and currency, positive amounts, and source, vendor, duplicate, currency and tax checks. | No inferred, unsupported or edited terms. Only unresolved reviews count, not closed, rejected, failed, not-yet-open or expired windows. Not a settlement ledger. A correction cannot invent savings; an amount dispute still needs resolution. |
+| Rounding | Decimal on printed tax-inclusive gross, half-up to currency scale per job before aggregation. INR, USD, GBP and EUR: 2; JPY: 0; KWD: 3. Other currencies or excess precision require verification. | This is not a multi-currency posting implementation. No FX assumptions, realised benefit or PO deduction. |
+
+`GET /api/v1/overview` returns the existing job list plus `operations`:
+`as_of`, `timezone`, `order` (review IDs), `overdue`, `soon`, and
+`active_by_currency` (decimal strings). Each job and `GET /api/v1/invoices/{id}`
+expose `frequency`, `review_clock` and `terms`. On an active review, `basis` is
+gross and `potential` is an estimate. Other states omit `potential`. Stored legacy
+term snippets do not contribute. Invoice inspection polls open reviews every 30 seconds,
+the queue every three. Reopen after a time boundary if polling was interrupted.
+No new schema or external credentials are needed.
 
 ## API examples
 
@@ -129,10 +155,10 @@ not reopened through the technical retry button.
 2. **Documents and decisions.** Extend routing evaluation and OCR evidence, complete remaining financial
    controls and product/date filters. Add checkpointed graph resumption and
    policy citations. Exercise disagreements, degraded scans and cross-PO cases.
-3. **Operator workflow.** Complete role-aware APIs, accessibility, review deadlines,
+3. **Operator workflow.** Complete role-aware APIs, accessibility, deadline reminders,
    automation intake, worker recovery, local notification retries and simulations.
-4. **Evaluation.** Exercise both synthetic profiles, redacted traces, abnormal
-   frequency, SLA/discount windows, correction feedback and model regression.
+4. **Evaluation.** Exercise both synthetic profiles, redacted traces,
+   monitoring calibration, correction feedback and model regression.
    Compare baseline, advisory hybrid and cascade on the same held-out labels.
    Keep credentials and billing behind separate approval. No live integrations here.
 5. **Release rehearsal.** Complete dual-store and browser regressions, Docker

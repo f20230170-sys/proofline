@@ -6,15 +6,15 @@ Read this section first, then [AGENTS.md](../AGENTS.md), [the audit](AUDIT.md), 
 
 ### Find the correct code
 
-- Repository [f20230170-sys/proofline](https://github.com/f20230170-sys/proofline). At handoff, [PR #1](https://github.com/f20230170-sys/proofline/pull/1) was open and draft on `feature/ledger-guardrails`. Tested intake code: [2fd82f80](https://github.com/f20230170-sys/proofline/commit/2fd82f80c73d2c525df69977d7b10b1d5c9fdf1a). Resolve the actual branch head before editing; this entry is a documentation-only child. The pre-PR main is not the development baseline.
+- Repository [f20230170-sys/proofline](https://github.com/f20230170-sys/proofline). At handoff, [PR #1](https://github.com/f20230170-sys/proofline/pull/1) was open and draft on `feature/ledger-guardrails`. Tested operations code: [0cf3144b](https://github.com/f20230170-sys/proofline/commit/0cf3144b70d2c59cf0929eee1ec8f2d04c9aa107). Resolve the actual branch head before editing; this entry is a documentation-only child. The pre-PR main is not the development baseline.
 - Check the PR state and latest SHA on GitHub first. While open, use its current head. If merged, start from updated main. Preserve uncommitted changes and never reset a user's working tree. When a connector is the only access, fetch files at the resolved SHA. Do not assume a previous chat's temporary directories still exist.
-- Latest local verification: 228 tests in the SQLite run and 228 on disposable PostgreSQL. The plan has 110/116 passed, 1 partial and 5 planned. See the latest dated entry for commands, browser checks and limits. Earlier figures and hosted checks below refer to older commits.
+- Latest local verification: 239 tests in the SQLite run and 239 on disposable PostgreSQL. The plan has 114/116 passed, 1 partial and 1 planned. See the latest dated entry for commands, browser checks and limits. Earlier figures and hosted checks below refer to older commits.
 - Offline benchmark matched 16/16 known synthetic cases, with 8 reviews and 0 false approvals among 9 expected non-approvals. This does not measure unseen-layout accuracy. Earlier 114-test and 93-scenario figures refer to the prior increment. Latest Mac verification is pending. No reliable overall project percentage is available.
 - The user has a short deadline and wants the full architecture. Prefer working vertical changes, tests, concise updates and a runnable demo after each milestone. Continue unblocked tasks if an integration is unavailable. Do not invent benchmark numbers, silently remove requirements or claim that mocks prove production behaviour.
 
 ### Unfamiliar PDFs — implemented; see verification entry below
 
-T005, T006, T026 and T100 now have regression coverage. T031, T032 and T043 are implemented in the next dated increment. T082 and T083 are verified with offline doubles. T085 now has real isolated process recovery evidence. T010, T087 and T094 now have local attachment and browser evidence. **Next: T098/T110/T111/T112** (frequency, deadlines and discounts). Continue reconciliation and outstanding controls as well. For extraction regressions: Inspect `extract.py` (read_pdf, source_holds, cache_key, extract), `page_reader.py`, `invoice_layout.py`, `evidence.py`, `rules.py`, `app.py`, `generate.py`, `tests/test_intake.py` and `tests/test_evidence.py`. Write failing tests first. Build new synthetic PDFs with independent layouts and known labels. Avoid branching on filenames, fixture IDs or vendor-specific totals. Keep an untouched evaluation split separate from development fixtures.
+T005, T006, T026 and T100 now have regression coverage. T031, T032 and T043 are implemented in the next dated increment. T082 and T083 are verified with offline doubles. T085 now has real isolated process recovery evidence. T010, T087 and T094 now have local attachment and browser evidence. T098 and T110–112 now have offline evidence on both databases and in the queue. **Next: T114** (held-out evaluation and promotion guard), then T116 (privacy). Continue reconciliation and outstanding controls as well. For extraction regressions: Inspect `extract.py` (read_pdf, source_holds, cache_key, extract), `page_reader.py`, `invoice_layout.py`, `evidence.py`, `rules.py`, `app.py`, `generate.py`, `tests/test_intake.py` and `tests/test_evidence.py`. Write failing tests first. Build new synthetic PDFs with independent layouts and known labels. Avoid branching on filenames, fixture IDs or vendor-specific totals. Keep an untouched evaluation split separate from development fixtures.
 
 | ID | Acceptance evidence |
 | --- | --- |
@@ -27,7 +27,7 @@ For all four, retain source page, raw text, extraction route, warnings and avail
 
 ### Remaining work queue — acceptance checks
 
-Complete batches in order where practical. Keep a scenario partial if any material behaviour remains unverified. Only T116 is partial. T010/T087/T094 cover the local boundary, not mailbox deployment.
+Complete batches in order where practical. Keep a scenario partial if any material behaviour remains unverified. Only T114 is planned and only T116 is partial. T010/T087/T094 cover the local boundary, not mailbox deployment.
 
 | Batch | ID | Acceptance evidence |
 | --- | --- | --- |
@@ -40,10 +40,10 @@ Complete batches in order where practical. Keep a scenario partial if any materi
 | Intake (verified locally) | T010 | Passed: Synthetic MIME with two same-named bills and a text part; independent decisions and explicit file failure. Code node exercised offline. |
 | Intake (verified locally) | T087 | Passed: Lost acceptance response, parallel retry, same name, reordered mapping, two companies and immutable PDF conflict. No second allocation. |
 | Intake (verified locally) | T094 | Passed: Valid, invalid, duplicate and damaged uploads isolated. Playwright verified lost-response retry, narrow viewport and inspection. |
-| Operations | T098 | Detect unusual invoice frequency against vendor history, using a fixed time window and minimum sample size. Test cold start, boundaries and cross-company isolation. |
-| Operations | T110 | Prioritise impending deadlines with a fixed clock. Exercise overdue and missing dates, timezone boundaries and ties without changing financial decisions. |
-| Operations | T111 | Parse supported early-payment terms. Verify amount basis, currency rounding, eligibility and last qualifying day. Surface potential savings only. |
-| Operations | T112 | Test the first expired day and invalid terms. Exclude expired savings from active totals. |
+| Operations (verified locally) | T098 | Passed: Distinct scoped supplier numbers; rolling week versus eight baseline weeks. Cold start, exact edges, retry, separate organisations and unchanged approvals. |
+| Operations (verified locally) | T110 | Passed: Receipt target plus net and discount cutoffs, offset-aware time, ties, missing dates, open-only order and read-only ledger proof. |
+| Operations (verified locally) | T111 | Passed: Verified printed terms, gross basis, Decimal rounding by currency, expiry-inclusive estimates and isolated workspace totals. |
+| Operations (verified locally) | T112 | Passed: First expired second, malformed and conflicted terms, zero active totals on expiry, review resolution and no ledger or event drift. |
 | Evaluation | T114 | Use a fixed held-out set and a deliberately degraded candidate. Block promotion when quality or false-approval limits regress. Compare like-for-like model configurations and publish denominators. |
 | Privacy | T116 | Inject synthetic canaries into PDF text, notes, headers, model failures and identifiers. Check exported logs, traces, provider payload minimisation and error messages. Preserve authorised internal evidence separately. |
 
@@ -52,7 +52,7 @@ Complete batches in order where practical. Keep a scenario partial if any materi
 1. **Ledger and controls.** Follow the reconciliation notes below in parallel with document work where independent. Reconcile prior spend, opening quantities and numeric allocations against balances before switching reads. Test migrations twice on fresh and legacy stores. Preserve stale-review fencing, maker/checker separation, workspace isolation, duplicate protection, aggregate and per-line caps. Finish all 30 rule outputs with version, dependencies, SKIPPED reasons, values, units and evidence. Cover charges, discounts, revisions, currency and changed payment details.
 2. **AI and retrieval.** Validate current provider contracts, configure adapters and optional embeddings, test offline failures, then benchmark with authorised credentials if available. Use SQL and exact identity first, then fuzzy and semantic candidates. Jev is advisory. Add versioned policy retrieval with dated clauses and citations. Keep deterministic authorisation. Do not hardcode secrets or send real invoices to external services.
 3. **Recovery and integrations.** Finish native persistent graph resumption, retry budgets and worker liveness. Verify outbox deduplication, local n8n intake, mock accounting destination, draft notifications, reminders and summaries. Keep real communications and payments disabled. Add redacted telemetry and aggregate worker metrics.
-4. **Operator experience.** Complete role-aware endpoints, traceability of corrections, filters, API errors, accessible side-by-side document evidence, review deadlines, policy replay and exception analytics. Verify two company profiles, keyboard navigation and mobile layout. See the audit table for further acceptance gaps.
+4. **Operator experience.** Complete role-aware endpoints, traceability of corrections, filters, API errors, accessible side-by-side document evidence, configurable deadlines and reminders, policy replay and exception analytics. Verify two company profiles, keyboard navigation and mobile layout. See the audit table for further acceptance gaps.
 5. **Evaluation and release.** Compare generative baseline, Jev hybrid and optimised routing on the same labelled unseen documents with identical financial rules. Report critical-field and PO accuracy, false approvals with denominators, review rate, provider calls, cold/warm latency and measured or explicitly estimated cost. Rehearse clean startup, both browser flows and Compose. Prepare the five-minute demo, four edge cases, limitations and interview notes. Preserve the offline path.
 
 ### Verification loop and update contract
@@ -84,6 +84,30 @@ After each working increment, update docs/test-plan.csv with real fixture names,
 
 ---
 
+
+## 2026-12-27 — Supplier history and live review queue (T098 / T110 / T111 / T112)
+
+[Verified application and tests at 0cf3144b](https://github.com/f20230170-sys/proofline/commit/0cf3144b70d2c59cf0929eee1ec8f2d04c9aa107). Continued on draft PR #1 after checking the matching GitHub tree. Both GitHub runs on the prior intake handoff succeeded. Hosted verification of this child is separate.
+
+- **T098.** Count different invoice numbers from the same supplier ID within the company. Use the current receipt and earlier approvals in the trailing seven days. Compare against eight preceding weeks, at least eight historical approvals. The alert shows the observation and threshold and only affects displayed risk. A high-volume supplier stayed approved under the same financial checks and allocation; the other company's identical submission had no history. Cold start, edge timestamps, duplicate attempts, a high normal volume and unrelated suppliers are covered.
+- **T110.** Sort the open review queue on the server. Use the first of the original 48-hour receipt target, end of net due day and end of active discount window, with deterministic ties. Fixed-clock tests exercise the overdue transition, 24-hour boundary, missing dates and India midnight regardless of client timezone. An advancing clock never writes an invoice, control, event, allocation or PO balance.
+- **T111 / T112.** Removed the fixed 2% client assumption. Read supported printed terms, verify source and eligibility, round on gross per invoice, total per currency and drop estimates on expiry or closure. Check ambiguous data, leap day, altered values, minimum amounts, mixed currency and separate company views. One browser fixture exercises a price hold with alternative printed terms; a potential saving never clears the hold. See [policy and API](AUDIT.md#review-queue-policy) for the assumptions and [synthetic exercise](../README.md#which-review-should-i-open-first).
+- **Verification.** Test-first discovery failed on absent operations module. An initial fixture used the wrong unit cost; the real price rule held it, so the test was corrected to use the register price. Full offline runs: **239 passed on SQLite and 239 on disposable PostgreSQL 16.2**, no skips, a pytest plugin deprecation warning each. Both JUnit reports resolve the matrix: **114 passed / 1 partial / 1 planned** of 116. Chromium passed demo and named reviewer scripts against different clean ledgers; checked the amount in inspection and queue at 390 px. Production build passed with existing non-fatal npm/bundler warnings. Ruff passed. Offline known-template regression: **16/16**, 8 reviews, **0 false approvals among 9 non-approvals**. See `docs/local-run.json`. Timings are one local observation, not an SLA.
+
+~~~bash
+python -m pytest -q tests/test_operations.py tests/test_workspaces.py::test_frequency_scope tests/test_workspaces.py::test_queue_tenant_totals
+python -m pytest -q --junitxml=/tmp/ops-full-sql.xml
+TEST_DATABASE_URL="${PROOF_DISPOSABLE_TEST_URL:?fresh disposable PostgreSQL only}" python -m pytest -q --junitxml=/tmp/ops-full-pg.xml
+python tests/check_plan.py /tmp/ops-full-sql.xml /tmp/ops-full-pg.xml
+python benchmark.py
+ruff check *.py migrations tests
+ruff format --check operations.py app.py generate.py intelligence.py tests/test_operations.py tests/test_workspaces.py tests/browser.py
+(cd web && npm run build)
+~~~
+
+Use the offline and browser setup above. No live provider, accounting action, messaging, external scheduler or paid call. No Mac rehearsal or container startup claimed. These are documented demo defaults, not calibrated vendor thresholds or verified contract clauses. No payment or settlement data exists. Reminders, contractual calendar overrides, held-out comparisons and production telemetry remain separate.
+
+**Next:** T114. Create a reproducible, independently labelled, synthetic holdout and explicit promotion guard. Require a deliberately degraded candidate to fail. Report denominators and label offline doubles as such; never substitute known bootstrap samples or a mock score for a held-out provider result. T116 stays partial. Keep the remaining register, controls, model/retrieval, accessibility, deployment and interview deliverables in scope.
 
 ## 2026-12-27 — Independent email attachments and manual batches (T010 / T087 / T094)
 
