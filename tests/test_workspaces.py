@@ -165,7 +165,8 @@ def test_company_policies(team):
         (lamp,) = [item for item in report["lines"] if item["po"] == "PO-707"]
         # The northern posting consumed 5250, not the nominal 5000.
         assert lamp["expected"]["net"] == left
-        assert lamp["recorded"] == lamp["expected"]
+        assert lamp["recorded"] == lamp["expected"] == lamp["sql_balance"]
+        assert lamp["parity"] == "MATCH"
         assert "org" not in lamp and "actor" not in lamp
 
 
@@ -338,6 +339,15 @@ def test_upgrade_without_spending_twice(store, full):
                 summary = reconciliation.snapshot(c, "local")
                 assert summary["status"] == "UNVERIFIED"
                 (evidence,) = summary["lines"]
+                shadow = c.execute(
+                    text(
+                        "select quantity,prior_qty,qty_left,net_left from po_lines where org='local' and po='PO-707' and sku='LAMP'"
+                    )
+                ).one()
+                assert tuple(str(v) if v is not None else None for v in shadow) == (
+                    ("14", "4", "5", "5000") if full else (None, None, "5", "5000")
+                )
+                assert evidence["parity"] == ("MATCH" if full else "INCOMPLETE")
                 assert evidence["posted"] == {"qty": "5", "net": "5000"}
                 assert c.execute(
                     text("select origin,qty,net from posting_receipts")

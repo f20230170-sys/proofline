@@ -38,4 +38,26 @@ The [frozen policy](../evaluation/policy.json) requires at least 80% exact decis
 
 The [reference](../evaluation/reference.json) preserves observed case-level results from the first local extraction run, separate from the business labels. The manifest pins canonical page text, rendering source, labels, input order, register, financial control sources, route and gate settings. Each submitted PDF digest is checked again within the run. When financial controls or gold change, stop: review the change separately, version the suite and rerun both arms under one policy. Do not silently refresh expected values to pass a build.
 
+### quay-v2 — exact PO capacity and SQL parity
+
+Two four-decimal register facts can produce eight decimal places. Treating a
+closing balance as an invoice field previously treated it as invalid. The wider
+parser accepts only **internal capacity**. Supplier input limits, labels,
+case order and promotion thresholds are unchanged. R30 now checks both
+balances. The manifest adds the line writer, projection and reconciliation
+sources to the earlier controls.
+
+The old gate correctly rejected the changed controls (exit 2). Before updating
+the manifest, we ran the previous feature tree and the proposed implementation
+offline, both local and dropped-total workers, cold and warm. Comparing
+`observation` for each case yielded identical IDs, decisions, missed fields and
+PO correctness across **all 56 paired observations**. These are 14 repeat cases,
+not 56 independent invoices. The local results also matched every frozen case.
+Only the manifest changed in the reference; no expected result or threshold
+was relaxed. The fractional cases live in `tests/test_po_lines.py`, not in
+this published regression set.
+
+- Previous quay-v1 manifest: `d5ec97a34540a2619abb004db85c828aa78eedb910866a119d5d962a5ed7dbed`.
+- New quay-v2 manifest: `3252a9e5285b6aeb1120d643cc14670ef9f355d63567ee1d283e08910d0bbbc8`.
+
 This is a small labelled text-PDF test, **not** an independent scan study or a live provider trial. The negative control is deliberate reader damage, not a vendor model. The generative baseline, advisory hybrid and optimised cascade were **not run**. A separately authorised comparison still needs a new unseen split, matched controls and cache conditions, pinned model versions, repeated trials, actual billing and privacy approval. No production reliability, labour saving or deployment readiness follows from 0/8.

@@ -27,8 +27,8 @@ posting check inside the transaction. There is no override.
 4. Evidence records the order, SKU, expected and recorded amounts, proposed use,
    currency, issue codes, source, control and policy versions and evaluation time.
    The review history preserves the original observations.
-5. Stage the register, journal, receipt, decision, review history and outbox
-   together. Check the full receipt set and both deltas before commit. A technical
+5. Stage the register, SQL line, journal, receipt, decision, review history and
+   outbox together. Check the full receipt set and both deltas before commit. A technical
    failure rolls everything back, not just the last purchase order.
 
 **Interview example.** A two-order invoice fits both recorded limits. One order
@@ -125,6 +125,7 @@ net ceiling. Do not convert currencies or substitute tax-inclusive totals.
 | posted | Sum of journal quantities | Sum of journal net at actual posted prices |
 | expected | Ordered − prior − posted | Ordered − prior − posted |
 | recorded | Register quantity left | Register net left |
+| sql_balance | SQL line quantity left | SQL line net left |
 | difference | Recorded − expected | Recorded − expected |
 
 A positive difference overstates capacity. A negative one understates it. Use
@@ -140,6 +141,47 @@ posting for an unapproved job, wrong target or changed value remains an exceptio
 even if the register agrees with the changed journal. An invalid posting is
 not treated as a free zero. No AP decisions are rerun. No reviewer notes, files
 or model prompts are included in the response.
+
+## Parallel order lines (004)
+
+**Example.** PO-101 starts with ten notebooks and four already used. Approving
+one more leaves five and INR 250,000 net. On upgrade, the new line starts at
+**five**, not ten and not four. We check history against the opening without
+debiting again. A copy that matches is not independent proof of what was ordered.
+
+- `po_orders` stores one header per organisation and PO, with the vendor
+  snapshot, order status and currency. `po_lines` is keyed by organisation, PO
+  and SKU. A separate unique, scoped reference links the current import row.
+  Reordering an allowed replacement changes positions, not the SKU to debit.
+  Replacement is forbidden after approval. A debit changes only remaining
+  quantities and net, never the ordered or prior facts.
+- Back up the synthetic ledger, stop old servers and workers, then start the
+  new application. Alembic `004_po_lines` copies closing quantities and net once.
+  It never changes decisions, allocations, confirmations or receipts. Missing
+  identities leave a reconciliation gap; absent numeric facts stay null.
+  Duplicate keys or conflicting headers stop migration. Check the revision
+  and restore a verified pre-upgrade backup before reverting the application.
+  Never mix writer versions.
+- In an isolated rehearsal only, downgrading 004 removes the two parallel
+  tables while retaining 003. Preserve evidence first: rebuilding a projection
+  discards evidence of discrepancies. Do not downgrade, restart, edit balances
+  or import over a discrepancy as a repair.
+- The application still selects orders from the register. Under the writer
+  lock R30 compares header and line facts, quantity and net for each claim.
+  It debits each representation from its **own** balance using actual pre-tax
+  net. It verifies the staged decision, balances, journal and receipts before
+  commit. A missing or inconsistent line before posting holds the entire
+  invoice for review, not unrelated orders. A failed staged write rolls back
+  both orders and the outbox. Only a technical failure permits technical retry.
+- The manager API adds `sql_balance` (decimal strings or null) and `parity`.
+  MATCH means the two copies agree; still check the history and report status.
+  INCOMPLETE indicates missing facts. MISMATCH can include MISSING_SQL_LINE,
+  SQL_FACT_DRIFT or SQL_BALANCE_DRIFT. A matching net does not prove that
+  units, supplier, currency or other facts are correct. The report never writes.
+- PostgreSQL uses NUMERIC; SQLite uses decimal text for the new facts and
+  capacity. Two four-decimal inputs can produce an eight-decimal product.
+  Only internal remaining capacity uses the wider parser. Invoice and import
+  fields keep the original limits. There is no rounding allowance for drift.
 
 ## What is stored and what is not changed
 
@@ -191,7 +233,7 @@ before that switch.
 ## Local regression checks
 
 ```bash
-python -m pytest -q tests/test_posting_guard.py tests/test_reconciliation.py tests/test_ledger.py tests/test_workspaces.py tests/test_procurement.py
+python -m pytest -q tests/test_po_lines.py tests/test_posting_guard.py tests/test_reconciliation.py tests/test_ledger.py tests/test_workspaces.py tests/test_procurement.py
 ```
 
 Use an isolated database ending in `_test` for the PostgreSQL variant, as in

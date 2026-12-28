@@ -6,6 +6,8 @@ from decimal import Decimal, InvalidOperation, localcontext
 
 from sqlalchemy import text
 
+import po_lines
+
 FACTS = ("quantity", "price", "prior_qty", "prior_net")
 IDENTITY = ("po", "sku", "vendor_id", "currency")
 
@@ -197,7 +199,7 @@ def read_postings(c, params, issues, index, by_ref):
     return paid, count, unresolved
 
 
-def compare(row, entry, posted, issues, confirmation):
+def compare(row, entry, posted, issues, confirmation, shadow):
     """Amounts are pre-tax, posted at actual invoice prices, not ordered prices."""
     po, sku, currency = (row.get(k) or entry.get(k) for k in ("po", "sku", "currency"))
     stored_q, stored_n = number(entry.get("qty_left")), number(entry.get("net_left"))
@@ -236,6 +238,7 @@ def compare(row, entry, posted, issues, confirmation):
                 dn = stored_n - expected_n
                 if dn:
                     issues.add("NET_DRIFT")
+    parity = po_lines.compare(entry, shadow, number, issues)
     status = (
         "BALANCED"
         if not issues
@@ -251,6 +254,10 @@ def compare(row, entry, posted, issues, confirmation):
         origin=row["origin"],
         status=status,
         issues=sorted(issues),
+        parity=parity,
+        sql_balance=pair(number(shadow["qty_left"]), number(shadow["net_left"]))
+        if shadow
+        else pair(None, None),
         ordered=pair(q, q * p if q is not None and p is not None else None),
         prior=pair(u, v),
         posted=pair(*posted) if "INVALID_POSTING" not in issues else pair(None, None),
@@ -283,10 +290,11 @@ def snapshot(c, org):
             text("select ref,facts from opening_confirmations where org=:org"), params
         ).all()
     )
+    shadows = po_lines.inspect_lines(c, org)
     issues = defaultdict(set)
     index = {}
     by_ref = {}
-    for ref in sorted(entries.keys() | openings.keys()):
+    for ref in sorted(entries.keys() | openings.keys() | shadows.keys()):
         entry = entries.get(ref, {})
         if ref not in entries:
             issues[ref].add("MISSING_REGISTER")
@@ -310,6 +318,7 @@ def snapshot(c, org):
             paid[ref],
             issues[ref],
             confirmations.get(ref),
+            shadows.get(ref),
         )
         for ref in by_ref
     ]
@@ -364,16 +373,16 @@ def check_claims(c, org, locked, claims):
                 + ", ".join(sorted(issues)).lower().replace("_", " ")
             )
         else:
-            detail += (
-                "Ordered amounts less prior use and posted invoices match the register."
-            )
+            detail += "The register and SQL line match the opening less prior use and posted invoices."
         yield dict(
             label="Posting reconciliation",
             rule="R30",
             ok=not issues,
             detail=detail,
-            source="PO opening / decision / posting receipt / current register",
-            control_version="posting-v1",
+            source="PO opening / decision / posting receipt / current register / SQL line",
+            control_version="posting-v2",
+            parity=row["parity"] if row else None,
+            sql_balance=row["sql_balance"] if row else pair(None, None),
             po=po,
             sku=sku,
             ref=row["ref"] if row else None,

@@ -209,7 +209,12 @@ or correction. Double-check the displayed organisation after switching.
 **Ledger upgrade:** prefer a fresh demo. Back up any existing ledger and stop all
 old servers and workers before a normal startup. Alembic upgrades a complete
 pre-workspace database into `local` in place. It rebuilds allocation records from
-stored approvals, not a second debit. It cannot merge tenants on downgrade.
+stored approvals, not a second debit. Alembic 004 copies the **remaining**
+quantity and net to SQL order lines. **Procurement → Check balances** compares
+them with the register and invoice history. A mismatch holds the affected
+invoice. Restart does not repair a discrepancy. See the
+[upgrade and recovery notes](docs/RECONCILIATION.md#parallel-order-lines-004).
+The workspace migration cannot merge tenants on downgrade.
 Restore the backup for rollback. Never attach the demo to production.
 
 ## Five-minute demo

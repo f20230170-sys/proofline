@@ -10,7 +10,7 @@ from sqlalchemy import event
 from sqlalchemy.exc import OperationalError
 from temporary_pg import binaries, connection_pool, disposable_pg
 from test_core import process
-from test_ledger import ledger
+from test_ledger import ledger, shadow
 from test_procurement import allocations
 from test_recovery import expire
 
@@ -78,6 +78,7 @@ def state(cluster, job):
             jobs = app.jobs(c)
             assert [j["id"] for j in jobs] == [job]
             pending = app.allrows(c, "select id,body,sent from outbox where org=:org")
+        assert shadow(observer) == ledger(observer)
         return jobs[0], ledger(observer), allocations(observer), pending
 
 

@@ -52,7 +52,14 @@ def corpus():
         "renderer": digest(Path(__file__).read_bytes()),
         "controls": {
             name: digest((ROOT.parent / name).read_bytes())
-            for name in ("rules.py", "supplier.py", "evidence.py")
+            for name in (
+                "rules.py",
+                "supplier.py",
+                "evidence.py",
+                "reconciliation.py",
+                "po_lines.py",
+                "migrations/po_projection_v1.py",
+            )
         },
         "route": "local-no-providers",
         "ledger": "sqlite-default-2pct",

@@ -177,7 +177,7 @@ def test_equal_tampering_still_fails_evidence(store):
     row = line(report(store), "PO-101")
     assert values(row["difference"]) == (0, 0)
     assert (
-        row["issues"] == ["AMOUNT_MISMATCH", "RECEIPT_MISMATCH"]
+        row["issues"] == ["AMOUNT_MISMATCH", "RECEIPT_MISMATCH", "SQL_BALANCE_DRIFT"]
         and row["status"] == "DRIFT"
     )
 

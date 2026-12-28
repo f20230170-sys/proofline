@@ -10,6 +10,7 @@ import time
 import uuid
 from contextlib import asynccontextmanager, contextmanager
 from datetime import datetime, timezone
+from decimal import localcontext
 from pathlib import Path
 from typing import NamedTuple, TypedDict
 
@@ -29,6 +30,7 @@ from starlette.exceptions import HTTPException as StarletteError
 import diagnostics
 import intake
 import operations
+import po_lines
 import reconciliation
 from access import LOCAL, authenticate, current, load_directory
 from disclosure import advisory
@@ -36,7 +38,7 @@ from evidence import stamp_checks
 from extract import InvalidDocument, Invoice, cache_key, extract
 from generate import header, root
 from intelligence import insights, rank
-from rules import decide, matching_evidence, num, suggest
+from rules import capacity, decide, matching_evidence, num, suggest
 from storage import migrate, provision
 from supplier import resolve, tax_token
 
@@ -185,9 +187,13 @@ def validated_register(records, columns=None):
         q, p, prev, net = [
             num(d[k]) for k in ["quantity", "price", "prior_qty", "prior_net"]
         ]
-        if min(q, p) <= 0 or not 0 <= prev <= q or not 0 <= net <= q * p:
-            raise ValueError("Invalid quantity or value")
-        d.update(qty_left=str(q - prev), net_left=str(q * p - net))
+        # A product of two 12.4 source values can need 32 significant digits.
+        with localcontext() as ctx:
+            ctx.prec = 64
+            ceiling = q * p
+            if min(q, p) <= 0 or not 0 <= prev <= q or not 0 <= net <= ceiling:
+                raise ValueError("Invalid quantity or value")
+            d.update(qty_left=str(q - prev), net_left=str(ceiling - net))
         parsed.append(d)
     if not parsed:
         raise ValueError("No purchase orders")
@@ -215,6 +221,7 @@ def register(c, records, columns=None):
         )
     # Same transaction as register replacement. No later posting updates these facts.
     reconciliation.capture(c, org(), parsed)
+    po_lines.replace(c, org(), parsed)
 
 
 def init():
@@ -403,7 +410,7 @@ def match(s):
             and p["vendor_id"] == identity.vendor_id
             and p["currency"] == d["currency"]
             and p["po_status"] == "Open"
-            and num(p["qty_left"]) > 0
+            and capacity(p["qty_left"]) > 0
         ]
     named_order = d["po"] or any(item.get("po") for item in d["items"])
     routing = ex.setdefault("routing", {})
@@ -543,12 +550,14 @@ def final(c, r, ex, action=None):
         ):
             j = check["ref"]
             p = locked[j]
-            new = dict(
-                p,
-                qty_left=str(num(p["qty_left"]) - num(a["qty"])),
-                net_left=str(num(p["net_left"]) - num(a["net"])),
-            )
-            if min(num(new["qty_left"]), num(new["net_left"])) < 0:
+            with localcontext() as ctx:
+                ctx.prec = 64
+                new = dict(
+                    p,
+                    qty_left=str(capacity(p["qty_left"]) - num(a["qty"])),
+                    net_left=str(capacity(p["net_left"]) - num(a["net"])),
+                )
+            if min(capacity(new["qty_left"]), capacity(new["net_left"])) < 0:
                 raise RuntimeError("Negative PO balance; abort allocation")
             updated = sql(
                 c,
@@ -558,6 +567,7 @@ def final(c, r, ex, action=None):
             )
             if updated.rowcount != 1:
                 raise RuntimeError("PO line not posted")
+            po_lines.debit(c, org(), j, a)
             sql(
                 c,
                 """insert into item_allocations(org,job,ref,po,sku,qty,net)
@@ -1197,7 +1207,8 @@ def simulate(tolerance: str):
                 # A tolerance replay cannot resolve a hold on the recorded ledger.
                 after="REVIEW"
                 if any(
-                    x.get("control_version") == "posting-v1" and not x.get("ok")
+                    x.get("control_version") in ("posting-v1", "posting-v2")
+                    and not x.get("ok")
                     for x in r.get("checks", [])
                 )
                 else decide(r["ex"], r["snapshot"], r["history"], tolerance)["status"],

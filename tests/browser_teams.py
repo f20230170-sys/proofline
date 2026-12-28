@@ -93,6 +93,10 @@ with sync_playwright() as pw:
     table = page.get_by_role("table", name="Balance breakdown")
     expect(table.get_by_role("row").filter(has_text="PO-101")).to_contain_text("250000")
     expect(table.get_by_role("row").filter(has_text="PO-102")).to_contain_text("450000")
+    expect(table.get_by_role("columnheader", name="SQL line left")).to_be_visible()
+    expect(
+        table.get_by_role("row").filter(has_text="PO-101").get_by_role("cell").nth(6)
+    ).to_contain_text("250000")
     page.set_viewport_size({"width": 390, "height": 844})
     expect(button("Check balances")).to_be_visible()
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")

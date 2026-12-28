@@ -37,6 +37,16 @@ def ledger(store):
         }
 
 
+def shadow(store):
+    with store.connect() as c:
+        return {
+            (po, sku): (Decimal(q), Decimal(n))
+            for po, sku, q, n in app.sql(
+                c, "select po,sku,qty_left,net_left from po_lines where org=:org"
+            )
+        }
+
+
 def test_no_cross_subsidy(store):
     # Vary prior spend independently of quantity. Another SKU cannot fund the first.
     book = [row.copy() for row in rows]
@@ -53,10 +63,10 @@ def test_no_cross_subsidy(store):
     before = ledger(store)
     job = run(pdf())
     assert job["status"] == "REVIEW"
-    assert not job["alloc"] and ledger(store) == before
+    assert not job["alloc"] and shadow(store) == ledger(store) == before
     assert "295000" in job["reason"]
     assert app.review(job["id"], "approve", {"note": "Evidence rechecked"}) == "REVIEW"
-    assert ledger(store) == before
+    assert shadow(store) == ledger(store) == before
 
 
 def test_exact_partial_sequence(store):
@@ -71,6 +81,7 @@ def test_exact_partial_sequence(store):
     for i, (qty, remaining) in enumerate([(40, 60), (45, 15), (20, 15)]):
         job = run(boxes(f"EX-{i}", qty))
         assert job["status"] == ("REVIEW" if i == 2 else "APPROVED")
+        assert shadow(store) == ledger(store)
         assert ledger(store)[key] == (remaining, remaining * 1000)
         audit = reconcile(store, app.org())
         assert audit["status"] == "BALANCED" and audit["postings"] == min(i + 1, 2)
@@ -93,9 +104,11 @@ def test_race_consumes_once(store):
     decisions = [app.detail(i) for i in ids]
     assert sorted(r["status"] for r in decisions) == ["APPROVED", "REVIEW"]
     assert sum(len(r["alloc"]) for r in decisions) == 1
+    assert shadow(store) == ledger(store)
     assert ledger(store)["PO-404", "INK"] == (4, 10000)
     held = next(r for r in decisions if r["status"] == "REVIEW")
     assert app.review(held["id"], "approve", {"note": "Recheck balance"}) == "REVIEW"
+    assert shadow(store) == ledger(store)
     assert ledger(store)["PO-404", "INK"] == (4, 10000)
     audit = reconcile(store, app.org())
     assert audit["postings"] == 1 and audit["exceptions"] == 0
@@ -108,4 +121,4 @@ def test_hold_preserves_balance(store, extra):
     before = ledger(store)
     job = run(pdf(extra=extra))
     assert job["status"] == "REVIEW" and not job["alloc"]
-    assert ledger(store) == before
+    assert shadow(store) == ledger(store) == before

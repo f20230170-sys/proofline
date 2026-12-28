@@ -22,6 +22,19 @@ def num(x):
         return D(-1)
 
 
+def capacity(value):
+    """Internal remaining amounts may be a product of two 12.4 inputs.
+
+    Never use this wider parser for document fields or imported source facts.
+    Decimal may also have emitted a small remainder such as 1E-8.
+    """
+    raw = str(value)
+    if not re.fullmatch(r"[0-9]{1,24}(?:\.[0-9]{1,8})?(?:E-[1-8])?", raw):
+        return D(-1)
+    amount = D(raw)
+    return amount if amount.as_tuple().exponent >= -8 else D(-1)
+
+
 def cash(n):
     return n.quantize(D(".01"), rounding=ROUND_HALF_UP)
 
@@ -408,7 +421,7 @@ def decide(ex, rows, history, tol, selected="", verified=False, authorised=False
                 for r in same
                 if r["currency"] == d["currency"]
                 and r["po_status"] == "Open"
-                and num(r["qty_left"]) > 0
+                and capacity(r["qty_left"]) > 0
             ]
             hits = exact_orders(items, order_rows)
             if len(hits) == 1:
@@ -525,7 +538,7 @@ def decide(ex, rows, history, tol, selected="", verified=False, authorised=False
             amount = n if not bundle else q * num(r["price"])
             check(
                 "Available quantity",
-                ref not in used and q <= num(r["qty_left"]),
+                ref not in used and q <= capacity(r["qty_left"]),
                 f"{order} / {key} • {q} requested / {r['qty_left']} left",
                 actual=str(q),
                 expected=r["qty_left"],
@@ -533,7 +546,7 @@ def decide(ex, rows, history, tol, selected="", verified=False, authorised=False
                 sku=key,
                 po=order,
             )
-            available = num(r["net_left"])
+            available = capacity(r["net_left"])
             check(
                 "Remaining line balance",
                 0 < amount <= available,
@@ -583,7 +596,7 @@ def decide(ex, rows, history, tol, selected="", verified=False, authorised=False
     # different order. Invoice-wide tax, duplicates and authority stay global.
     for order, lines in by_po.items():
         requested = sum((num(a["net"]) for a in alloc if a["po"] == order), D(0))
-        left = sum(num(r["net_left"]) for r in lines)
+        left = sum(capacity(r["net_left"]) for r in lines)
         check(
             "Remaining PO balance",
             0 < requested <= left,

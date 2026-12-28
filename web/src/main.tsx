@@ -195,6 +195,8 @@ type CheckedLine = {
   posted: Balance;
   expected: Balance;
   recorded: Balance;
+  sql_balance: Balance;
+  parity: "MATCH" | "INCOMPLETE" | "MISMATCH";
   difference: Balance;
 };
 type Reconciliation = {
@@ -312,9 +314,10 @@ function OrderCheck() {
           <details open={report.status !== "BALANCED"}>
             <summary>Balance breakdown</summary>
             <p>
-              Each column shows units, then net in the order currency.
-              Difference is recorded minus expected. A dash means the value
-              could not be verified. This check does not change balances.
+              Each column shows units, then net in the order currency. Compare
+              the register with the separate SQL line. Difference is recorded
+              minus expected. A dash means the value could not be verified. This
+              check does not change balances.
             </p>
             <div className="scroll">
               <table aria-label="Balance breakdown">
@@ -327,6 +330,7 @@ function OrderCheck() {
                       "Posted",
                       "Expected left",
                       "Recorded left",
+                      "SQL line left",
                       "Difference",
                       "Result",
                     ].map((x) => (
@@ -349,6 +353,7 @@ function OrderCheck() {
                       <td>{figures(row.posted)}</td>
                       <td>{figures(row.expected)}</td>
                       <td>{figures(row.recorded)}</td>
+                      <td>{figures(row.sql_balance)}</td>
                       <td>{figures(row.difference)}</td>
                       <td>
                         {row.status === "BALANCED"
@@ -1380,14 +1385,22 @@ function Inspect({ id, run, goBack, member }: any) {
                     {c.label}
                   </b>
                   <small>{c.detail}</small>
-                  {c.control_version === "posting-v1" && !c.ok && (
-                    <small>
-                      Expected: {c.expected.qty ?? "—"} units ·{" "}
-                      {c.expected.net ?? "—"} {c.currency} net. Recorded:{" "}
-                      {c.actual.qty ?? "—"} units · {c.actual.net ?? "—"}{" "}
-                      {c.currency} net.
-                    </small>
-                  )}
+                  {["posting-v1", "posting-v2"].includes(c.control_version) &&
+                    !c.ok && (
+                      <small>
+                        Expected: {c.expected.qty ?? "—"} units ·{" "}
+                        {c.expected.net ?? "—"} {c.currency} net. Recorded:{" "}
+                        {c.actual.qty ?? "—"} units · {c.actual.net ?? "—"}{" "}
+                        {c.currency} net.
+                        {c.parity === "MISMATCH" && c.sql_balance && (
+                          <>
+                            {" "}
+                            SQL line: {c.sql_balance.qty ?? "—"} units ·{" "}
+                            {c.sql_balance.net ?? "—"} {c.currency} net.
+                          </>
+                        )}
+                      </small>
+                    )}
                 </div>
               </div>
             ))}
