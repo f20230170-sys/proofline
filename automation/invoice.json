@@ -5,7 +5,8 @@
     "executionOrder": "v1",
     "saveDataErrorExecution": "none",
     "saveDataSuccessExecution": "none",
-    "saveManualExecutions": false
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false
   },
   "nodes": [
     {
@@ -20,7 +21,8 @@
       "parameters": {
         "format": "resolved",
         "options": {},
-        "downloadAttachments": true
+        "downloadAttachments": true,
+        "postProcessAction": "nothing"
       }
     },
     {
@@ -77,6 +79,32 @@
       "maxTries": 3,
       "waitBetweenTries": 1000,
       "onError": "continueErrorOutput"
+    },
+    {
+      "id": "d",
+      "name": "Attachment counts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        700,
+        -80
+      ],
+      "parameters": {
+        "jsCode": "const counts = { ACCEPTED: 0, REUSED: 0, INVALID: 0, CONFLICT: 0 };\nfor (const item of $input.all()) {\n  const rows = item.json.results;\n  if (!Array.isArray(rows) || rows.length !== 1 || !Object.keys(counts).includes(rows[0].receipt)) {\n    throw new Error('Unknown attachment receipt: replay the source message');\n  }\n  counts[rows[0].receipt]++;\n}\nreturn [{ json: { ...counts, needsAttention: counts.INVALID + counts.CONFLICT } }];"
+      }
+    },
+    {
+      "id": "e",
+      "name": "Replay from retained mailbox",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        700,
+        120
+      ],
+      "parameters": {
+        "errorMessage": "Incomplete intake. Replay the retained message with original Message-ID and slots."
+      }
     }
   ],
   "connections": {
@@ -96,6 +124,24 @@
         [
           {
             "node": "Submit to Proofline",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Submit to Proofline": {
+      "main": [
+        [
+          {
+            "node": "Attachment counts",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Replay from retained mailbox",
             "type": "main",
             "index": 0
           }

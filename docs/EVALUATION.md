@@ -143,3 +143,14 @@ first result was the intended rule in 6/6 on each engine. This tiny, overlapping
 development check is neither an unseen evaluation nor evidence of generalisation.
 See [exact procedure and limitations](RETRIEVAL.md). Keep the hosted baseline,
 Jev and optimised comparison arms on the fresh common benchmark.
+
+### Recovery and local automation: quay-v8
+
+Manifest `74a5abfe1dd9e6f9e4a5c3cd4ab89f99aad135aa9fa9322c1669df589ac6acb5` now pins the workflow adapter,
+AP simulator and migration 007 in addition to the earlier controls. Compared
+pre/post workers on the same fourteen synthetic inputs, in both cache modes
+and with both the local reader and total-dropping negative control. All 56
+scored observations were unchanged; local still matches the frozen reference.
+No target, threshold or scored output was changed. The local candidate passed
+(14/14 decisions, 131/132 fields, 0/8 false approvals per mode); the negative
+control remained blocked (7/14 decisions). No hosted readers were invoked.

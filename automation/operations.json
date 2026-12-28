@@ -1,0 +1,93 @@
+{
+  "name": "Proofline • local AP schedule",
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "none",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false,
+    "timezone": "Asia/Kolkata"
+  },
+  "nodes": [
+    {
+      "id": "a",
+      "name": "Every 15 minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "b",
+      "name": "Run local AP desk",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000
+        },
+        "url": "http://api:8000/api/v1/automation/tick"
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000
+    },
+    {
+      "id": "c",
+      "name": "Check for exceptions",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const r = $input.first().json;\nif (!r.created || r.accounting_blocked || r.stale_leases || r.exhausted_deliveries || r.worker !== 'alive') {\n  throw new Error('Check AP worker or ledger. No external actions taken.');\n}\nreturn [{json: {localReceipts: r.created, failedJobs: r.failed, drainNextRun: r.backlog_possible}}];"
+      }
+    }
+  ],
+  "connections": {
+    "Every 15 minutes": {
+      "main": [
+        [
+          {
+            "node": "Run local AP desk",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run local AP desk": {
+      "main": [
+        [
+          {
+            "node": "Check for exceptions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

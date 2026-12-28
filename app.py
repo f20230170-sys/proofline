@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 from decimal import localcontext
 from pathlib import Path
 from time import perf_counter_ns
-from typing import NamedTuple, TypedDict
+from typing import NamedTuple
 
 import httpx
 import pymupdf as fitz
@@ -21,13 +21,13 @@ from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, UploadFi
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from langgraph.graph import END, START, StateGraph
 from langsmith import tracing_context
 from openpyxl import load_workbook
 from prometheus_client import Counter, generate_latest
 from sqlalchemy import bindparam, create_engine, event, text
 from starlette.exceptions import HTTPException as StarletteError
 
+import automation_local
 import diagnostics
 import intake
 import operations
@@ -35,6 +35,7 @@ import order_lookup
 import po_lines
 import policy
 import reconciliation
+import workflow
 from access import LOCAL, authenticate, current, load_directory
 from evidence import check_candidate, stamp_checks
 from extract import InvalidDocument, Invoice, cache_key, extract
@@ -365,6 +366,15 @@ def claim():
         with acting_as(LOCAL.model_copy(update={"org": company})):
             r = read(c, i)
             if r["status"] == "RUNNING":
+                r["lease_losses"] = r.get("lease_losses", 0) + 1
+                if r["lease_losses"] >= workflow.MAX_LOSSES:
+                    r.update(
+                        status="FAILED",
+                        reason="Worker recovery limit reached. Check worker health before retrying.",
+                    )
+                    trace(r, r["reason"])
+                    put(c, r)
+                    return None
                 trace(r, "Stale worker lease reclaimed")
             r["attempt"] = r.get("attempt", 0) + 1
             r["status"] = "RUNNING"
@@ -372,14 +382,6 @@ def claim():
             trace(r, "Reading document")
             put(c, r)
             return Claim(i, r["attempt"], company)
-
-
-class State(TypedDict):
-    id: str
-    attempt: int
-    started: datetime
-    ex: dict
-    policy_hints: tuple
 
 
 def parse(s):
@@ -396,9 +398,8 @@ def parse(s):
     ex = json.loads(cached) if cached else extract(raw)
     if cached:
         ex.update(calls=[], cached=True)
-    with db.begin() as c:
-        lock(c)
-        r = owned(c, s)
+
+    def commit(c, r):
         if not cached and not ex["errors"]:
             sql(
                 c,
@@ -415,7 +416,15 @@ def parse(s):
             + ex["method"],
         )
         r["ex"] = ex
-        put(c, r)
+
+    if s.get("defer"):
+        s["commit"] = commit
+    else:
+        with db.begin() as c:
+            lock(c)
+            r = owned(c, s)
+            commit(c, r)
+            put(c, r)
     return {"ex": ex}
 
 
@@ -491,16 +500,24 @@ def match(s):
             else "verify_source",
             choices=[],
         )
-    with db.begin() as c:
-        lock(c)
-        r = owned(c, s)
+
+    def commit(c, r):
         trace(
             r,
             "PO lookup"
             if named_order and identity.valid
             else "PO suggestions • " + routing["matching"]["outcome"].replace("_", " "),
         )
-        put(c, r)
+        r["ex"] = ex
+
+    if s.get("defer"):
+        s["commit"] = commit
+    else:
+        with db.begin() as c:
+            lock(c)
+            r = owned(c, s)
+            commit(c, r)
+            put(c, r)
     return {"ex": ex, "policy_hints": hints}
 
 
@@ -767,11 +784,44 @@ def finish(s):
     return {}
 
 
-g = StateGraph(State)
-g.add_sequence([parse, match, finish])
-g.add_edge(START, "parse")
-g.add_edge("finish", END)
-graph = g.compile()
+def advance_claim(state):
+    with db.begin() as c:
+        r = owned(c, state)
+        previous = workflow.head(c, org(), r)
+    if previous:
+        state["ex"] = r["ex"]
+    while not previous or previous["stage"] == "match":
+        node = match if previous else parse
+        state["defer"] = True
+
+        def run_node():
+            state.update(node(state))
+
+        # Providers run outside the writer fence. Persist only if the lease
+        # still belongs to us. Document, cache and cursor move together.
+        result = workflow.advance(org(), r, previous, run_node)
+        with db.begin() as c:
+            lock(c)
+            r = owned(c, state)
+            state.pop("commit")(c, r)
+            workflow.save(c, org(), r, result)
+            put(c, r)
+            previous = workflow.head(c, org(), r)
+
+    with db.begin() as c:
+        lock(c)
+        r = owned(c, state)
+        previous = workflow.head(c, org(), r)
+        result = workflow.advance(
+            org(),
+            r,
+            previous,
+            lambda: final(c, r, r["ex"], hints=state.get("policy_hints")),
+        )
+        workflow.save(c, org(), r, result)
+        put(c, r)
+    record_committed_decision(r)
+    observe(r, state["started"])
 
 
 def process(claimed: Claim):
@@ -784,10 +834,10 @@ def _process(claimed: Claim):
     started = datetime.now(timezone.utc)
     state = {"id": claimed.id, "attempt": claimed.attempt, "started": started}
     try:
-        # A graph input contains internal IDs; its intermediate state contains the PDF.
+        # Do not export internal workflow IDs or intermediate node activity.
         # A parent callback must not inherit any of it, even if shell tracing is on.
         with tracing_context(enabled=False, parent=False):
-            graph.invoke(state)
+            advance_claim(state)
     except Superseded:
         return
     except Exception as e:
@@ -819,9 +869,27 @@ def dispatch(url):
         raise RuntimeError("No shared notification sink in company mode")
     with db.begin() as c:
         events = allrows(
-            c, "select * from outbox where org=:org and sent=0 order by id limit 10"
+            c,
+            """select id,body from outbox where org=:org and sent=0
+            and attempts<6 and retry_at<=:stamp order by retry_at,id limit 10""",
+            stamp=time.time(),
         )
     for e in events:
+        # Short delivery lease. No writer fence across HTTP. A lost acknowledgement
+        # always reuses the same ID, even if a different worker takes over.
+        with db.begin() as c:
+            stamp = time.time()
+            attempt = sql(
+                c,
+                """update outbox set attempts=attempts+1,retry_at=:until
+                 where org=:org and id=:i and sent=0 and attempts<6 and retry_at<=:stamp
+                 returning attempts""",
+                until=stamp + 60,
+                stamp=stamp,
+                i=e["id"],
+            ).scalar()
+        if not attempt:
+            continue
         try:
             httpx.post(
                 url,
@@ -835,17 +903,36 @@ def dispatch(url):
                 timeout=5,
             ).raise_for_status()
         except httpx.HTTPError:
-            # Do not let a single rejected event stop the rest of this batch.
             logging.warning("Notification pending")
+            delay = 0 if attempt == 1 else min(900, 5 * 2 ** (attempt - 2))
+            with db.begin() as c:
+                sql(
+                    c,
+                    """update outbox set retry_at=:next where org=:org
+                        and id=:i and sent=0 and attempts=:attempt""",
+                    i=e["id"],
+                    attempt=attempt,
+                    next=time.time() + delay,
+                )
             continue
         with db.begin() as c:
             sql(c, "update outbox set sent=1 where org=:org and id=:i", i=e["id"])
 
 
+def pulse():
+    with db.begin() as c:
+        lock(c)
+        for company in sorted({member.org for member in directory} or {LOCAL.org}):
+            automation_local.heartbeat(c, company, time.time())
+
+
 def worker(stop):
-    nextsend = 0
+    nextbeat = nextsend = 0
     while not stop.is_set():
         try:
+            if time.monotonic() >= nextbeat:
+                pulse()
+                nextbeat = time.monotonic() + 15
             i = claim()
             if i:
                 process(i)
@@ -925,6 +1012,46 @@ def metrics():
     if directory:
         raise HTTPException(404, "Global metrics disabled in company mode")
     return Response(generate_latest(), media_type="text/plain")
+
+
+@api.get("/automation/health")
+def worker_status():
+    with db.begin() as c:
+        return automation_local.summary(c, org(), time.time())
+
+
+@api.post("/automation/redrive")
+def redrive_notifications(x_manager_key: str = Header("")):
+    current.get().require_manager(x_manager_key)
+    with db.begin() as c:
+        lock(c)
+        count = sql(
+            c,
+            """update outbox set attempts=0,retry_at=0 where org=:org
+            and attempts>=6 and sent=0 and retry_at<=:stamp""",
+            stamp=time.time(),
+        ).rowcount
+    return {"requeued": count}
+
+
+@api.post("/automation/tick")
+def local_cycle():
+    # A workspace can schedule its own deterministic local simulation. No
+    # manager credential is ever given to a mailbox or scheduler.
+    with db.begin() as c:
+        lock(c)
+        return automation_local.tick(c, org(), jobs(c), operations.now())
+
+
+@api.get("/automation/receipts")
+def local_receipts(
+    category: str = "", limit: int = 50, x_manager_key: str = Header("")
+):
+    current.get().require_manager(x_manager_key)
+    if not 1 <= limit <= 200:
+        raise HTTPException(422, "Choose between 1 and 200 receipts")
+    with db.begin() as c:
+        return automation_local.inbox(c, org(), category, limit)
 
 
 @api.get("/overview")
@@ -1096,10 +1223,22 @@ def reprocess(i: str, x_manager_key: str = Header("")):
             raise HTTPException(409, "Only failed processing jobs can be retried")
         if not r.get("retryable", True):
             raise HTTPException(409, "A new readable copy is required")
-        r.update(status="QUEUED", reason="Waiting for retry")
+        r.update(status="QUEUED", lease_losses=0, reason="Waiting for retry")
         trace(r, "Retry requested")
         put(c, r)
     return {"id": i, "status": "QUEUED"}
+
+
+@api.get("/invoices/{i}/workflow")
+def workflow_history(i: str):
+    with db.begin() as c:
+        read(c, i)
+        return allrows(
+            c,
+            """select seq,stage,revision,attempt,occurred from workflow_events
+                            where org=:org and job=:i order by seq""",
+            i=i,
+        )
 
 
 @api.get("/invoices/{i}/events")
@@ -1203,52 +1342,66 @@ def review(i: str, action: str, body: dict, x_manager_key: str = Header("")):
                 actor.check_limit(num(fields["total"]), fields["currency"])
             if action == "correct" and actor.user not in r["makers"]:
                 r["makers"].append(actor.user)
-        # Keep the evaluation the reviewer actually saw, even when the live
-        # tolerance and remaining balances change before the transaction.
-        r["reviews"].append(
-            dict(
-                version=r.get("version"),
-                tolerance=r.get("tolerance"),
-                checks=r["checks"],
-                validation=r.get("validation"),
-                actor=actor.user,
-                role=actor.role,
-                limit_inr=actor.limit_inr,
-                prior_po=r.get("po"),
-                prior_lookup=r.get("lookup"),
-                policy_evidence=r.get("policy_evidence"),
-                action=action,
-                note=body["note"],
-                original=r["ex"]["data"].copy(),
-                reason=r["reason"],
-                time=time.time(),
+        previous = workflow.head(c, org(), r)
+        with tracing_context(enabled=False, parent=False):
+            result = workflow.advance(
+                org(),
+                r,
+                previous,
+                lambda: _apply_review(c, r, actor, action, body),
+                review=True,
             )
-        )
-        if action == "clarify":
-            record_action(c, r)
-            trace(r, "Clarification requested")
-            put(c, r)
-            return r["status"]
-        if action in ["correct", "approve"]:
-            if body.get("data"):
-                try:
-                    r["ex"]["data"] = Invoice.model_validate(body["data"]).model_dump()
-                except Exception:
-                    raise HTTPException(422, "Invalid invoice fields")
-            r["selected"] = body.get("po", r.get("selected", ""))
-            if (
-                r["selected"]
-                and r["ex"]["data"]["po"]
-                and r["selected"] != r["ex"]["data"]["po"]
-            ):
-                raise HTTPException(
-                    422, "Correct conflicting PO evidence before rechecking"
-                )
-            r["verified"] = True
-        r["reviews"][-1]["corrected"] = r["ex"]["data"].copy()
-        final(c, r, r["ex"], action)
-    record_committed_decision(r)
+        workflow.save(c, org(), r, result)
+        put(c, r)
+    if action != "clarify":
+        record_committed_decision(r)
     return r["status"]
+
+
+def _apply_review(c, r, actor, action, body):
+    # Keep the evaluation the reviewer actually saw, even when the live
+    # tolerance and remaining balances change before the transaction.
+    r["reviews"].append(
+        dict(
+            version=r.get("version"),
+            tolerance=r.get("tolerance"),
+            checks=r["checks"],
+            validation=r.get("validation"),
+            actor=actor.user,
+            role=actor.role,
+            limit_inr=actor.limit_inr,
+            prior_po=r.get("po"),
+            prior_lookup=r.get("lookup"),
+            policy_evidence=r.get("policy_evidence"),
+            action=action,
+            note=body["note"],
+            original=r["ex"]["data"].copy(),
+            reason=r["reason"],
+            time=time.time(),
+        )
+    )
+    if action == "clarify":
+        record_action(c, r)
+        trace(r, "Clarification requested")
+        return r["status"]
+    if action in ["correct", "approve"]:
+        if body.get("data"):
+            try:
+                r["ex"]["data"] = Invoice.model_validate(body["data"]).model_dump()
+            except Exception:
+                raise HTTPException(422, "Invalid invoice fields")
+        r["selected"] = body.get("po", r.get("selected", ""))
+        if (
+            r["selected"]
+            and r["ex"]["data"]["po"]
+            and r["selected"] != r["ex"]["data"]["po"]
+        ):
+            raise HTTPException(
+                422, "Correct conflicting PO evidence before rechecking"
+            )
+        r["verified"] = True
+    r["reviews"][-1]["corrected"] = r["ex"]["data"].copy()
+    final(c, r, r["ex"], action)
 
 
 @api.get("/procurement/reconciliation")

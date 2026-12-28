@@ -89,6 +89,10 @@ It builds a synthetic MIME message, checks the n8n attachment mapping with Node
 and exercises the real FastAPI handlers locally. No mailbox credentials, model
 keys, email delivery or live automation server are needed.
 
+**Phase 5 offline automation:** [recovery, local AP drafts, reminders and replay](docs/AUTOMATION.md).
+For an opt-in test with an installed n8n CLI, run `PYTHONPATH=. python tests/local_n8n.py`.
+Both exported workflows remain inactive. No mailbox or real delivery is required.
+
 ### Multipart API
 
 Under `/api/v1`, use the existing `X-Workspace-Key` when configured. Repeat the
@@ -285,7 +289,7 @@ Run 07 to see why a price discrepancy prevents posting instead.
 
 ## What is implemented
 
-- Python and FastAPI API, SQLAlchemy with PostgreSQL or SQLite, three LangGraph stages (parse, match, final), durable job records and an outbox. Document bytes are deduplicated by SHA-256. Decisions use a fresh procurement snapshot taken under a transaction lock. SQLite uses BEGIN IMMEDIATE. PostgreSQL takes a transaction-scoped advisory lock for the whole workspace so every writer follows the same order. This is a small-volume design.
+- Python and FastAPI API, SQLAlchemy with PostgreSQL or SQLite, LangGraph parsing, matching, posting and interrupted review with SQL checkpoints, durable job records and an outbox. Document bytes are deduplicated by SHA-256. Decisions use a fresh procurement snapshot taken under a transaction lock. SQLite uses BEGIN IMMEDIATE. PostgreSQL takes a transaction-scoped advisory lock for the whole workspace so every writer follows the same order. This is a small-volume design.
 - Digital text via PyMuPDF, raster evidence via OpenCV + Tesseract English, versioned extraction cache, Pydantic records and optional model adapters. Click a field under **Source evidence** to highlight the submitted page. Digital boxes cover a text line; OCR boxes cover the words, even on sideways or upside-down scans. The original PDF is never replaced.
 - For a scan, Proofline tries up to four right-angle corrections within a shared time budget. It uses invoice labels, not a matching PO total, to choose an orientation. Weak word confidence, soft digits or lost identifiers and totals can cause review. A clean scan can still be misread. These are caution signals, not a calibrated probability.
 - The local reader uses labelled fields and explicit five-column headers. It maps recognised reordered columns by name, but sends a changed layout to review instead of trusting old positions. It does not infer a missing date or reconstruct an unreadable amount from PO balances. Arbitrary layouts still need verification.
@@ -354,7 +358,7 @@ Environment variables are optional. Compose reads .env. For run.sh export variab
 
 - OPENAI_API_KEY enables paid external calls for uncertain readings with eligible evidence. PROOFLINE_READER_BUDGET caps the stages (0 off, 1 Nano, 2 Nano then Mini if needed; default 2 with key). Both stages get selected printed dates, amounts, rates and currency only. No full text or scan is sent. OCR stays local. Unresolved identity, layout or item questions can require manual review. No provider is required for the 16-sample demo.
 - TYPESAFE_API_KEY enables optional external Jev advice when GLiNER is not configured, unavailable or below threshold. Explicit abstention does not escalate. Product descriptions use per-request token aliases. Local evidence retains the originals. Inspect recorded answers under decision evidence. The application uses deterministic matches for approval. [Phase 4](docs/RETRIEVAL.md) uses explicitly installed BGE for candidate retrieval and evidence. Enable the vector extension before migration 006 for the PostgreSQL index; otherwise use local cosine. No vendor cost or accuracy advantage is claimed.
-- NOTIFY_URL causes the worker to POST pending outcome events, including old events. Events now carry only event_id and status. Update receivers expecting a job ID or reason. Use only a local test endpoint. Receivers must deduplicate event_id. The inactive `automation/invoice.json` sends one resolved attachment per HTTP request. The Code node and API contract were tested offline, not the IMAP trigger, credentials, retries inside n8n or a running workflow. Keep it inactive. A future sandbox rehearsal needs stable Message-ID and binary slot mapping, a workspace-specific Header Auth credential (`X-Workspace-Key`), a synthetic source and an operator path for failed deliveries, INVALID and CONFLICT receipts. Never put credentials in workflow JSON.
+- Optional NOTIFY_URL is for an approved local event receiver only. Keep it unset for the demo. Receivers must deduplicate event_id. Use [the local automation guide](docs/AUTOMATION.md) for bounded delivery, recovery and the two inactive n8n templates. No external mail or payments.
 - Tracing is off by default. PROOFLINE_SAFE_TRACING=1 and LANGSMITH_API_KEY together enable optional processing summaries. Never enable automatic graph tracing. Demo and teams startup discard these settings. No hosted service was tested.
 - /metrics exposes process metrics. When running the external worker the API process does not aggregate worker counters. The AI page shows recorded requests and approximate example pricing, not a provider bill. No live benchmark or data redaction guarantee is provided.
 - Use only synthetic files. This is a working prototype, not an audited production AP service. See docs/PROGRESS.md for outstanding scope and verification limits.

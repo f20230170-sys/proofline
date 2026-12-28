@@ -594,3 +594,26 @@ def test_queue_tenant_totals(team, monkeypatch):
         south["operations"]["order"] == []
         and south["operations"]["active_by_currency"] == {}
     )
+
+
+def test_workflow_and_scheduled_effects_do_not_cross_companies(team, store):
+    job = submit(team, 7)
+    app.process(app.claim())
+    url = f"invoices/{job}/workflow"
+    assert team("maya", "GET", url, "south").status_code == 404
+    cursor = team("maya", "GET", url)
+    assert cursor.status_code == 200 and cursor.json()[-1]["stage"] == "wait"
+    assert "snapshot" not in cursor.text
+    assert (
+        team("maya", "POST", "automation/tick").json()["created"]["notification"] == 1
+    )
+    assert team("maya", "GET", "automation/receipts").status_code == 403
+    assert team("maya", "POST", "automation/redrive").status_code == 403
+    assert (
+        team("asha", "GET", "automation/receipts?category=notification", "south").json()
+        == []
+    )
+    assert (
+        len(team("asha", "GET", "automation/receipts?category=notification").json())
+        == 1
+    )

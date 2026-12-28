@@ -192,7 +192,9 @@ def test_mailbox_adapter(client):
     config = json.loads(
         (Path(__file__).parents[1] / "automation/invoice.json").read_text()
     )
-    _, code, http = config["nodes"]
+    _, code, http, counts, failure = config["nodes"]
+    assert config["connections"][http["name"]]["main"][1][0]["node"] == failure["name"]
+    assert counts["name"] == config["connections"][http["name"]]["main"][0][0]["node"]
     assert config["active"] is False
     params = http["parameters"]
     assert params["url"].endswith(EMAIL)

@@ -84,11 +84,11 @@ T082,Low confidence,Escalate,14 labelled readings on one independently authored 
 T083,Models disagree,Review evidence,Conflicting supplier and order IDs and SKU; contradictory bounded PO suggestions leave ledger unchanged,Passed,tests/test_routing.py::test_disagreement_preserves_source
 T084,Incorrect semantic suggestion,Exact checks dominate,03 local double suggests a conflicting order at 0.999; automation and reviewer cannot post,Passed,tests/test_system_one.py::test_local_wrong_order_blocks_exact_match
 T085,Database offline,No committed approval,"Private PostgreSQL stopped before and after commit; retry confirms split comparison and both orders in register, SQL, journal and outbox",Passed,tests/test_outage.py::test_postgres_outage
-T086,Worker stopped,Reclaim stale job,Expired lease with two attempts,Passed,tests/test_recovery.py::test_reclaim_in_flight
+T086,Worker stopped,Reclaim stale job,Third stale lease parks the job; explicit retry keeps its ID; two transient connection failures recover,Passed,tests/test_workflow.py::test_lease_limit_and_retry
 T087,Repeated email,Stable request key,Lost HTTP receipt; replay reversed slots; changed bytes conflict; one ledger effect,Passed,tests/test_batch.py::test_email_lost_response
 T088,Webhook delivery fails,Keep pending event,Timeout with fake receiver,Passed,tests/test_recovery.py::test_delivery_retry
 T089,Correct amount,Recompute,07 corrected net and tax,Passed,tests/test_intake.py::test_policy_and_correction
-T090,Repeated review action,Already resolved,Two decisions on one task,Passed,tests/test_document.py::test_auth
+T090,Repeated review action,Already resolved,07 rolled back then clarified twice; competing decisions return one rejection and one 409,Passed,tests/test_workflow.py::test_interrupt_revision_and_atomic_review
 T091,Manager permission,Require configured key,Configured manager key,Passed,tests/test_document.py::test_auth
 T092,Balance changed,Recheck under lock,07 opened for review; register replaced with a closed order before recheck; no posting and earlier comparison preserved,Passed,tests/test_order_lookup.py::test_changed_order_while_in_review
 T093,Policy changes,Keep original version,07 revised tolerance; decision history preserves the original control version and cited passage,Passed,tests/test_intake.py::test_policy_and_correction
@@ -101,14 +101,14 @@ T099,Changed bank data,Verify,Payment change phrase only,Passed,tests/test_contr
 T100,Template variation,Route to model or review,Independent PDF: reordered items + moved totals + omitted date + stale cache,Passed,tests/test_unfamiliar.py::test_layout_drift
 T101,Same key submitted twice,Return existing job,Retry and conflicting digest,Passed,tests/test_core.py::test_idempotency
 T102,Crash after approval,No second allocation,Replayed worker after commit,Passed,tests/test_evidence.py::test_replay_after_commit
-T103,Failed notification,Retry delivery,One failed event then retry (mock),Passed,tests/test_recovery.py::test_delivery_retry
+T103,Failed notification,Retry delivery,Six simulated lost acknowledgements; preserve pending ID and require manager redrive,Passed,tests/test_workflow.py::test_delivery_budget_and_redrive
 T104,Extraction version changed,Miss old cache,Changed template version,Passed,tests/test_intake.py::test_cache_version
 T105,Updated balance,Recheck,Four units left vs five requested,Passed,tests/test_controls.py::test_review_rechecks_changed_balance
 T106,Same PO across organisations,Isolate,Same PDF and PO reference; changed opening holds north only; south gets the sole receipt and remains balanced,Passed,tests/test_workspaces.py::test_identical_refs_proved_separately
 T107,Different company policies,Apply correct profile,PO-707 North 5% vs South 2%; reconcile actual invoice net and SQL line independently per workspace,Passed,tests/test_workspaces.py::test_company_policies
 T108,Reviewer authority exceeded,Escalate,Gross 5900 over reviewer 5000 INR; manager approval and one net posting,Passed,tests/test_workspaces.py::test_authority
 T109,Self approval,Block under maker-checker,Submitter and editor denied; independent reviewer rejects; no allocation,Passed,tests/test_workspaces.py::test_independent_reviewer
-T110,Review deadline approaching,Prioritise,Offset-aware clock; overdue; receipt fallback; stable urgency ties; no threshold override,Passed,tests/test_operations.py::test_review_deadline
+T110,Review deadline approaching,Prioritise,Same projected cutoff; parallel local ticks; one reminder and one escalation then no reminder after resolution,Passed,tests/test_workflow.py::test_local_schedule
 T111,Available discount,Show potential saving,Inclusive last day; gross basis; separate currencies and per-bill half-up rounding,Passed,tests/test_operations.py::test_active_terms
 T112,Expired discount,Mark expired,First second past local midnight; invalid terms; no closed or stale estimates in totals,Passed,tests/test_operations.py::test_discount_expiry
 T113,Correction feedback,Keep original and corrected fields,07 original and corrected values,Passed,tests/test_intake.py::test_policy_and_correction
