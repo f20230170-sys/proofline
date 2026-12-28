@@ -1,5 +1,22 @@
 # Proofline — Every decision backed by evidence
 
+## Delivery priorities — revised 2026-12-28
+
+This order supersedes earlier sequencing, not the original architecture or acceptance requirements. Optimize for Zamp AI Solution Analyst business value, explainability, reliability, cost efficiency and professional UX.
+
+1. Finish essential concurrency, reconciliation and transaction safety checks. Time-box additional performance work to 1–2 hours unless critical correctness is at risk. Preserve the writer fence if safe narrowing is not demonstrated.
+2. Complete R01–R30 standardized results, dependencies, evidence and versions.
+3. Complete live LLM and TypeSafe Jev adapters, adaptive routing, confidence and fallback.
+4. Complete semantic matching, pgvector and versioned policy RAG with citations.
+5. Complete native LangGraph persistence/recovery, n8n email intake, notifications and business automation.
+6. Improve visual design, workflow visualization, invoice evidence, reviewer experience and exception analytics.
+7. Compare generative baseline, Jev hybrid and optimized routing on fresh unseen invoices: accuracy, false approvals, latency, cost and review rate.
+8. Organize backend packages and React pages/components/hooks/services with regression parity.
+9. Verify Compose runtime, GitHub Actions, PostgreSQL and local Mac compatibility.
+10. Finish documentation, architecture diagrams, business value analysis, five-minute demo and interview preparation.
+
+Prefer real end-to-end integrations over additional mocks; continue independent work when credentials are unavailable. No fabricated metrics, premature optimization, scope reduction or weakening deterministic financial decisions. Run regression tests after each major milestone. Update AGENTS.md, docs/PROGRESS.md and docs/test-plan.csv with actual evidence. Commit and push verified changes to the active development branch; never merge main without approval. Existing restrictions on paid calls, external messages, real data and payments remain.
+
 ## Start here
 
 For the existing application, read [the continuation handoff](docs/PROGRESS.md) and newest progress entries first. Check the active PR and [remaining scenarios](docs/test-plan.csv) before editing. The first working milestone below is already implemented. Treat it as regression coverage. Resume the first unfinished batch in the handoff and preserve later changes. Use [the audit](docs/AUDIT.md) to distinguish implemented features from design targets.
