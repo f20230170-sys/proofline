@@ -17,7 +17,13 @@ This order supersedes earlier sequencing, not the original architecture or accep
 
 Prefer real end-to-end integrations over additional mocks; continue independent work when credentials are unavailable. No fabricated metrics, premature optimization, scope reduction or weakening deterministic financial decisions. Run regression tests after each major milestone. Update AGENTS.md, docs/PROGRESS.md and docs/test-plan.csv with actual evidence. Commit and push verified changes to the active development branch; never merge main without approval. Existing restrictions on paid calls, external messages, real data and payments remain.
 
-Baseline: 354 tests per database, 116/116 existing scenarios. Prior session reported 12 additional local two-worker checks passing, but these are not a newly verified committed suite. Close essential concurrency checks, then move directly to validation. Historical next-step notes below do not override this order. No new runtime results are claimed by this documentation update.
+**Priority 1 closed. Next: implement the standardized 30-rule validation engine.** The entries below are historical; keep the full architecture, not the old sequencing.
+
+## 2026-12-28 — Competing writers after 20 and 80 prior approvals
+
+- T075: six repeatable cases per engine in `tests/test_writers.py`. Two independent claims finish extraction and matching, rendezvous before the real posting transaction and contend without sleeps. On the same line, one posts and one waits for review. Independent orders both post. Reversed two-order requests post one complete pair and no partial claim. Both balances, receipt counts and full reconciliation agree. Existing tests still exercise stale rechecks, duplicate handling, retries, rollback and process recovery.
+- Ran `python -m pytest -q tests/test_writers.py` and the full suite against SQLite and disposable PostgreSQL. **360 passed per engine**, one pytest dependency warning each. `python tests/check_plan.py` verified 116/116 on both reports. The parent offline gate passed (`python -m evaluation`).
+- Stop here: keep the writer fence and register as authority. The short two-worker rehearsal is not a throughput or memory benchmark. No narrower locking, SQL cutover or performance target claimed. Only reopen optimisation for a correctness issue or measured business need.
 
 ## Continue here — implementation handoff for the next session
 

@@ -73,7 +73,7 @@ T071,Initial partial,Allocate,INR 40000 of 100000; register and SQL spend match 
 T072,Second partial,Reduce balance,12 and 13: compare prior spend plus each staged debit with full reconciliation on both stores; hold 14,Passed,tests/test_posting_scope.py::test_prior_spend_is_local_to_locked_attempt
 T073,Exact exhaustion,Zero remaining,01 confirms original register then exhausts six units exactly once,Passed,tests/test_posting_guard.py::test_independent_opening_and_recheck
 T074,Cumulative excess,No allocation,INR 20000 vs 15000 remaining; neither representation debited,Passed,tests/test_ledger.py::test_exact_partial_sequence
-T075,Concurrent claims,Only one allocation,"15 vs 16 under lock; both lookups agree, only one posts, both balances match after retry",Passed,tests/test_ledger.py::test_race_consumes_once
+T075,Concurrent claims,Only one allocation,"15 vs 16 after 80 approvals; synchronized writers, one debit, matching balances and receipt count; also test_race_consumes_once for retry",Passed,tests/test_writers.py::test_competing_writers[same-80]
 T076,Rejected invoice,No balance change,07 rejected,Passed,tests/test_evidence.py::test_rejection_and_hold
 T077,Pending review,No reservation,07 awaiting review,Passed,tests/test_evidence.py::test_rejection_and_hold
 T078,Retry same key,Return same job,Same key and content,Passed,tests/test_core.py::test_idempotency
