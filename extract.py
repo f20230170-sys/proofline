@@ -66,7 +66,7 @@ MODEL_PROMPT = (
     "Do not infer or compute. Evidence is an array of label/value pairs: "
 )
 PREPROCESS_VERSION = "cv-216-eng-tsv-v2"
-TEMPLATE_VERSION = "supplier-po-lines-v7"
+TEMPLATE_VERSION = "supplier-po-lines-v8"
 
 
 def cache_key(digest: str) -> str:
@@ -151,6 +151,9 @@ def model(text, images, model_id, calls):
 
 # Source holds are not extraction uncertainty. They require separate AP evidence;
 # confirming OCR or changing a field must never clear them on the original PDF.
+# Unsupported adjustments cannot silently disappear between totals. Short,
+# line-bounded matches avoid treating the next row's digits as a fee.
+ADJUSTMENT = r"[ \t]*(?:[:=]|(?:INR|USD|EUR|GBP|JPY|KWD|Rs\.?|[₹$£€+-])?[ \t]*\d)"
 SOURCE_HOLDS = (
     (
         "R01",
@@ -167,19 +170,20 @@ SOURCE_HOLDS = (
     (
         "R20",
         "Discount",
-        r"\bdiscount\s*:",
+        r"\b(?:discount|rebate)(?:[ \t]+amount)?" + ADJUSTMENT,
         "Obtain a reconciled invoice discount breakdown",
     ),
     (
         "R21",
         "Other charges",
-        r"\b(?:shipping|freight|surcharge)\s*:",
+        r"\b(?:shipping|freight|surcharge|handling|delivery|other charges?)(?:[ \t]+(?:fees?|cost|charges?))?"
+        + ADJUSTMENT,
         "Reconcile additional charges against the PO before resubmission",
     ),
     (
         "R28",
         "Payment detail change",
-        r"\b(?:bank account|bank details|beneficiary changed|new iban)\b",
+        r"\b(?:bank account|bank details|beneficiary changed|new iban|updated beneficiary|new bank|new account number|updated account number|change of bank|changed payment details|remittance details changed)\b",
         "Verify payment details independently; a review note cannot clear this hold",
     ),
 )

@@ -36,7 +36,7 @@ import po_lines
 import reconciliation
 from access import LOCAL, authenticate, current, load_directory
 from disclosure import advisory
-from evidence import stamp_checks
+from evidence import check_candidate, stamp_checks
 from extract import InvalidDocument, Invoice, cache_key, extract
 from generate import header, root
 from intelligence import insights, rank
@@ -490,34 +490,59 @@ def final(c, r, ex, action=None):
     r["lookup"] = order_lookup.compare(
         c, org(), locked, ex["data"], r.get("selected", ""), out, selection_started
     )
-    if any(
+    copies = sum(
         h["id"] != r["id"] and h["digest"] == r["digest"] and h["status"] == "APPROVED"
         for h in past
-    ):
-        out["checks"].append(
-            dict(
-                label="Exact duplicate",
-                ok=False,
-                detail="This PDF has already been approved",
-            )
+    )
+    out["checks"].append(
+        dict(
+            label="Exact duplicate",
+            ok=not copies,
+            detail="This PDF has already been approved"
+            if copies
+            else "No approved PDF with the same digest",
+            actual=copies,
+            expected=0,
+            units="matches",
         )
+    )
+    if copies:
         out.update(
             status="REJECTED", alloc=[], reason="This PDF has already been approved"
         )
     info = insights(ex, out, hist)
-    if (
-        "Amount outside historical range" in info["alerts"]
-        and out["status"] == "APPROVED"
-        and action != "approve"
-    ):
-        out.update(
-            status="REVIEW",
-            alloc=[],
-            reason="Confirm unusually large deviation from previous invoices",
+    baseline = info["amount_baseline"]
+    if not out["vendor_key"]:
+        out["skips"] = {"R26": "No verified supplier for amount comparison (R05)"}
+    elif baseline["samples"] < 5:
+        out["skips"] = {
+            "R26": f"Fewer than 5 approved invoices for this supplier and currency ({baseline['samples']} available)"
+        }
+    else:
+        flagged = baseline["flagged"]
+        confirmed = flagged and action == "approve"
+        explanation = (
+            "Reviewer confirmed historical deviation"
+            if confirmed
+            else "Confirm unusually large deviation from previous invoices"
+            if flagged
+            else "Within historical amount range"
         )
         out["checks"].append(
-            dict(label="Historical amount", ok=False, detail=out["reason"])
+            dict(
+                label="Historical amount",
+                ok=not flagged or confirmed,
+                detail=explanation,
+                actual=ex["data"]["total"],
+                expected=baseline,
+                units=ex["data"]["currency"] or "currency not stated",
+                flagged=flagged,
+                confirmed=confirmed,
+            )
         )
+        if flagged and not confirmed and out["status"] == "APPROVED":
+            out.update(status="REVIEW", alloc=[], reason=explanation)
+    r.pop("skips", None)
     r.update(info)
     r.update(out, ex=ex, version=cfg["version"], snapshot=records, history=hist)
     if (
@@ -541,6 +566,7 @@ def final(c, r, ex, action=None):
         )
     if action == "reject":
         r.update(status="REJECTED", reason=r["reviews"][-1]["note"], alloc=[])
+    check_candidate(r)
     checks = []
     if r["status"] == "APPROVED":
         proof = reconciliation.check_claims(c, org(), locked, r["alloc"], decisions)
@@ -971,6 +997,7 @@ def decision_trace(i: str):
                 "version",
                 "time",
                 "checks",
+                "validation",
                 "prior_po",
                 "tolerance",
             )
@@ -983,6 +1010,7 @@ def decision_trace(i: str):
         version=row.get("version"),
         events=row["events"],
         checks=row["checks"],
+        validation=row.get("validation"),
         prior_reviews=revisions,
         alloc=row.get("alloc", []),
         extraction={
@@ -1116,6 +1144,7 @@ def review(i: str, action: str, body: dict, x_manager_key: str = Header("")):
                 version=r.get("version"),
                 tolerance=r.get("tolerance"),
                 checks=r["checks"],
+                validation=r.get("validation"),
                 actor=actor.user,
                 role=actor.role,
                 limit_inr=actor.limit_inr,

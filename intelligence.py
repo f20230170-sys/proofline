@@ -109,7 +109,7 @@ def insights(ex, decision, hist):
     alerts = []
     guidance = []
     previous = [
-        float(num(h["total"]))
+        num(h["total"])
         for h in hist
         if (
             h["vendor_key"] == decision["vendor_key"]
@@ -119,10 +119,14 @@ def insights(ex, decision, hist):
         and h["status"] == "APPROVED"
         and h["currency"] == d["currency"]
     ]
+    baseline = dict(samples=len(previous))
     if len(previous) >= 5:
         median = statistics.median(previous)
         mad = statistics.median(abs(v - median) for v in previous)
-        if abs(float(num(d["total"])) - median) > max(4 * mad, median * 0.5):
+        bound = max(4 * mad, median / 2)
+        baseline.update(median=str(median), mad=str(mad), deviation_limit=str(bound))
+        baseline["flagged"] = abs(num(d["total"]) - median) > bound
+        if baseline["flagged"]:
             alerts.append("Amount outside historical range")
     if not d["po"] and not any(i.get("po") for i in d.get("items", [])):
         alerts.append("Missing explicit PO")
@@ -139,6 +143,7 @@ def insights(ex, decision, hist):
                 guidance.append(best)
     return dict(
         alerts=alerts,
+        amount_baseline=baseline,
         priority=min(
             100, len(alerts) * 20 + 10 * sum(not c["ok"] for c in decision["checks"])
         ),

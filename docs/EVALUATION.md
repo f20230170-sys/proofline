@@ -87,6 +87,24 @@ No provider calls. Only the suite ID and reference fingerprint changed, not
 labels, thresholds or observations. Staged ledger faults are tested separately
 in `tests/test_posting_scope.py`, not added to these cases.
 
-- Current v4: `7a2e2306432b426e2fe446c83a3d472973de3451861671571196581c3e7e6eb8`.
+- Previous v4: `7a2e2306432b426e2fe446c83a3d472973de3451861671571196581c3e7e6eb8`.
+
+### Decision contract: quay-v5
+
+The controls now include the extraction source screens, the amount history
+check and the decision transaction in addition to the rules and evidence
+modules. The previous fingerprint refused the change. Before updating the
+reference, we compared the v4 observations with the new worker on the same 14
+cases for each reader and cache mode. All **56 paired observations** matched.
+Both local runs matched the original per-case reference. The suite ID and
+fingerprint changed, not the labels, limits or expected outcomes.
+
+Cold and warm local runs each had 14/14 correct decisions, 131/132 scored
+fields and 0/8 false approvals. The missing-total reader remained blocked
+(7/14 decisions in each mode). This is an offline regression, not a new
+provider benchmark. Test missing controls, reviewer history and receipt
+rollback separately with `tests/test_validation.py`.
+
+- Current v5: `b7af60f36c310e0d4be3cf985b2dff12113086ede1cd5f9202c93c59e2a84c3c`.
 
 This is a small labelled text-PDF test, **not** an independent scan study or a live provider trial. The negative control is deliberate reader damage, not a vendor model. The generative baseline, advisory hybrid and optimised cascade were **not run**. A separately authorised comparison still needs a new unseen split, matched controls and cache conditions, pinned model versions, repeated trials, actual billing and privacy approval. No production reliability, labour saving or deployment readiness follows from 0/8.

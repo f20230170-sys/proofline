@@ -1,3 +1,4 @@
+import { ValidationResults } from "./ValidationResults";
 import React, { useState as state, useEffect as effect } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -1372,6 +1373,7 @@ function Inspect({ id, run, goBack, member }: any) {
           <section>
             <h3>Decision evidence</h3>
             <ReadingPath route={ex.routing} cached={ex.cached} />
+            <ValidationResults results={r.validation} />
             {r.checks.map((c: any, k: number) => (
               <div className={"row " + (c.ok ? "" : "fail")} key={k}>
                 {c.ok ? (

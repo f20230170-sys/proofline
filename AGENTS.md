@@ -17,7 +17,7 @@ This order supersedes earlier sequencing, not the original architecture or accep
 
 Prefer real end-to-end integrations over additional mocks; continue independent work when credentials are unavailable. No fabricated metrics, premature optimization, scope reduction or weakening deterministic financial decisions. Run regression tests after each major milestone. Update AGENTS.md, docs/PROGRESS.md and docs/test-plan.csv with actual evidence. Commit and push verified changes to the active development branch; never merge main without approval. Existing restrictions on paid calls, external messages, real data and payments remain.
 
-Priority 1 verified: retain the current writer fence. Go directly to the 30-rule decision contract, then AI integration. Older database experiments are not release blockers unless they expose a correctness defect.
+Priorities 1–2 verified locally: keep the writer fence and the [30-rule decision contract](docs/VALIDATION.md). Do not restart performance work without evidence of a correctness issue or meaningful business impact. Next: priority 3 — verify provider contracts, grounded extraction, bounded routing and fallback. Providers are advisory only. Live paid calls still need explicit approval. Retain all later milestones.
 
 ## Start here
 

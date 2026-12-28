@@ -5,7 +5,7 @@ from collections import defaultdict
 from datetime import date, datetime, time, timedelta, timezone
 from decimal import ROUND_HALF_UP, Decimal
 
-from rules import iso, norm, num
+from rules import CURRENCY_PLACES, iso, norm, num
 
 IST = timezone(timedelta(hours=5, minutes=30), "IST")
 WEEK = 7 * 86400
@@ -13,7 +13,7 @@ BASE_WEEKS = 8
 MIN_HISTORY = 8
 SLA = timedelta(hours=48)
 SOON = timedelta(hours=24)
-PLACES = {"INR": 2, "USD": 2, "EUR": 2, "GBP": 2, "JPY": 0, "KWD": 3}
+PLACES = CURRENCY_PLACES
 TERMS = re.compile(
     r"(?:(?P<pct>[0-9]{1,2}(?:\.[0-9]{1,2})?)\s*%?\s*/\s*(?P<early>[0-9]{1,3})(?:\s*,\s*|\s+))?"
     r"net\s+(?P<net>[0-9]{1,3})",

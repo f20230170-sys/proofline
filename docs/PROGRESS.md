@@ -17,7 +17,43 @@ This order supersedes earlier sequencing, not the original architecture or accep
 
 Prefer real end-to-end integrations over additional mocks; continue independent work when credentials are unavailable. No fabricated metrics, premature optimization, scope reduction or weakening deterministic financial decisions. Run regression tests after each major milestone. Update AGENTS.md, docs/PROGRESS.md and docs/test-plan.csv with actual evidence. Commit and push verified changes to the active development branch; never merge main without approval. Existing restrictions on paid calls, external messages, real data and payments remain.
 
-**Priority 1 closed. Next: implement the standardized 30-rule validation engine.** The entries below are historical; keep the full architecture, not the old sequencing.
+**Priorities 1 and 2 verified locally. Next: priority 3, AI integration.**
+Use the current PR head, not the older commit links. Keep the full ten-part
+delivery order above. Later dated sections are a record, not a new work queue.
+
+## 2026-12-28 — Thirty validation results for every new AP decision
+
+- **Reviewer value:** distinguish a failed rule from an unperformed check.
+  [R01–R30](VALIDATION.md) have separate results for approval, review and
+  rejection. The invoice page puts exceptions first. The stored evidence API
+  preserves original observations, versions and prior evaluations on review.
+  No backfill of unobserved decisions. A technical failure is not an approval.
+- **Controls:** the worker and reviewer enforce mandatory evidence before
+  spending, recheck allocations under the existing lock and roll back on
+  missing final proof. Separate exact/business duplicates and replacement
+  linkage, repeated SKU consumption, gross reconciliation, source flags and
+  authority. Five same-supplier, same-currency approvals activate the amount
+  screen. A cold start is an explicit skip rather than a fabricated pass.
+  Charges and discounts without a supported breakdown remain on hold. Payment
+  text flags are not independent verification. No model can authorise posting.
+- **Regression:** `python -m pytest -q` with JUnit XML, first on SQLite and
+  separately on disposable PostgreSQL, passed **393 per engine** (one upstream
+  pytest deprecation warning per run). `python tests/check_plan.py` checked
+  both reports: **116/116**. Updated seven existing scenario links rather than
+  adding scenarios to inflate coverage. The 33 new validation tests include
+  dependency skips, policy changes, split orders and injected rollback.
+  Ruff checks, changed Python formatting checks, `cd web && npm run build`
+  and the offline Chromium flow (`python tests/browser.py`) passed.
+- **Regression invoices:** `python benchmark.py`: 16/16; 0/9 false approvals.
+  `python -m evaluation`: 14/14 decisions and 0/8 false approvals in each
+  cache mode. The missing-total reader was blocked. [Comparison and manifest
+  record](EVALUATION.md). No new blind study, paid calls or live delivery.
+- **Next:** verify current structured extraction and TypeSafe Jev contracts.
+  Exercise source-grounded routing, confidence and bounded retries on unfamiliar
+  synthetic documents, including disagreements, timeouts and an offline path.
+  Keep approval deterministic. Record a live run only with the required
+  access and permission. Preserve AI, retrieval, recovery, UI, evaluation,
+  code organisation, deployment and demo scope.
 
 ## 2026-12-28 — Competing writers after 20 and 80 prior approvals
 
@@ -33,13 +69,13 @@ Read this section first, then [AGENTS.md](../AGENTS.md), [the audit](AUDIT.md), 
 
 - Repository [f20230170-sys/proofline](https://github.com/f20230170-sys/proofline). At handoff, [PR #1](https://github.com/f20230170-sys/proofline/pull/1) was open and draft on `feature/ledger-guardrails`. [Verified R30 v3](https://github.com/f20230170-sys/proofline/commit/fbfd700bd8a377607e134bdf4eb577d600eab074). Verified [transaction guard](https://github.com/f20230170-sys/proofline/commit/59b85f0742a35026f2e655f79469f530215514c4). Earlier [ledger implementation](https://github.com/f20230170-sys/proofline/commit/5754d8e2926877fb80dacbb29ff3d5fd3475954a). T116 [code](https://github.com/f20230170-sys/proofline/commit/10e03d96b258daee220d791ea3fd8749d45d58ea). Tested offline gate: [f2eb6654](https://github.com/f20230170-sys/proofline/commit/f2eb66544aab177291b8219716831a7f5f38f312). Tested [parallel line storage](https://github.com/f20230170-sys/proofline/commit/b0110b1f507687066fe33a485ce82648162c2f81). Tested [order selection comparison](https://github.com/f20230170-sys/proofline/commit/18153449820424a217f8aacb3e6c504125fba099). Check the current remote head, including this documentation-only child. Never assume the old main is up to date.
 - Check the PR state and latest SHA on GitHub first. While open, use its current head. If merged, start from updated main. Preserve uncommitted changes and never reset a user's working tree. When a connector is the only access, fetch files at the resolved SHA. Do not assume a previous chat's temporary directories still exist.
-- Latest local verification: **354 passes on SQLite and 354 on disposable PostgreSQL**. **116/116 scenarios passed** in both XML reports. This is not a percentage of total architecture delivery. See the first dated entry for verification and limitations.
+- Latest local verification: **393 passes on SQLite and 393 on disposable PostgreSQL**. **116/116 scenarios passed** in both XML reports. This is not a percentage of total architecture delivery. See the first dated entry for verification and limitations.
 - Offline checks: 16/16 familiar demos and, separately, [14/14 new synthetic decisions](EVALUATION.md), 131/132 critical cells, 0/8 false approvals. The new split is now a regression suite. No live provider or generalisation claim. New Mac verification is pending.
 - The user has a short deadline and wants the full architecture. Prefer working vertical changes, tests, concise updates and a runnable demo after each milestone. Continue unblocked tasks if an integration is unavailable. Do not invent benchmark numbers, silently remove requirements or claim that mocks prove production behaviour.
 
 ### Unfamiliar PDFs — implemented; see verification entry below
 
-T005, T006, T026 and T100 now have regression coverage. T031, T032 and T043 are implemented in the next dated increment. T082 and T083 are verified with offline doubles. T085 now reads the register and SQL capacity after actual process recovery. T010, T087 and T094 now have local attachment and browser evidence. T098 and T110–112 now have offline evidence on both databases and in the queue. T114 now blocks an offline reader regression. T116 is verified [offline](PRIVACY.md). [Line-level reconciliation](RECONCILIATION.md) now holds affected posting attempts under the writer lock; see the first entry below. [Parallel SQL order lines](RECONCILIATION.md#parallel-order-lines-004) now receive all imports and approvals. [R30 now verifies staged writes](RECONCILIATION.md#transaction-scoped-posting-evidence) without repeating the full calculation. **Next: test competing writers and history growth before any lock change.** Keep outstanding controls and all other work in scope. For extraction regressions: Inspect `extract.py` (read_pdf, source_holds, cache_key, extract), `page_reader.py`, `invoice_layout.py`, `evidence.py`, `rules.py`, `app.py`, `generate.py`, `tests/test_intake.py` and `tests/test_evidence.py`. Write failing tests first. Build new synthetic PDFs with independent layouts and known labels. Avoid branching on filenames, fixture IDs or vendor-specific totals. Keep an untouched evaluation split separate from development fixtures.
+T005, T006, T026 and T100 now have regression coverage. T031, T032 and T043 are implemented in the next dated increment. T082 and T083 are verified with offline doubles. T085 now reads the register and SQL capacity after actual process recovery. T010, T087 and T094 now have local attachment and browser evidence. T098 and T110–112 now have offline evidence on both databases and in the queue. T114 now blocks an offline reader regression. T116 is verified [offline](PRIVACY.md). [Line-level reconciliation](RECONCILIATION.md) now holds affected posting attempts under the writer lock; see the first entry below. [Parallel SQL order lines](RECONCILIATION.md#parallel-order-lines-004) now receive all imports and approvals. [R30 now verifies staged writes](RECONCILIATION.md#transaction-scoped-posting-evidence) without repeating the full calculation. **Writer verification and the [rule contract](VALIDATION.md) are complete locally. Next: AI integration.** Keep outstanding controls and all other work in scope. For extraction regressions: Inspect `extract.py` (read_pdf, source_holds, cache_key, extract), `page_reader.py`, `invoice_layout.py`, `evidence.py`, `rules.py`, `app.py`, `generate.py`, `tests/test_intake.py` and `tests/test_evidence.py`. Write failing tests first. Build new synthetic PDFs with independent layouts and known labels. Avoid branching on filenames, fixture IDs or vendor-specific totals. Keep an untouched evaluation split separate from development fixtures.
 
 | ID | Acceptance evidence |
 | --- | --- |
@@ -74,7 +110,7 @@ Complete batches in order where practical. Keep a scenario partial if any materi
 
 ### Work beyond the 116 scenarios
 
-1. **Ledger and controls.** Transaction-time holds, backfilled and new append-only posting receipts, and manager verification for complete historical orders are in place. Incomplete or conflicting evidence stays held. Parallel line storage now compares pre/post facts and both spend dimensions. Selection comparison and rollback are tested; keep the register authoritative. Prove evidence equivalence and source provenance before cutover. Keep legacy and fresh upgrade fixtures on both engines. Preserve stale-review fencing, maker/checker separation, workspace isolation, duplicate protection, aggregate and per-line caps. Finish all 30 rule outputs with version, dependencies, SKIPPED reasons, values, units and evidence. Cover charges, discounts, revisions, currency and changed payment details.
+1. **Ledger and controls.** Keep the validated writer fence, authoritative register, reconciliation, recovery, duplicate, workspace and maker/checker controls. Do not change read authority without independent provenance and equivalence. Preserve the [decision contract](VALIDATION.md) when adding providers. Broader currency and credit support, adjustment allocation, bank-master integration and managed reviewer limits need separate acceptance; unsupported cases stay held.
 2. **AI and retrieval.** Validate current provider contracts, configure adapters and optional embeddings, test offline failures, then benchmark with authorised credentials if available. Use SQL and exact identity first, then fuzzy and semantic candidates. Jev is advisory. Add versioned policy retrieval with dated clauses and citations. Keep deterministic authorisation. Do not hardcode secrets or send real invoices to external services.
 3. **Recovery and integrations.** Finish native persistent graph resumption, retry budgets and worker liveness. Verify outbox deduplication, local n8n intake, mock accounting destination, draft notifications, reminders and summaries. Keep real communications and payments disabled. Add redacted telemetry and aggregate worker metrics.
 4. **Operator experience.** Complete role-aware endpoints, traceability of corrections, filters, API errors, accessible side-by-side document evidence, configurable deadlines and reminders, policy replay and exception analytics. Verify two company profiles, keyboard navigation and mobile layout. See the audit table for further acceptance gaps.
@@ -121,7 +157,7 @@ After each working increment, update docs/test-plan.csv with real fixture names,
 - **Offline checks.** `python benchmark.py`: 16/16 decisions, 0/9 false approvals. The old manifest stopped the changed controls. Parent and proposed trees matched across the four paired cold/warm reader runs before updating the reference fingerprint. `python -m evaluation` v4 passed at 14/14 decisions and PO sets, 131/132 critical cells, 0/8 false approvals in each mode. Removing the total correctly failed at 7/14 decisions (exit 1). No provider calls, external email, payment, deployment or merge. No live-model, new blind split, hosted CI, Compose or fresh Mac result is claimed by this entry.
 - **Limits.** `python -m pytest -q -s tests/bench_posting.py` compared parent and proposal separately on both databases. At 500 lines the median measured section under lock fell from 143.81 to 107.54 ms (SQLite) and 232.05 to 149.65 ms (PostgreSQL). The after-write check was faster throughout, but SQLite total time rose with 20 and 80 earlier approvals. Still two full reads. Not a throughput claim.
 
-### Next: test competing writers with longer invoice histories
+### Original writer rehearsal plan — verified above; no lock change
 
 Start with reproducible concurrent same-line, disjoint and reversed split claims on both engines. Record lock wait separately from time under lock and temporary memory as history grows. Verify duplicate, revision and cumulative limits, no cross-workspace effects, no partial spend, one receipt per debit and safe recovery after a worker interruption. Investigate the slower SQLite history cases before altering locks or switching reads. Keep the live register, writer fence and full report in place. Preserve the remaining rules, retrieval, orchestration, release and independent evaluation backlog above.
 

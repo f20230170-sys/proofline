@@ -271,6 +271,16 @@ and the first expired second independent of the demo date, run
 The demo rules, supported formats and read-only API fields are in the
 [operations audit](docs/AUDIT.md#review-queue-policy).
 
+## Why did this invoice stop?
+
+Open **Validation results** on an invoice. Failures come first, followed by
+skipped checks and passes. Expand a rule to compare the evidence with the policy.
+On a fresh demo, 01 has 29 passes and one skip: there is not enough history for
+the unusual-amount check. R30 still proves that the allocation was recorded.
+Run 07 to see why a price discrepancy prevents posting instead.
+
+[Rule guide and API contract](docs/VALIDATION.md) · [Posting evidence](docs/RECONCILIATION.md)
+
 ## What is implemented
 
 - Python and FastAPI API, SQLAlchemy with PostgreSQL or SQLite, three LangGraph stages (parse, match, final), durable job records and an outbox. Document bytes are deduplicated by SHA-256. Decisions use a fresh procurement snapshot taken under a transaction lock. SQLite uses BEGIN IMMEDIATE. PostgreSQL takes a transaction-scoped advisory lock for the whole workspace so every writer follows the same order. This is a small-volume design.

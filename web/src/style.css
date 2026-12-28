@@ -591,3 +591,37 @@ header:has(.staff) {
 .reconcile td small {
   display: block;
 }
+
+.validation {
+  margin: 14px 0;
+  padding: 12px 14px;
+  border: 1px solid #dbe2df;
+  border-radius: 10px;
+  background: #f9fbfa;
+  overflow-wrap: anywhere;
+}
+.validation details {
+  margin: 0;
+  padding: 10px 0;
+  border-top: 1px solid #dbe2df;
+}
+.validation > summary { font-weight: 650; }
+.validation[open] > summary { padding-bottom: 12px; }
+.validation summary { cursor: pointer; color: #23473d; }
+.validation span {
+  display: inline-block;
+  margin-left: 5px;
+  color: #116451;
+  font-weight: 650;
+  font-size: 12px;
+}
+.validation [data-outcome="FAIL"] span { color: #a2352e; }
+.validation [data-outcome="SKIPPED"] span { color: #6b5735; }
+.validation dl {
+  display: grid;
+  grid-template-columns: minmax(64px, 27%) minmax(0, 1fr);
+  gap: 6px 14px;
+  font-size: 13px;
+}
+.validation dd { margin: 0; font-variant-numeric: tabular-nums; }
+.validation dt { font-weight: 600; color: #526861; }

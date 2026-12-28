@@ -13,7 +13,7 @@ T011,Blank page,Review,Empty PDF page,Passed,tests/test_intake.py::test_blank_pa
 T012,Quotation or pro forma,No automatic approval,Generated quotation,Passed,tests/test_controls.py::test_cannot_waive_source_hold[Quotation-R01]
 T013,Repeated headers,No double-counting,01 twice in one file,Passed,tests/test_controls.py::test_repeated_headers
 T014,Two invoices in one document,Separate or review,01 and 04 in one PDF,Passed,tests/test_intake.py::test_multiple_pages[4-PDF]
-T015,Missing number,Review,01 cleared invoice number,Passed,tests/test_document.py::test_field[number-]
+T015,Missing number,Review,Missing invoice number; R02 fails but exact PDF R07 still runs; no allocation,Passed,tests/test_validation.py::test_failed_invoice_number_still_checks_exact_pdf
 T016,Missing date,Review,10 missing date,Passed,tests/test_core.py::test_incomplete
 T017,Missing payable total,Review,01 cleared gross,Passed,tests/test_document.py::test_field[total-]
 T018,Unknown vendor identity,Review,Unknown vendor name and ID,Passed,tests/test_controls.py::test_unregistered_vendor
@@ -41,8 +41,8 @@ T039,Cancelled order,Block,Cancelled PO,Passed,tests/test_intake.py::test_order_
 T040,Wrong currency,Review,01 USD vs INR register,Passed,tests/test_document.py::test_field[currency-USD]
 T041,Different model number,No match,01 different notebook model,Passed,tests/test_evidence.py::test_hold_item[T041]
 T042,Notebook and laptop,Normalise equivalence,01 notebook renamed laptop,Passed,tests/test_evidence.py::test_proof[T042]
-T043,Multiple purchase orders,Allocate correctly or review,Reversed split invoice against non-contiguous references 1 and 3; match two actual claims and both receipts,Passed,tests/test_order_lookup.py::test_sparse_split_lookup
-T044,Exact price and quantity,Approve if eligible,01 six units at 50000,Passed,tests/test_evidence.py::test_proof[T044]
+T043,Multiple purchase orders,Allocate correctly or review,"Reversed split; two line references on page 1, four R23 line/order checks and two allocations confirmed by R30",Passed,tests/test_validation.py::test_policy_and_posting_evidence_are_consistent
+T044,Exact price and quantity,Approve if eligible,"01 six units at 50000; 30 results with R16 page/box, R26 cold start and confirmed R30",Passed,tests/test_validation.py::test_standard_decision
 T045,1.99 percent,Pass price,07 price 1019.90 vs 1000,Passed,tests/test_core.py::test_boundary[1019.9]
 T046,2 percent,Pass inclusive limit,07 price 1020 vs 1000,Passed,tests/test_core.py::test_boundary[1020]
 T047,2.01 percent,Review,07 price 1020.10 vs 1000,Passed,tests/test_core.py::test_boundary[1020.1]
@@ -50,7 +50,7 @@ T048,Significant underbilling,Review,07 price 979 vs 1000,Passed,tests/test_core
 T049,Excess quantity,Review,01 seven units vs six left,Passed,tests/test_evidence.py::test_hold_item[T049]
 T050,Bad multiplication,Review,01 changed quantity but unchanged net,Passed,tests/test_evidence.py::test_hold_item[T050]
 T051,Invalid subtotal,Review,01 subtotal 310000 vs 300000,Passed,tests/test_document.py::test_field[subtotal-310000]
-T052,Incorrect tax,Review,Wrong invoice gross vs tax,Passed,tests/test_core.py::test_tax
+T052,Incorrect tax,Review,Gross INR 354001 vs 354000; R19 and R22 fail; R30 skipped and balances unchanged,Passed,tests/test_validation.py::test_tax_and_gross_are_independent
 T053,Embedded tax,Derive net,04 inclusive bundle,Passed,tests/test_evidence.py::test_proof[T053]
 T054,Separate tax,Avoid double counting,01 net plus tax,Passed,tests/test_evidence.py::test_proof[T054]
 T055,Discount,Reconcile or review,Unaccounted discount,Passed,tests/test_controls.py::test_cannot_waive_source_hold[Discount: 200-R20]
@@ -60,7 +60,7 @@ T058,Credit note,Separate review,Credit note PDF,Passed,tests/test_controls.py::
 T059,Zero gross,Review,01 total zero,Passed,tests/test_document.py::test_field[total-0]
 T060,Zero PO unit price,Reject register row,Invalid PO register,Passed,tests/test_intake.py::test_zero_price_register
 T061,Bundle,Confirm components,04 explicit vs 05 opaque,Passed,tests/test_evidence.py::test_proof[T061]
-T062,Repeated line,Detect cumulative quantity,01 twice four units vs six left,Passed,tests/test_evidence.py::test_hold_item[T062]
+T062,Repeated line,Detect cumulative quantity,Four used plus two requests of four against ten; R24 records 12 vs 10 and R30 skips,Passed,tests/test_validation.py::test_cumulative_line_limit
 T063,Unexpected item,Review,01 unrecognised SKU,Passed,tests/test_evidence.py::test_hold_item[T063]
 T064,Same PDF,No duplicate allocation,01 resubmitted,Passed,tests/test_intake.py::test_duplicate_allocations
 T065,Renamed file,Use document digest,01 new filename,Passed,tests/test_intake.py::test_duplicate_allocations
@@ -68,7 +68,7 @@ T066,Regenerated document,Match business key,01 then 06,Passed,tests/test_intake
 T067,Same number different vendor,Treat independently,Different vendor and reused number,Passed,tests/test_evidence.py::test_duplicate_keys
 T068,Case or spacing,Normalise number,Spaced lowercase invoice ID,Passed,tests/test_evidence.py::test_duplicate_keys
 T069,Lookalike ID,Flag potential duplicate,Letter O vs digit 0 on same invoice,Passed,tests/test_evidence.py::test_duplicate_keys
-T070,Rejected invoice correction,Link revision and recheck,07 reject then 08 correction,Passed,tests/test_core.py::test_revision
+T070,Rejected invoice correction,Link revision and recheck,Reject 07 then approve linked 08 under R29; replay fails R07 without another debit,Passed,tests/test_validation.py::test_revision_duplicates
 T071,Initial partial,Allocate,INR 40000 of 100000; register and SQL spend match opening and journal,Passed,tests/test_ledger.py::test_exact_partial_sequence
 T072,Second partial,Reduce balance,12 and 13: compare prior spend plus each staged debit with full reconciliation on both stores; hold 14,Passed,tests/test_posting_scope.py::test_prior_spend_is_local_to_locked_attempt
 T073,Exact exhaustion,Zero remaining,01 confirms original register then exhausts six units exactly once,Passed,tests/test_posting_guard.py::test_independent_opening_and_recheck
@@ -95,7 +95,7 @@ T093,Policy changes,Keep original version,Changed tolerance before review,Passed
 T094,Batch upload,Isolated outcomes,Good PDF + non-PDF + duplicate + corrupt PDF; isolated receipts and worker outcomes,Passed,tests/test_batch.py::test_upload_siblings
 T095,Malformed provider content,Review,Malformed provider JSON (mock),Passed,tests/test_intake.py::test_provider_bad_json
 T096,Metrics unavailable,Keep business audit,Unavailable decision counter,Passed,tests/test_recovery.py::test_metrics_outage
-T097,Historical amount spike,Review,Five approvals then amount spike,Passed,tests/test_controls.py::test_unusual_amount_requires_review
+T097,Historical amount spike,Review,Five approvals; R26 holds unusual amount and preserves original evidence after recheck,Passed,tests/test_validation.py::test_unusual_amount_screen_and_recheck
 T098,Unusual frequency,Alert,Eight-week baseline; cold start; distinct numbers; window edges; independent companies,Passed,tests/test_workspaces.py::test_frequency_scope
 T099,Changed bank data,Verify,Payment change phrase only,Passed,tests/test_controls.py::test_cannot_waive_source_hold[Bank account changed-R28]
 T100,Template variation,Route to model or review,Independent PDF: reordered items + moved totals + omitted date + stale cache,Passed,tests/test_unfamiliar.py::test_layout_drift
