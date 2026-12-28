@@ -318,7 +318,21 @@ def test_advice_receives_only_local_aliases(store, monkeypatch):
 
     def capture(url, **kwargs):
         requests.append(kwargs["json"])
-        return httpx.Response(200, json={"answers": {"match": "0", "note": MARK}})
+        criteria = kwargs["json"]["questions"]["match"]["criteria"]
+        return httpx.Response(
+            200,
+            json={
+                "answers": {
+                    "match": {
+                        "type": "choice",
+                        "choice": "0",
+                        "confidence": 1,
+                        "probabilities": {k: float(k == "0") for k in criteria},
+                    },
+                    "note": MARK,
+                }
+            },
+        )
 
     monkeypatch.setenv("TYPESAFE_API_KEY", "fixture")
     monkeypatch.setattr(extract.httpx, "post", capture)

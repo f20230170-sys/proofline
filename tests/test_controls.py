@@ -144,8 +144,9 @@ def test_review_rechecks_changed_balance(store):
     "failure", ["adviser_unavailable", "embedding_unavailable", "wrong_suggestion"]
 )
 def test_advice_cannot_break_tie(store, monkeypatch, failure):
+    import httpx
+
     import intelligence
-    import rules
 
     def offline(*args, **kwargs):
         raise TimeoutError("mock outage")
@@ -157,10 +158,17 @@ def test_advice_cannot_break_tie(store, monkeypatch, failure):
         monkeypatch.setenv("TYPESAFE_API_KEY", "fixture")
 
         def wrong(*args, **kwargs):
-            return rules.httpx.Response(200, json={"answers": {"match": "0"}})
+            keys = kwargs["json"]["questions"]["match"]["criteria"]
+            answer = dict(
+                type="choice",
+                choice="0",
+                confidence=1,
+                probabilities={k: float(k == "0") for k in keys},
+            )
+            return httpx.Response(200, json={"answers": {"match": answer}})
 
         monkeypatch.setattr(
-            rules.httpx, "post", offline if failure == "adviser_unavailable" else wrong
+            httpx, "post", offline if failure == "adviser_unavailable" else wrong
         )
     r = process(2)
     assert r["status"] == "REVIEW" and not r["alloc"]
@@ -207,7 +215,11 @@ def test_unknown_field_not_evidence(store, monkeypatch):
         return extract.httpx.Response(
             200,
             request=extract.httpx.Request("POST", "https://example.invalid"),
-            json={"choices": [{"message": {"content": json.dumps(reply)}}]},
+            json={
+                "choices": [
+                    {"finish_reason": "stop", "message": {"content": json.dumps(reply)}}
+                ]
+            },
         )
 
     monkeypatch.setenv("OPENAI_API_KEY", "test-only")

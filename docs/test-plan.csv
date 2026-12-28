@@ -78,11 +78,11 @@ T076,Rejected invoice,No balance change,07 rejected,Passed,tests/test_evidence.p
 T077,Pending review,No reservation,07 awaiting review,Passed,tests/test_evidence.py::test_rejection_and_hold
 T078,Retry same key,Return same job,Same key and content,Passed,tests/test_core.py::test_idempotency
 T079,Model offline,Review or retry,Simulated timeout,Passed,tests/test_intake.py::test_failed_provider
-T080,Jev offline,No probabilistic approval,02 mocked advice outage,Passed,tests/test_controls.py::test_advice_cannot_break_tie[adviser_unavailable]
+T080,Jev offline,No probabilistic approval,02 missing local checkpoint plus simulated Jev timeout; tie held and ledger unchanged,Passed,tests/test_system_one.py::test_missing_local_and_jev_outage_do_not_break_tie
 T081,Embedding model offline,Fallback,02 mocked embedding outage,Passed,tests/test_controls.py::test_advice_cannot_break_tie[embedding_unavailable]
 T082,Low confidence,Escalate,14 labelled readings on one independently authored form; missing and uncertain fields through offline provider doubles,Passed,tests/test_routing.py::test_labelled_threshold_sweep
 T083,Models disagree,Review evidence,Conflicting supplier and order IDs and SKU; contradictory bounded PO suggestions leave ledger unchanged,Passed,tests/test_routing.py::test_disagreement_preserves_source
-T084,Incorrect semantic suggestion,Exact checks dominate,02 wrong candidate (mock),Passed,tests/test_controls.py::test_advice_cannot_break_tie[wrong_suggestion]
+T084,Incorrect semantic suggestion,Exact checks dominate,03 local double suggests a conflicting order at 0.999; automation and reviewer cannot post,Passed,tests/test_system_one.py::test_local_wrong_order_blocks_exact_match
 T085,Database offline,No committed approval,"Private PostgreSQL stopped before and after commit; retry confirms split comparison and both orders in register, SQL, journal and outbox",Passed,tests/test_outage.py::test_postgres_outage
 T086,Worker stopped,Reclaim stale job,Expired lease with two attempts,Passed,tests/test_recovery.py::test_reclaim_in_flight
 T087,Repeated email,Stable request key,Lost HTTP receipt; replay reversed slots; changed bytes conflict; one ledger effect,Passed,tests/test_batch.py::test_email_lost_response

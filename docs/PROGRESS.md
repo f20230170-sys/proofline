@@ -6,20 +6,46 @@ This order supersedes earlier sequencing, not the original architecture or accep
 
 1. Finish essential concurrency, reconciliation and transaction safety checks. Time-box additional performance work to 1–2 hours unless critical correctness is at risk. Preserve the writer fence if safe narrowing is not demonstrated.
 2. Complete R01–R30 standardized results, dependencies, evidence and versions.
-3. Complete live LLM and TypeSafe Jev adapters, adaptive routing, confidence and fallback.
+3. Use GLiNER2.5-Decide locally first for bounded PO advice, optional TypeSafe Jev fallback and adaptive source-checked LLM extraction. Preserve live provider verification and calibration; no paid calls without explicit approval.
 4. Complete semantic matching, pgvector and versioned policy RAG with citations.
 5. Complete native LangGraph persistence/recovery, n8n email intake, notifications and business automation.
 6. Improve visual design, workflow visualization, invoice evidence, reviewer experience and exception analytics.
-7. Compare generative baseline, Jev hybrid and optimized routing on fresh unseen invoices: accuracy, false approvals, latency, cost and review rate.
+7. Compare generative baseline, local GLiNER hybrid, optional Jev hybrid and optimized routing on fresh unseen invoices: accuracy, false approvals, latency, cost and review rate.
 8. Organize backend packages and React pages/components/hooks/services with regression parity.
 9. Verify Compose runtime, GitHub Actions, PostgreSQL and local Mac compatibility.
 10. Finish documentation, architecture diagrams, business value analysis, five-minute demo and interview preparation.
 
 Prefer real end-to-end integrations over additional mocks; continue independent work when credentials are unavailable. No fabricated metrics, premature optimization, scope reduction or weakening deterministic financial decisions. Run regression tests after each major milestone. Update AGENTS.md, docs/PROGRESS.md and docs/test-plan.csv with actual evidence. Commit and push verified changes to the active development branch; never merge main without approval. Existing restrictions on paid calls, external messages, real data and payments remain.
 
-**Priorities 1 and 2 verified locally. Next: priority 3, AI integration.**
+**Priorities 1–2 verified. Priority 3 local inference verified; hosted runs await approval. Next independent work: priority 4.**
 Use the current PR head, not the older commit links. Keep the full ten-part
 delivery order above. Later dated sections are a record, not a new work queue.
+
+## 2026-12-28 — Local System 1 and bounded reader escalation
+
+- [Reproduction, boundaries and provider status](SYSTEM_ONE.md). Local GLiNER is
+  first when enabled for single-line invoices without a PO. Only conflicts can
+  add a hold. No model can allocate, pay or resolve a tie. A missing checkpoint
+  or a provider error preserves the exact checks. Added reviewer-visible attempt
+  status, score and latency. Jev remains optional and uses aliases only.
+- Installed and verified six pinned public artifacts. The isolated Linux CPU
+  smoke test (`tests/live_decide.py`) ran real weights through two synthetic
+  PDFs: 02 low confidence → REVIEW, no ledger change; 03 agreed with PO-102,
+  deterministic approval and one allocation. Not a calibration or benchmark.
+  Checked Jev's published choice schema and strict structured extraction.
+  Hosted adapters exercised with offline doubles only. No paid model requests,
+  notifications or production data. Mac hardware not exercised.
+- SQLite and disposable PostgreSQL: **418 passed per engine**, one upstream
+  deprecation warning each. `python tests/check_plan.py` confirmed all 116 on
+  both JUnit reports. Updated T080 and T084 evidence, no additional scenario IDs.
+  Ruff, changed Python formatting, frontend production build and Chromium flow
+  passed. See [quay-v6](EVALUATION.md) for pre/post comparison, blocked negative
+  control and separate 14-case offline regression. `python benchmark.py` 16/16
+  with 0/9 false approvals. These suites ran without advisory models or API keys.
+- **Next:** preserve original comparison arms. Hosted verification, new-vendor
+  threshold calibration and Mac rehearsal remain open; do not incur charges.
+  Proceed independently with scoped semantic retrieval, pgvector and approved
+  versioned policy citations. Never let retrieved text authorise an allocation.
 
 ## 2026-12-28 — Thirty validation results for every new AP decision
 

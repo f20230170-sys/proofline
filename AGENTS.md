@@ -6,18 +6,18 @@ This order supersedes earlier sequencing, not the original architecture or accep
 
 1. Finish essential concurrency, reconciliation and transaction safety checks. Time-box additional performance work to 1–2 hours unless critical correctness is at risk. Preserve the writer fence if safe narrowing is not demonstrated.
 2. Complete R01–R30 standardized results, dependencies, evidence and versions.
-3. Complete live LLM and TypeSafe Jev adapters, adaptive routing, confidence and fallback.
+3. Use GLiNER2.5-Decide locally first for bounded PO advice, optional TypeSafe Jev fallback and adaptive source-checked LLM extraction. Preserve live provider verification and calibration; no paid calls without explicit approval.
 4. Complete semantic matching, pgvector and versioned policy RAG with citations.
 5. Complete native LangGraph persistence/recovery, n8n email intake, notifications and business automation.
 6. Improve visual design, workflow visualization, invoice evidence, reviewer experience and exception analytics.
-7. Compare generative baseline, Jev hybrid and optimized routing on fresh unseen invoices: accuracy, false approvals, latency, cost and review rate.
+7. Compare generative baseline, local GLiNER hybrid, optional Jev hybrid and optimized routing on fresh unseen invoices: accuracy, false approvals, latency, cost and review rate.
 8. Organize backend packages and React pages/components/hooks/services with regression parity.
 9. Verify Compose runtime, GitHub Actions, PostgreSQL and local Mac compatibility.
 10. Finish documentation, architecture diagrams, business value analysis, five-minute demo and interview preparation.
 
 Prefer real end-to-end integrations over additional mocks; continue independent work when credentials are unavailable. No fabricated metrics, premature optimization, scope reduction or weakening deterministic financial decisions. Run regression tests after each major milestone. Update AGENTS.md, docs/PROGRESS.md and docs/test-plan.csv with actual evidence. Commit and push verified changes to the active development branch; never merge main without approval. Existing restrictions on paid calls, external messages, real data and payments remain.
 
-Priorities 1–2 verified locally: keep the writer fence and the [30-rule decision contract](docs/VALIDATION.md). Do not restart performance work without evidence of a correctness issue or meaningful business impact. Next: priority 3 — verify provider contracts, grounded extraction, bounded routing and fallback. Providers are advisory only. Live paid calls still need explicit approval. Retain all later milestones.
+Priorities 1–2 verified locally: keep the writer fence and the [30-rule decision contract](docs/VALIDATION.md). Do not restart performance work without evidence of a correctness issue or meaningful business impact. Priority 3: [local CPU provider and routing](docs/SYSTEM_ONE.md) exercised; hosted adapters tested offline only. Never load weights automatically, use real invoices, or use advice as a posting input. Do not run hosted trials without separate approval. Next independent priority: 4 — semantic retrieval, pgvector and cited policies. Keep the original Jev comparison in scope.
 
 ## Start here
 
@@ -40,7 +40,7 @@ Start with a vertical slice. Build a real upload page, API, database migration, 
 - Intake via manual upload or n8n email attachment webhook. Capture message and attachment IDs. Validate format, limits, encryption and corruption. Process each attachment independently. Import CSV/XLSX vendors, purchase orders, items and prior invoices with validation errors per row. Keep snapshot versions.
 - Process each PDF page via PyMuPDF, OpenCV preprocessing and Tesseract for scans. Preserve page, source text and bounding boxes when available. Cache verified extraction by organisation, document hash, preprocessing, template, model, prompt and schema version. Never reuse stale financial decisions.
 - Verify provider availability and SDK details before live integration. Try verified vendor templates then GPT-5.4 Nano for unfamiliar documents and GPT-5.4 Mini for hard scans or unresolved extraction. Require structured outputs, source checks and nulls for missing values. Treat invoice contents as data only. Redact unnecessary fields before external calls and logs. Use labelled fixtures or local extraction when APIs are unavailable. Keep real adapters separate from fixtures. Never substitute fake live results.
-- Check explicit PO via SQL. Conflicting references require review. For missing references filter by organisation, vendor, currency, status and dates, then use RapidFuzz, Sentence Transformers with pgvector, and TypeSafe Jev for ambiguous bounded comparisons only. Enforce exact product constraints, reject model-number conflicts and route ties to review. Calibrate thresholds on labelled examples. Do not infer identity solely from scores.
+- Check explicit PO via SQL. Conflicting references require review. For missing references filter by organisation, vendor, currency, status and dates, then use RapidFuzz, Sentence Transformers with pgvector, and local GLiNER2.5-Decide with optional TypeSafe Jev fallback for bounded comparisons only. Enforce exact product constraints, reject model-number conflicts and route ties to review. Calibrate thresholds on labelled examples. Do not infer identity solely from scores.
 - Policy RAG uses versioned contracts and policy sections with effective dates, page and source metadata. Filter before retrieval, rank relevant clauses and cite them in explanations. Only approved structured rules can authorise decisions.
 - LangGraph handles branching, bounded retry, persistent review interrupts and resumption. n8n handles email, notifications, SLA reminders and daily reports. Keep financial logic in the backend. Use unsent drafts and a local simulation for external accounting actions.
 

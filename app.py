@@ -35,7 +35,6 @@ import order_lookup
 import po_lines
 import reconciliation
 from access import LOCAL, authenticate, current, load_directory
-from disclosure import advisory
 from evidence import check_candidate, stamp_checks
 from extract import InvalidDocument, Invoice, cache_key, extract
 from generate import header, root
@@ -43,6 +42,7 @@ from intelligence import insights, rank
 from rules import capacity, decide, matching_evidence, num, suggest
 from storage import migrate, provision
 from supplier import resolve, tax_token
+from system_one import compare
 
 base = Path(__file__).parent
 db = create_engine(
@@ -418,7 +418,7 @@ def match(s):
     named_order = d["po"] or any(item.get("po") for item in d["items"])
     routing = ex.setdefault("routing", {})
     if not named_order and identity.valid and not ex.get("errors"):
-        offered = advisory(suggest, d, opts, ex["calls"])
+        offered = compare(suggest, d, opts, ex["calls"])
         ex["candidates"] = [row.copy() for row in offered]
         try:
             with db.begin() as c:

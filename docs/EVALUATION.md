@@ -105,6 +105,22 @@ fields and 0/8 false approvals. The missing-total reader remained blocked
 provider benchmark. Test missing controls, reviewer history and receipt
 rollback separately with `tests/test_validation.py`.
 
-- Current v5: `b7af60f36c310e0d4be3cf985b2dff12113086ede1cd5f9202c93c59e2a84c3c`.
+- Previous v5: `b7af60f36c310e0d4be3cf985b2dff12113086ede1cd5f9202c93c59e2a84c3c`.
 
 This is a small labelled text-PDF test, **not** an independent scan study or a live provider trial. The negative control is deliberate reader damage, not a vendor model. The generative baseline, advisory hybrid and optimised cascade were **not run**. A separately authorised comparison still needs a new unseen split, matched controls and cache conditions, pinned model versions, repeated trials, actual billing and privacy approval. No production reliability, labour saving or deployment readiness follows from 0/8.
+
+### Advisory provider boundary: quay-v6
+
+The manifest now covers both local provider modules, the outbound projection
+and the routing policy as well as the changed reader, matching and app code.
+Compared the parent and candidate using the local and drop-total readers:
+14 identical inputs × two cache modes × two readers = **56 matched observations**.
+Both local runs matched the frozen reference before refreshing its fingerprint.
+Only the suite ID and fingerprint changed, not the labels, thresholds or
+expected outcomes. No model is configured in this gate.
+
+- Current v6: `4fd6d4431b0b262b89b4b45d2eadcf72849609b91b4f98f9bca347dbb8d3d72d`.
+- Cold and warm, each: 14/14 decisions, 131/132 fields, 0/8 false approvals.
+  Drop-total scored 7/14 in each and failed the gate as intended.
+- [Two local checkpoint examples](SYSTEM_ONE.md) exercise a separate development
+  path. They do not enlarge this set or support a vendor comparison.

@@ -137,6 +137,7 @@ const money = (x: any, c = "INR") =>
 function estimated(calls: any[]) {
   let cost = 0;
   for (const c of calls) {
+    if (c.model === "GLiNER2.5-Decide") continue;
     if (!c.usage || !["gpt-5.4-mini", "gpt-5.4-nano"].includes(c.model))
       return "Unpriced";
     const mini = c.model.endsWith("mini");
@@ -1065,6 +1066,17 @@ function ReadingPath({ route, cached }: any) {
           PO suggestions disagree. Compare the original line with the order.
         </p>
       )}
+      {match?.attempts?.map((a: any) => (
+        <div className="row" key={a.model}>
+          <div>
+            <b>{a.model} · {a.status.replaceAll("_", " ")}</b>
+            <small>
+              {a.ms} ms{a.score != null && " · score " + a.score.toFixed(3)}
+              {" · advisory only"}
+            </small>
+          </div>
+        </div>
+      ))}
       {match?.choices?.map((c: any) => (
         <small key={c.model}>
           {c.model} suggested {c.po} · {c.sku}

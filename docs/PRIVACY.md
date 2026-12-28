@@ -42,7 +42,11 @@ real credentials. These modes discard external adapter settings.
   to resolve missing data; keep unsupported readings in review. Visual assistance
   on independently verified safe crops remains unimplemented.
 - **Order suggestions.** Locally select eligible candidates and the five closest
-  descriptions, then generate a new token dictionary per request. The advisory
+  descriptions. The optional local GLiNER child sees the single product description
+  and those descriptions in plaintext over pipes, not the PDF or app secrets.
+  Install from a trusted terminal before enabling. The offline settings are not
+  an OS sandbox. For optional external Jev only, generate a new token dictionary
+  per request. The advisory
   service can observe equality, order and lengths of token sequences, not original
   words or PO/SKU values. Resolve its bounded index in the actual offered order.
   Local matching sees the originals. An alias loses semantic information; test

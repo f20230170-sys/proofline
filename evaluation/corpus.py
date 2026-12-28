@@ -54,6 +54,10 @@ def corpus():
             name: digest((ROOT.parent / name).read_bytes())
             for name in (
                 "rules.py",
+                "system_one.py",
+                "decide_worker.py",
+                "disclosure.py",
+                "routing.py",
                 "extract.py",
                 "intelligence.py",
                 "app.py",

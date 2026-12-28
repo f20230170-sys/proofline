@@ -337,12 +337,21 @@ Run `python -m pytest -q tests/test_privacy.py` offline. The tests intercept the
 trace SDK before network delivery. [What leaves the app, what stays local and
 what was not assessed](docs/PRIVACY.md).
 
+## Try local AI with no API key
+
+[Install GLiNER2.5-Decide in its own Python environment](docs/SYSTEM_ONE.md).
+This optional download is about 2 GB plus the runtime. No checkpoint is bundled
+or downloaded during invoice processing. Set `PROOFLINE_DECIDE_DIR` and use
+`bash run.sh --demo`. Open **02** first, then **03**. Compare the advice in the
+reading path with the exact purchase order evidence. An ambiguous invoice stays
+on hold even when a model has a favourite. Explicit orders skip the classifier.
+
 ## Integrations and limits
 
 Environment variables are optional. Compose reads .env. For run.sh export variables through your shell. Never commit keys or enable third-party providers on confidential documents. The local default is unauthenticated. WORKSPACE_KEY and MANAGER_KEY add shared-key checks on API and privileged operations. Shared keys alone do not distinguish reviewers. Use the optional isolated rehearsal above to test individual decisions. Use only on a trusted machine.
 
-- OPENAI_API_KEY enables paid external calls for incomplete readings. Both stages get selected printed dates, amounts, rates and currency only. No full text or scan is sent. OCR stays local. Unresolved identity, layout or item questions can require manual review. No provider is required for the 16-sample demo.
-- TYPESAFE_API_KEY enables an advisory Jev call for implicit orders. Product descriptions use per-request token aliases. Local evidence retains the originals. Inspect recorded answers under decision evidence. The application uses deterministic matches for approval. EMBEDDINGS=1 optionally enables candidate reranking after separately installing sentence-transformers and downloading the model. PostgreSQL requires vector extension privileges. This optional path is unverified. No vendor cost or accuracy advantage is claimed.
+- OPENAI_API_KEY enables paid external calls for uncertain readings with eligible evidence. PROOFLINE_READER_BUDGET caps the stages (0 off, 1 Nano, 2 Nano then Mini if needed; default 2 with key). Both stages get selected printed dates, amounts, rates and currency only. No full text or scan is sent. OCR stays local. Unresolved identity, layout or item questions can require manual review. No provider is required for the 16-sample demo.
+- TYPESAFE_API_KEY enables optional external Jev advice when GLiNER is not configured, unavailable or below threshold. Explicit abstention does not escalate. Product descriptions use per-request token aliases. Local evidence retains the originals. Inspect recorded answers under decision evidence. The application uses deterministic matches for approval. EMBEDDINGS=1 optionally enables candidate reranking after separately installing sentence-transformers and downloading the model. PostgreSQL requires vector extension privileges. This optional path is unverified. No vendor cost or accuracy advantage is claimed.
 - NOTIFY_URL causes the worker to POST pending outcome events, including old events. Events now carry only event_id and status. Update receivers expecting a job ID or reason. Use only a local test endpoint. Receivers must deduplicate event_id. The inactive `automation/invoice.json` sends one resolved attachment per HTTP request. The Code node and API contract were tested offline, not the IMAP trigger, credentials, retries inside n8n or a running workflow. Keep it inactive. A future sandbox rehearsal needs stable Message-ID and binary slot mapping, a workspace-specific Header Auth credential (`X-Workspace-Key`), a synthetic source and an operator path for failed deliveries, INVALID and CONFLICT receipts. Never put credentials in workflow JSON.
 - Tracing is off by default. PROOFLINE_SAFE_TRACING=1 and LANGSMITH_API_KEY together enable optional processing summaries. Never enable automatic graph tracing. Demo and teams startup discard these settings. No hosted service was tested.
 - /metrics exposes process metrics. When running the external worker the API process does not aggregate worker counters. The AI page shows recorded requests and approximate example pricing, not a provider bill. No live benchmark or data redaction guarantee is provided.

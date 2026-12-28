@@ -1,12 +1,9 @@
-import os
 import re
-import time
 from collections import defaultdict
 from datetime import date
 from decimal import ROUND_HALF_UP, InvalidOperation
 from decimal import Decimal as D
 
-import httpx
 from rapidfuzz.fuzz import token_sort_ratio
 
 from extract import source_holds
@@ -81,49 +78,6 @@ def suggest(d, rows, calls):
         ],
         key=lambda c: -c["score"],
     )[:5]
-    if options and os.getenv("TYPESAFE_API_KEY") and query:
-        try:
-            t = time.monotonic()
-            resp = httpx.post(
-                "https://api.typesafe.ai/v1/systemone",
-                headers={"Authorization": "Bearer " + os.environ["TYPESAFE_API_KEY"]},
-                json={
-                    "model": "jev-latest",
-                    "state": query,
-                    "questions": {
-                        "match": {
-                            "type": "choice",
-                            "instructions": "Which exact product matches? Respect model numbers. Choose none if ambiguous.",
-                            "criteria": {
-                                **{
-                                    str(j): p["description"]
-                                    for j, p in enumerate(options)
-                                },
-                                "none": "Ambiguous or no match",
-                            },
-                        }
-                    },
-                },
-                timeout=10,
-            )
-            # Persist only a bounded choice. The index belongs to the prompt's
-            # order, NOT the later semantic sort. Never store arbitrary free text.
-            choice = resp.json()["answers"]["match"] if resp.is_success else None
-            if not isinstance(choice, str) or choice not in {
-                "none",
-                *(str(n) for n in range(len(options))),
-            }:
-                choice = None
-            calls.append(
-                dict(
-                    model="jev",
-                    ms=round(1000 * (time.monotonic() - t)),
-                    status=resp.status_code if choice else "invalid",
-                    answers={"match": choice} if choice else {},
-                )
-            )
-        except Exception:
-            calls.append({"model": "jev", "status": "unavailable"})
     return options
 
 
@@ -146,13 +100,13 @@ def matching_evidence(data, rows, offered, ranked, calls):
     def record(who, row):
         choices.append(dict(model=who, po=row["po"], sku=row["sku"]))
 
-    advice = next((c for c in calls if c.get("model") == "jev"), {})
+    attempts = [c for c in calls if c.get("task") == "po_comparison"]
+    advice = attempts[-1] if attempts else {}
     pick = advice.get("answers", {}).get("match")
-    if pick not in (None, "none"):
-        if pick in {str(i) for i in range(len(offered))}:
-            record("jev", offered[int(pick)])
-        else:
-            pick = None
+    if isinstance(pick, str) and pick in {str(i) for i in range(len(offered))}:
+        record(advice["model"], offered[int(pick)])
+    elif pick != "none":
+        pick = None
     if ranked and all("cosine" in r for r in ranked):
         high = max(r["cosine"] for r in ranked)
         best = [r for r in ranked if r["cosine"] == high]
@@ -181,7 +135,14 @@ def matching_evidence(data, rows, offered, ranked, calls):
         outcome = "abstained" if pick else "unavailable"
     else:
         outcome = "consistent" if choices else "deterministic"
-    return dict(outcome=outcome, choices=choices, exact=exact)
+    return dict(
+        outcome=outcome,
+        choices=choices,
+        exact=exact,
+        attempts=[
+            {k: c[k] for k in ("model", "status", "ms", "score")} for c in attempts
+        ],
+    )
 
 
 def decide(ex, rows, history, tol, selected="", verified=False, authorised=False):

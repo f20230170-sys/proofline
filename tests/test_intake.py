@@ -126,7 +126,11 @@ def test_provider_bad_json(store, monkeypatch):
         return extract.httpx.Response(
             200,
             request=extract.httpx.Request("POST", "http://example.invalid"),
-            json={"choices": [{"message": {"content": "{bad-json"}}]},
+            json={
+                "choices": [
+                    {"finish_reason": "stop", "message": {"content": "{bad-json"}}
+                ]
+            },
         )
 
     monkeypatch.setenv("OPENAI_API_KEY", "fixture-only")

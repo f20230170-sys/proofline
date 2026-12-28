@@ -12,6 +12,18 @@ import app
 import extract
 
 
+def decision(index, size=2):
+    probabilities = {
+        str(j): 0.04 / (size - 1) if str(j) != index else 0.95 for j in range(size)
+    }
+    return dict(
+        type="choice",
+        choice=index,
+        confidence=0.95,
+        probabilities={**probabilities, "none": 0.01},
+    )
+
+
 def providers(monkeypatch, *answers):
     """Exercise the real schema boundary. No external HTTP under any outcome."""
     seen = []
@@ -27,7 +39,14 @@ def providers(monkeypatch, *answers):
         return extract.httpx.Response(
             200,
             request=extract.httpx.Request("POST", "https://invalid.example"),
-            json={"choices": [{"message": {"content": json.dumps(answer)}}]},
+            json={
+                "choices": [
+                    {
+                        "finish_reason": "stop",
+                        "message": {"content": json.dumps(answer)},
+                    }
+                ]
+            },
         )
 
     monkeypatch.setattr(extract.httpx, "post", stub)
@@ -128,7 +147,7 @@ def test_matching_gate_precedes_advice(store, monkeypatch):
 
     def advisory(*args, **kwargs):
         return extract.httpx.Response(
-            200, json={"answers": {"match": "1", "confidence": 1}}
+            200, json={"answers": {"match": decision("1"), "confidence": 1}}
         )
 
     monkeypatch.setattr(extract.httpx, "post", advisory)
@@ -300,7 +319,18 @@ def test_bounded_advice(store, monkeypatch, case):
 
     def choose(*args, **kwargs):
         return extract.httpx.Response(
-            200, json={"answers": {"match": target, "score": 1}}
+            200,
+            json={
+                "answers": {
+                    "match": decision(
+                        target,
+                        len(kwargs["json"]["questions"]["match"]["criteria"]) - 1,
+                    )
+                    if case != "invalid_choice"
+                    else target,
+                    "score": 1,
+                }
+            },
         )
 
     monkeypatch.setattr(extract.httpx, "post", choose)
