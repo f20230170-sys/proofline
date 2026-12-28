@@ -1,6 +1,6 @@
 ID,Scenario,Expected behaviour,Fixture,Status,Pytest node
 T001,Digital PDF,Parse all fields,01 digital invoice,Passed,tests/test_evidence.py::test_proof[T001]
-T002,Clean scan,OCR and verify,09 scanned PDF + Tesseract,Passed,tests/test_core.py::test_scan
+T002,Clean scan,Verify or hold for review,09 Tesseract plus optional PP-OCRv4 mobile review-only probe tests/live_readers.py and offline region geometry,Passed,tests/test_core.py::test_scan
 T003,Multiple pages,Combine pages and review totals,01 + 04 combined,Passed,tests/test_intake.py::test_multiple_pages[4-PDF]
 T004,Mixed text and scans,Route each page separately,01 + 09 combined,Passed,tests/test_intake.py::test_multiple_pages[9-OCR]
 T005,Rotated scan,Correct or request review,Independent raster at 90 / 180 / 270 degrees; source boxes on original page,Passed,tests/test_unfamiliar.py::test_raster_turns[270]
@@ -77,11 +77,11 @@ T075,Concurrent claims,Only one allocation,"15 vs 16 after 80 approvals; synchro
 T076,Rejected invoice,No balance change,07 rejected,Passed,tests/test_evidence.py::test_rejection_and_hold
 T077,Pending review,No reservation,07 awaiting review,Passed,tests/test_evidence.py::test_rejection_and_hold
 T078,Retry same key,Return same job,Same key and content,Passed,tests/test_core.py::test_idempotency
-T079,Model offline,Review or retry,Simulated timeout,Passed,tests/test_intake.py::test_failed_provider
+T079,Model offline,Review without second reader,Timeout and missing runtime; malformed or truncated local proposals; tests/test_local_readers.py,Passed,tests/test_intake.py::test_failed_provider
 T080,Jev offline,No probabilistic approval,02 missing local checkpoint plus simulated Jev timeout; tie held and ledger unchanged,Passed,tests/test_system_one.py::test_missing_local_and_jev_outage_do_not_break_tie
 T081,Embedding model offline,Fallback,02 with local BGE directory absent; fuzzy shortlist and lexical quote; no allocation or invented effective date,Passed,tests/test_retrieval.py::test_missing_bge_and_empty_date
-T082,Low confidence,Escalate,14 labelled readings on one independently authored form; missing and uncertain fields through offline provider doubles,Passed,tests/test_routing.py::test_labelled_threshold_sweep
-T083,Models disagree,Review evidence,Conflicting supplier and order IDs and SKU; contradictory bounded PO suggestions leave ledger unchanged,Passed,tests/test_routing.py::test_disagreement_preserves_source
+T082,Low confidence,At most one reading then review,14 labelled proposals on independent form plus zero-call control and text/image budget in tests/test_local_readers.py,Passed,tests/test_routing.py::test_labelled_threshold_sweep
+T083,Readings disagree,Preserve original and hold,Source versus vendor PO or SKU conflicts plus conflicting bounded order advice; ledger unchanged,Passed,tests/test_routing.py::test_disagreement_preserves_source
 T084,Incorrect semantic suggestion,Exact checks dominate,03 local double suggests a conflicting order at 0.999; automation and reviewer cannot post,Passed,tests/test_system_one.py::test_local_wrong_order_blocks_exact_match
 T085,Database offline,No committed approval,"Private PostgreSQL stopped before and after commit; retry confirms split comparison and both orders in register, SQL, journal and outbox",Passed,tests/test_outage.py::test_postgres_outage
 T086,Worker stopped,Reclaim stale job,Third stale lease parks the job; explicit retry keeps its ID; two transient connection failures recover,Passed,tests/test_workflow.py::test_lease_limit_and_retry
@@ -102,7 +102,7 @@ T100,Template variation,Route to model or review,Independent PDF: reordered item
 T101,Same key submitted twice,Return existing job,Retry and conflicting digest,Passed,tests/test_core.py::test_idempotency
 T102,Crash after approval,No second allocation,Replayed worker after commit,Passed,tests/test_evidence.py::test_replay_after_commit
 T103,Failed notification,Retry delivery,Six simulated lost acknowledgements; preserve pending ID and require manager redrive,Passed,tests/test_workflow.py::test_delivery_budget_and_redrive
-T104,Extraction version changed,Miss old cache,Changed template version,Passed,tests/test_intake.py::test_cache_version
+T104,Extraction version changed,Miss incompatible cache,Template version plus OCR and all four reader arms in tests/test_local_readers.py,Passed,tests/test_intake.py::test_cache_version
 T105,Updated balance,Recheck,Four units left vs five requested,Passed,tests/test_controls.py::test_review_rechecks_changed_balance
 T106,Same PO across organisations,Isolate,Same PDF and PO reference; changed opening holds north only; south gets the sole receipt and remains balanced,Passed,tests/test_workspaces.py::test_identical_refs_proved_separately
 T107,Different company policies,Apply correct profile,PO-707 North 5% vs South 2%; reconcile actual invoice net and SQL line independently per workspace,Passed,tests/test_workspaces.py::test_company_policies
@@ -114,4 +114,4 @@ T112,Expired discount,Mark expired,First second past local midnight; invalid ter
 T113,Correction feedback,Keep original and corrected fields,07 original and corrected values,Passed,tests/test_intake.py::test_policy_and_correction
 T114,Model regression,Do not promote,Quay-v1 14 labelled invoices; total removed before rules; cold and warm gate,Passed,tests/test_evaluation.py::test_reader_regression_blocks_promotion
 T115,Read-only simulation,No ledger mutations,07 simulation with before/after state,Passed,tests/test_evidence.py::test_simulation_preserves_store
-T116,Sensitive traces,Redact,Canaries in synthetic PDF notes headers errors and IDs; offline SDK wire capture and retained evidence,Passed,tests/test_privacy.py::test_sensitive_trace_boundaries
+T116,Sensitive traces,Redact and constrain transport,Synthetic canaries; hosted projection with no pixels; loopback-only native text/image tests in tests/test_local_readers.py,Passed,tests/test_privacy.py::test_sensitive_trace_boundaries

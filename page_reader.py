@@ -14,6 +14,8 @@ import cv2
 import numpy as np
 import pymupdf as fitz
 
+import local_readers as readers
+
 OCR_DPI = 216
 MAX_TEXT = 30000
 # Bounds include the cost of each Tesseract startup. Blank scans cannot run
@@ -127,7 +129,12 @@ def recognise(page, deadline):
     best = []
     best_score = -1
     best_turn = 0
-    warnings = []
+    engine = readers.ocr_backend()
+    if engine not in ("tesseract", "mobile"):
+        return [], 0, [], ["Unknown OCR backend; verify against original"]
+    warnings = (
+        ["PP-OCR mobile: verify regions against original"] if engine == "mobile" else []
+    )
     for turn, op in [
         (0, None),
         (90, cv2.ROTATE_90_CLOCKWISE),
@@ -140,8 +147,18 @@ def recognise(page, deadline):
             break
         raster = image if op is None else cv2.rotate(image, op)
         try:
-            rows = ocr_rows(raster, turn, remaining)
-        except (OSError, subprocess.SubprocessError, ValueError):
+            if engine == "mobile":
+                rows = readers.mobile(raster, turn, remaining, original_box)
+            else:
+                rows = ocr_rows(raster, turn, remaining)
+        except (
+            OSError,
+            subprocess.SubprocessError,
+            ValueError,
+            TypeError,
+            OverflowError,
+            cv2.error,
+        ):
             warnings.append("OCR unavailable or timed out; request a clearer scan")
             break
         found = {m[1].lower() for r in rows if (m := ANCHOR.match(r["line"]))}
@@ -171,7 +188,11 @@ def page_evidence(page, deadline):
     return dict(
         page=page.number + 1,
         method="OCR" if scan else "PDF",
-        route="tesseract-tsv" if scan else "pdf-text",
+        route={"tesseract": "tesseract-tsv", "mobile": readers.MOBILE}.get(
+            readers.ocr_backend(), "unavailable"
+        )
+        if scan
+        else "pdf-text",
         text=body[:MAX_TEXT],
         rotation=turn,
         attempts=len(tries),

@@ -38,7 +38,7 @@ import reconciliation
 import workflow
 from access import LOCAL, authenticate, current, load_directory
 from evidence import check_candidate, stamp_checks
-from extract import InvalidDocument, Invoice, cache_key, extract
+from extract import InvalidDocument, Invoice, cache_key, extract, reader_chain
 from generate import header, root
 from intelligence import fuse, insights, pool, promote, rank
 from rules import capacity, decide, iso, matching_evidence, num, suggest, valid_on
@@ -1100,7 +1100,7 @@ def overview():
             rules=settings(c),
             samples=sorted(p.name for p in root.glob("*.pdf")),
             db=db.dialect.name,
-            ai=bool(os.getenv("OPENAI_API_KEY")),
+            ai=bool(reader_chain()),
         )
 
 

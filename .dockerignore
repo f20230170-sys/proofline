@@ -1,4 +1,5 @@
 .venv
+.venv-ocr
 .git
 .env
 web/node_modules

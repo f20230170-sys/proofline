@@ -116,6 +116,7 @@ def test_failed_provider(store, monkeypatch):
     def unreachable(*args, **kwargs):
         raise TimeoutError("synthetic value not for storage")
 
+    monkeypatch.setenv("PROOFLINE_READER", "nano")
     monkeypatch.setenv("OPENAI_API_KEY", "fixture-only")
     monkeypatch.setattr(extract.httpx, "post", unreachable)
     r = send(raw(10))
@@ -136,11 +137,12 @@ def test_provider_bad_json(store, monkeypatch):
             },
         )
 
+    monkeypatch.setenv("PROOFLINE_READER", "nano")
     monkeypatch.setenv("OPENAI_API_KEY", "fixture-only")
     monkeypatch.setattr(extract.httpx, "post", invalid)
     r = send(raw(10))
     assert r["status"] == "REVIEW" and not r["alloc"]
-    assert len(r["ex"]["calls"]) == 2
+    assert len(r["ex"]["calls"]) == 1
     assert any("invalid JSON" in err for err in r["ex"]["errors"])
 
 

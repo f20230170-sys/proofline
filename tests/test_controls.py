@@ -222,6 +222,7 @@ def test_unknown_field_not_evidence(store, monkeypatch):
             },
         )
 
+    monkeypatch.setenv("PROOFLINE_READER", "nano")
     monkeypatch.setenv("OPENAI_API_KEY", "test-only")
     monkeypatch.setattr(extract.httpx, "post", unsupported)
     before = ledger(store)
@@ -229,7 +230,7 @@ def test_unknown_field_not_evidence(store, monkeypatch):
     assert (
         result["status"] == "REVIEW" and not result["alloc"] and ledger(store) == before
     )
-    assert len(result["ex"]["calls"]) == 2
+    assert len(result["ex"]["calls"]) == 1
     assert not result["ex"]["data"]["date"]
     assert "unexpected_field" not in result["ex"]["data"]
     assert "unverified example" not in str(result)

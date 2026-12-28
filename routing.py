@@ -5,7 +5,7 @@ from decimal import InvalidOperation
 
 from invoice_layout import AMOUNTS, amount, uncertain
 
-POLICY = "critical-source-v1"
+POLICY = "critical-source-single-v2"
 
 # A single missing identity, amount or printed row prevents early exit. A score
 # is a count of corroborated facts, never a probability supplied by a provider.
@@ -93,7 +93,7 @@ def reason(step):
 
 
 def cascade(local, sources, signals, provider_ids, propose):
-    """At most one attempt per configured stage; never choose the latest answer by default."""
+    """At most one generative proposal per attempt; never choose the latest answer by default."""
     needed = required(local, sources)
     seen = defaultdict(set)
     first = assessment(local, sources, needed, seen, signals)
@@ -110,58 +110,57 @@ def cascade(local, sources, signals, provider_ids, propose):
     if not uncertain_read:
         return local, route
     route["outcome"] = "review"
+    if not first["unconfirmed"]:
+        # A complete reading with only document warnings needs a person, not another extraction.
+        steps[0]["outcome"] = "review" if provider_ids else "offline"
+        return local, route
     if not provider_ids:
         steps[0]["outcome"] = "offline"
         return local, route
 
-    conflicts = set()
-    proposed_dates = set()
-    for pos, name in enumerate(provider_ids):
-        more = pos + 1 < len(provider_ids)
-        try:
-            candidate = propose(pos, name)
-        except Exception:
-            # Never serialise an HTTP body, provider exception or prompt.
-            steps.append(
-                dict(
-                    model=name,
-                    outcome="escalate" if more else "review",
-                    reason="Provider failed or returned invalid JSON",
-                    failed=True,
-                )
-            )
-            continue
-        if candidate["date"].strip():
-            proposed_dates.add(candidate["date"].strip())
-        grade = assessment(candidate, sources, needed, seen, [])
-        conflicts.update(grade["conflicts"])
-        supported = not (grade["unconfirmed"] or grade["conflicts"])
+    name = provider_ids[0]
+    try:
+        candidate = propose(0, name)
+    except Exception:
+        # Never serialise an HTTP body, provider exception or prompt.
         steps.append(
             dict(
                 model=name,
-                outcome="corroborated"
-                if supported
-                else "escalate"
-                if more
-                else "review",
-                reason=reason(grade),
-                **grade,
+                outcome="review",
+                reason="Provider failed or returned invalid JSON",
+                failed=True,
             )
         )
-        if supported:
-            break
+        return local, route
+    date = candidate["date"].strip()
+    # A printed alternate date label is independent evidence, not a second model vote.
+    if "date" in sources and not local["date"]:
+        printed = canonical("date", sources["date"]["value"], local["currency"])
+        if printed is not None:
+            seen["date"].add(printed)
+    grade = assessment(candidate, sources, needed, seen, [])
+    conflicts = grade["conflicts"]
+    supported = not (grade["unconfirmed"] or grade["conflicts"])
+    steps.append(
+        dict(
+            model=name,
+            outcome="corroborated" if supported else "review",
+            reason=reason(grade),
+            **grade,
+        )
+    )
     route["conflicts"] = sorted(conflicts)
     route["identity_conflicts"] = sorted(
         key for key in conflicts if key.split(".")[-1] in IDENTITY
     )
     # No model-only monetary fields, identifiers or rows in the decision input.
     # Preserve a tentative date for the reviewer, but an undated original
-    # cannot be cleared on the strength of two identical guesses and a note.
+    # cannot be cleared on the strength of a guess and a note.
     draft = local.copy()
     route["suggested"] = []
     route["unsupported"] = []
-    if not local["date"] and len(proposed_dates) == 1 and "date" not in conflicts:
-        draft["date"] = proposed_dates.pop()
+    if not local["date"] and date and "date" not in conflicts:
+        draft["date"] = date
         route["suggested"].append("date")
         if "date" not in sources or sources["date"]["value"] != draft["date"]:
             route["unsupported"].append("date")

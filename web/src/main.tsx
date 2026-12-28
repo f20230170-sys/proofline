@@ -138,7 +138,10 @@ const money = (x: any, c = "INR") =>
 function estimated(calls: any[]) {
   let cost = 0;
   for (const c of calls) {
-    if (c.model === "GLiNER2.5-Decide") continue;
+    if (
+      ["GLiNER2.5-Decide", "nuextract3", "nuextract3-image"].includes(c.model)
+    )
+      continue;
     if (!c.usage || !["gpt-5.4-mini", "gpt-5.4-nano"].includes(c.model))
       return "Unpriced";
     const mini = c.model.endsWith("mini");
@@ -576,7 +579,7 @@ function App() {
               </button>
             </div>
           ) : (
-            <span className="live">●　{d.ai ? "Connected" : "Local mode"}</span>
+            <span className="live">●　{d.ai ? "Reader configured" : "Local mode"}</span>
           )}
         </header>
         <div className="top">

@@ -33,14 +33,20 @@ real credentials. These modes discard external adapter settings.
   company/worker/invoice IDs, notes and contact data. Not an audit trail:
   an outage can lose a summary without undoing or retrying a posting. Short
   synchronous export timeouts can still delay a worker. Leave this off.
-- **Reading.** OCR remains local. Both optional model requests use at most 32
+- **Local reading.** Tesseract and optional PP-OCR are local. Opting into
+  [NuExtract3](LOCAL_READING.md) gives a **trusted local process** the bounded
+  transcript or one complete page image (including identifiers and notes),
+  never both. This is not the hosted projection. Loopback only, no network
+  proxy or redirects. Disable cloud and debug logs on that daemon. Do not
+  enable this on untrusted machines. No automatic downloads or paid fallback.
+- **Hosted reading.** Only the selected hosted benchmark with separate approval
+  and a key may make one extraction request. It uses at most 32
   whole labelled date, amount, percentage or currency values. Never send a
   rendered page, PDF, full OCR transcript, identity fields or free-form prose.
   An allowlisted total or date is **still commercially sensitive**. Printed
   numbers are not proof of their meaning. Amount-like identifiers under false
-  labels are possible. A fallback cannot use a withheld logo, identifier or scan
-  to resolve missing data; keep unsupported readings in review. Visual assistance
-  on independently verified safe crops remains unimplemented.
+  labels are possible. No hosted image path exists. Missing evidence stays
+  with the reviewer. Demo modes prevent hosted use even if keys are present.
 - **Order suggestions.** Locally select eligible candidates and the five closest
   descriptions. The optional local GLiNER child sees the single product description
   and those descriptions in plaintext over pipes, not the PDF or app secrets.

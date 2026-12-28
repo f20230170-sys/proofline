@@ -28,6 +28,11 @@ if [ ! -f web/dist/index.html ] || [ web/src/main.tsx -nt web/dist/index.html ] 
 fi
 if [ "$#" -eq 1 ]; then
   # Never use an inherited external database, provider, trace sink or webhook.
+  # Explicit loopback-only readers may be exercised on the synthetic demo.
+  case "${PROOFLINE_READER:-off}" in
+    nuextract3|nuextract3-image) ;;
+    *) unset PROOFLINE_READER ;;
+  esac
   unset PROOFLINE_ACCESS_FILE OPENAI_API_KEY TYPESAFE_API_KEY NOTIFY_URL EXTERNAL_WORKER
   unset PROOFLINE_SAFE_TRACING
   unset LANGSMITH_TRACING LANGCHAIN_TRACING_V2 LANGSMITH_API_KEY LANGCHAIN_API_KEY

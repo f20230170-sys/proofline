@@ -63,16 +63,14 @@ index first to avoid unneeded accelerator packages. A SOCKS proxy can require
 
 ## Routing and evidence
 
-1. **Read locally.** A reliable local result stops. Otherwise the optional
-   [Nano](https://developers.openai.com/api/docs/models/gpt-5.4-nano) then
-   [Mini](https://developers.openai.com/api/docs/models/gpt-5.4-mini) reader
-   can attempt a strict structured response when labelled evidence exists.
-   Set `PROOFLINE_READER_BUDGET` to 0, 1 or 2 (invalid disables; default
-   2 only with `OPENAI_API_KEY`). This is a stage limit per uncached extraction,
-   not a currency cap. Only projected values leave the app, never scan images.
-   Stop on source corroboration. Conflicting readings, malformed results,
-   refusals or truncation cannot substitute for source evidence. Unresolved
-   gaps stay with the reviewer. The cache key covers schema, prompt and chain.
+1. **Read locally.** A complete reading needs no generation. Respect the
+   [Phase 5.5 single-reader contract](LOCAL_READING.md). Use a local Ollama
+   text or single-page vision arm, or an independently selected billable
+   [Nano](https://developers.openai.com/api/docs/models/gpt-5.4-nano) **or**
+   [Mini](https://developers.openai.com/api/docs/models/gpt-5.4-mini) arm with
+   approved projected data. No chaining, voting or retry within the attempt.
+   Truncation, refusal and disagreement require review, never substitution.
+   A stage budget is not a spend cap. Printed controls always win.
 2. **Compare only where useful.** An explicit order, failed identity or source
    hold bypasses this path. For a single implicit item, shortlist up to five
    eligible register lines locally. GLiNER is the first configured adviser.

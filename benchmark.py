@@ -9,6 +9,8 @@ import time
 
 for k in [
     "PROOFLINE_ACCESS_FILE",
+    "PROOFLINE_READER",
+    "PROOFLINE_OCR",
     "OPENAI_API_KEY",
     "TYPESAFE_API_KEY",
     "EMBEDDINGS",

@@ -8,6 +8,7 @@ import httpx
 import pymupdf as fitz
 from pydantic import BaseModel
 
+import local_readers as readers
 from disclosure import printed_values
 from invoice_layout import layout, scan_warnings
 from page_reader import document_pages
@@ -85,10 +86,15 @@ def response_contract():
 
 
 def reader_chain():
-    if not os.getenv("OPENAI_API_KEY"):
+    """One explicitly selected arm. A credential alone never turns on egress."""
+    if os.getenv("PROOFLINE_READER_BUDGET", "1") not in {"1", "2"}:
         return ()
-    budget = os.getenv("PROOFLINE_READER_BUDGET", "2")
-    return MODEL_CHAIN[: {"1": 1, "2": 2}.get(budget, 0)]
+    choice = os.getenv("PROOFLINE_READER", "off").lower()
+    if choice in (readers.TEXT, readers.VISION):
+        return (choice,)
+    if choice in ("nano", "mini") and os.getenv("OPENAI_API_KEY"):
+        return (MODEL_CHAIN[int(choice == "mini")],)
+    return ()
 
 
 PREPROCESS_VERSION = "cv-216-eng-tsv-v2"
@@ -106,6 +112,9 @@ def cache_key(digest: str) -> str:
         schema=Invoice.model_json_schema(),
         prompt=MODEL_PROMPT,
         models=reader_chain(),
+        ocr=readers.ocr_backend(),
+        mobile=readers.VERSION,
+        ollama=(readers.NUEXTRACT, readers.template(fields), readers.PIXELS),
         contract=response_contract(),
     )
     return hashlib.sha256(json.dumps(config, sort_keys=True).encode()).hexdigest()
@@ -168,7 +177,10 @@ def model(text, images, model_id, calls):
     message = reading["message"]
     if message.get("refusal") or reading.get("finish_reason") != "stop":
         raise ValueError("Incomplete structured response")
-    obj = json.loads(message["content"])
+    return validate_reading(json.loads(message["content"]))
+
+
+def validate_reading(obj):
 
     # Explicit null means unreadable, not the string "null" or a guessed zero.
     # Retain unknown keys for extra="forbid"; don't coerce arbitrary numbers.
@@ -297,10 +309,32 @@ def extract(raw):
             )
 
     def propose(stage, name):
+        if stage != 0 or calls:
+            raise ValueError("Reader budget exhausted")
         prior = len(calls)
         began = time.monotonic()
         try:
-            candidate = model(text, [], name, calls)
+            if name in (readers.TEXT, readers.VISION):
+                image = (
+                    readers.raster(raw, pages[0]["rotation"])
+                    if name == readers.VISION
+                    else None
+                )
+                obj, usage = readers.propose(
+                    text if image is None else "", image, readers.template(fields)
+                )
+                calls.append(
+                    dict(
+                        model=name,
+                        tag=readers.NUEXTRACT,
+                        status=200,
+                        ms=round((time.monotonic() - began) * 1000),
+                        usage=usage,
+                    )
+                )
+                candidate = validate_reading(readers.normalise(obj, fields))
+            else:
+                candidate = model(text, [], name, calls)
             return candidate.model_dump()
         finally:
             if len(calls) == prior:
@@ -321,12 +355,25 @@ def extract(raw):
         signals.append("reader warning")
     if any(not p["text"].strip() for p in pages):
         signals.append("unreadable page")
-    providers = reader_chain() if printed_values(text) != "[]" else ()
+    providers = reader_chain()
+    if providers == (readers.VISION,):
+        if len(pages) != 1:
+            providers = ()
+    elif providers == (readers.TEXT,):
+        # Never silently truncate a long invoice into a new source of evidence.
+        if (
+            not text.strip()
+            or len(text.encode("utf-8")) > 2000
+            or any("truncated" in w for p in pages for w in p.get("warnings", []))
+        ):
+            providers = ()
+    elif providers and printed_values(text) == "[]":
+        providers = ()
     result, routing = cascade(
         inv.model_dump(), sources | support, signals, providers, propose
     )
     if routing["outcome"] == "review":
-        if not providers:
+        if not calls:
             if not errors:
                 errors.append("Incomplete local extraction • verify source fields")
         else:

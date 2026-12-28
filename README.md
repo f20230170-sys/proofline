@@ -304,7 +304,7 @@ Run 07 to see why a price discrepancy prevents posting instead.
 In the invoice detail view, expand **Extraction evidence** inside Decision evidence. The count is how many required fields the original document supports at the right label or line, not an AI probability. A register match (R05) checks whether the supplier exists. It cannot repair a blurry ID on the scan (R01). Compare the highlighted ID with the original before deciding.
 
 - With no keys, an incomplete reading stays local and goes to review. A complete local reading still has to pass every applicable financial rule.
-- When configured, try the smaller reader once, then the fallback only for unresolved fields, disagreement or failure. The reader can stop early on corroboration, **not approve**. A proposed date is not original evidence. Unprinted dates and contradictory readings cannot be cleared with a note.
+- The [Phase 5.5 reader](docs/LOCAL_READING.md) makes zero generative calls for complete printed evidence. Otherwise it can ask **one** configured model once. An unsupported answer, conflict or timeout stays in review; even a matching answer is **not approval**. A date suggestion cannot replace missing evidence.
 - For an inferred order, a score cannot settle a tie or replace the exact SKU. Conflicting suggestions require review. Amounts, supplier identity and remaining limits are always rechecked without model authority.
 
 Offline reproduction: `python -m pytest -q tests/test_routing.py` uses synthetic provider responses. Inspect the OCR vendor case and the conflicting supplier case. The tests check for **no allocation**, not just a yellow badge.
@@ -345,6 +345,16 @@ what was not assessed](docs/PRIVACY.md).
 
 ## Try local AI with no API key
 
+For a [local invoice reader and scan setup](docs/LOCAL_READING.md), try
+`PROOFLINE_READER=nuextract3 bash run.sh --demo` after installing the pinned
+Ollama tag. Select `nuextract3-image` instead for a single-page preview, or
+`PROOFLINE_OCR=mobile` for optional local PP-OCRv4. Tesseract remains the
+default. Use `PYTHONPATH=.:tests .venv/bin/python tests/live_readers.py ollama`
+for the synthetic zero-call, text and image probes, not an already complete
+sample as a test of whether the model loads. These are **document** readers.
+The following local model advises on **order matching**, independently.
+
+
 [Install GLiNER2.5-Decide in its own Python environment](docs/SYSTEM_ONE.md).
 This optional download is about 2 GB plus the runtime. No checkpoint is bundled
 or downloaded during invoice processing. Set `PROOFLINE_DECIDE_DIR` and use
@@ -356,7 +366,7 @@ on hold even when a model has a favourite. Explicit orders skip the classifier.
 
 Environment variables are optional. Compose reads .env. For run.sh export variables through your shell. Never commit keys or enable third-party providers on confidential documents. The local default is unauthenticated. WORKSPACE_KEY and MANAGER_KEY add shared-key checks on API and privileged operations. Shared keys alone do not distinguish reviewers. Use the optional isolated rehearsal above to test individual decisions. Use only on a trusted machine.
 
-- OPENAI_API_KEY enables paid external calls for uncertain readings with eligible evidence. PROOFLINE_READER_BUDGET caps the stages (0 off, 1 Nano, 2 Nano then Mini if needed; default 2 with key). Both stages get selected printed dates, amounts, rates and currency only. No full text or scan is sent. OCR stays local. Unresolved identity, layout or item questions can require manual review. No provider is required for the 16-sample demo.
+- `PROOFLINE_READER` is off by default. Use the local arms below or, **only with cost and data approval**, choose the separate `nano` or `mini` benchmark arm plus OPENAI_API_KEY. Hosted readers never receive invoice text or pixels wholesale. A key by itself no longer activates a paid reader. No retries or second extraction provider within an attempt.
 - TYPESAFE_API_KEY enables optional external Jev advice when GLiNER is not configured, unavailable or below threshold. Explicit abstention does not escalate. Product descriptions use per-request token aliases. Local evidence retains the originals. Inspect recorded answers under decision evidence. The application uses deterministic matches for approval. [Phase 4](docs/RETRIEVAL.md) uses explicitly installed BGE for candidate retrieval and evidence. Enable the vector extension before migration 006 for the PostgreSQL index; otherwise use local cosine. No vendor cost or accuracy advantage is claimed.
 - Optional NOTIFY_URL is for an approved local event receiver only. Keep it unset for the demo. Receivers must deduplicate event_id. Use [the local automation guide](docs/AUTOMATION.md) for bounded delivery, recovery and the two inactive n8n templates. No external mail or payments.
 - Tracing is off by default. PROOFLINE_SAFE_TRACING=1 and LANGSMITH_API_KEY together enable optional processing summaries. Never enable automatic graph tracing. Demo and teams startup discard these settings. No hosted service was tested.

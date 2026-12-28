@@ -13,6 +13,8 @@ def store(tmp_path, monkeypatch):
         "LANGSMITH_API_KEY",
         "PROOFLINE_SAFE_TRACING",
         "PROOFLINE_READER_BUDGET",
+        "PROOFLINE_READER",
+        "PROOFLINE_OCR",
         "OPENAI_API_KEY",
         "TYPESAFE_API_KEY",
         "PROOFLINE_DECIDE_DIR",

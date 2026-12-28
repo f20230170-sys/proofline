@@ -243,7 +243,7 @@ def test_incomplete_or_refused_read_never_posts(store, monkeypatch, failure):
     before = ledger(store)
 
     job = send(dated())
-    assert seen == list(extract.MODEL_CHAIN)
+    assert seen == [extract.MODEL_CHAIN[0]]
     assert all(step.get("failed") for step in job["ex"]["routing"]["steps"][1:])
     assert not job["ex"]["data"]["date"] and "private-note" not in str(job)
     assert job["status"] == "REVIEW" and not job["alloc"] and ledger(store) == before

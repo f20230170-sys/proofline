@@ -265,6 +265,7 @@ def test_fallback_preserves_source_holds(store, monkeypatch, extra, code):
         return extract.Invoice.model_validate(proposal)
 
     monkeypatch.setattr(extract, "model", suggest)
+    monkeypatch.setenv("PROOFLINE_READER", "nano")
     monkeypatch.setenv("OPENAI_API_KEY", "offline-test")
     job = send(form(date="", extra=extra))
     unchanged(store, before, job)

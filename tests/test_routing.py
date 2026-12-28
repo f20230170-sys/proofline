@@ -27,6 +27,7 @@ def decision(index, size=2):
 def providers(monkeypatch, *answers):
     """Exercise the real schema boundary. No external HTTP under any outcome."""
     seen = []
+    monkeypatch.setenv("PROOFLINE_READER", "nano")
     monkeypatch.setenv("OPENAI_API_KEY", "synthetic-only")
 
     def stub(url, **kwargs):
@@ -83,23 +84,21 @@ def dated():
     return form(date="", extra="Bill date: 2026-12-17")
 
 
-def test_escalation_boundary(store, monkeypatch):
+def test_no_second_read_for_incomplete_proposal(store, monkeypatch):
     expected = truth()
     missing = dict(expected, date="")
     seen = providers(monkeypatch, missing, expected)
     before = ledger(store)
     job = send(dated())
     unchanged(store, before, job)
-    assert seen == list(extract.MODEL_CHAIN)
+    assert seen == [extract.MODEL_CHAIN[0]]
     route = job["ex"]["routing"]
-    local, small, fallback = route["steps"]
+    local, small = route["steps"]
     assert local["unconfirmed"] == small["unconfirmed"] == ["date"]
     assert small["supported"] == small["required"] - 1
-    assert small["outcome"] == "escalate"
-    assert fallback["supported"] == fallback["required"]
-    assert fallback["outcome"] == "corroborated"
+    assert small["outcome"] == "review"
     assert route["outcome"] == "review" and not job["ex"].get("cached")
-    assert job["ex"]["data"]["date"] == expected["date"]
+    assert not job["ex"]["data"]["date"]
     assert "date" not in job["ex"]["sources"]
     assert route["support"]["date"] == dict(page=1, label="Bill date")
     assert app.decision_trace(job["id"])["extraction"]["routing"] == route
@@ -125,7 +124,7 @@ def test_disagreement_preserves_source(store, monkeypatch):
     before = ledger(store)
     job = send(dated())
     unchanged(store, before, job)
-    assert seen == list(extract.MODEL_CHAIN)
+    assert seen == [extract.MODEL_CHAIN[0]]
     ex = job["ex"]
     assert ex["data"] == correct
     assert ex["sources"]["vendor"]["raw"] == correct["vendor"]
@@ -186,7 +185,7 @@ def test_ocr_vendor_id_escalates_even_with_full_totals(store, monkeypatch):
     seen = providers(monkeypatch, answer, answer)
     job = send(form())
     unchanged(store, before, job)
-    assert len(seen) == 2
+    assert len(seen) == 1
     assert "vendor" in job["ex"]["routing"]["steps"][0]["unconfirmed"]
     assert any(c.get("rule") == "R05" and c["ok"] for c in job["checks"])
 
@@ -229,20 +228,20 @@ def test_labelled_threshold_sweep(store, monkeypatch):
             route = extract.extract(dated())["routing"]
             first = route["steps"][1]
             assert (first["outcome"] == "corroborated") == (row in accepted), row
-            assert len(seen) == (1 if row in accepted else 2)
+            assert len(seen) == 1
             assert first["supported"] + len(first["unconfirmed"]) == first["required"]
             if row in refused and first["supported"] >= first["required"] - 1:
                 loose += 1
     assert loose == 10
 
 
-def test_unprinted_date_not_verified_by_consensus(store, monkeypatch):
+def test_unprinted_date_not_verified_by_model(store, monkeypatch):
     answer = truth()
     seen = providers(monkeypatch, answer, answer)
     before = ledger(store)
     job = send(form(date="", extra="Delivery date: " + answer["date"]))
     unchanged(store, before, job)
-    assert seen == list(extract.MODEL_CHAIN)
+    assert seen == [extract.MODEL_CHAIN[0]]
     assert job["ex"]["routing"]["unsupported"] == ["date"]
     assert app.review(job["id"], "approve", {"note": "Models agree"}) == "REVIEW"
     unchanged(store, before, app.detail(job["id"]))
@@ -253,11 +252,11 @@ def test_failure_redacted_and_retry_bounded(store, monkeypatch):
     before = ledger(store)
     job = send(dated())
     unchanged(store, before, job)
-    assert seen == list(extract.MODEL_CHAIN)
+    assert seen == [extract.MODEL_CHAIN[0]]
     assert "private invoice payload" not in str(job)
     trace = job["ex"]["routing"]["steps"]
-    assert trace[1]["failed"] and trace[1]["outcome"] == "escalate"
-    assert trace[2]["outcome"] == "corroborated"
+    assert trace[1]["failed"] and trace[1]["outcome"] == "review"
+    assert len(trace) == 2
 
 
 def test_no_guessing_when_offline(store, monkeypatch):
@@ -288,8 +287,8 @@ def test_word_evidence_threshold(store, field, limit):
     assert local()["steps"][0]["unconfirmed"] == [field]
 
 
-def test_models_disagree_on_a_missing_field(store, monkeypatch):
-    # Both readings are absent locally. Matching the original decimal elsewhere is not evidence.
+def test_single_proposal_conflicts_with_printed_support(store, monkeypatch):
+    # An alternate label can contradict the only proposal; no tie-breaker call.
     good = truth()
     providers(monkeypatch, dict(good, date="2026-12-18"), good)
     before = ledger(store)
@@ -405,7 +404,7 @@ def test_typed_call_audit(store, monkeypatch):
 
     monkeypatch.setattr(extract.httpx, "post", inject_usage)
     ex = extract.extract(dated())
-    assert seen == list(extract.MODEL_CHAIN)
+    assert seen == [extract.MODEL_CHAIN[0]]
     assert ex["routing"]["steps"][1]["unconfirmed"] == ["date"]
     assert all(c["usage"] == {"prompt_tokens": 16} for c in ex["calls"])
     assert "private note" not in str(ex)
@@ -426,7 +425,7 @@ def test_confident_supplier_override_never_repairs_printed_code(store, monkeypat
     job = send(raw)
     unchanged(store, before, job)
     ex = job["ex"]
-    assert seen == list(extract.MODEL_CHAIN)
+    assert seen == [extract.MODEL_CHAIN[0]]
     assert ex["data"]["vendor"] == ex["sources"]["vendor"]["raw"] == "V002"
     assert ex["routing"]["identity_conflicts"] == ["vendor"]
     assert any(c["rule"] == "R05" and not c["ok"] for c in job["checks"])
@@ -435,7 +434,7 @@ def test_confident_supplier_override_never_repairs_printed_code(store, monkeypat
         app.review(
             job["id"],
             "approve",
-            {"note": "Both models chose the same ID", "data": expected},
+            {"note": "The model chose this ID", "data": expected},
         )
         == "REVIEW"
     )
@@ -452,7 +451,7 @@ def test_unresolved_signal_is_not_corroborated(store, monkeypatch):
     unchanged(store, before, job)
     step = job["ex"]["routing"]["steps"][0]
     assert step["signals"] and step["supported"] == step["required"]
-    assert step["outcome"] == "escalate" and len(seen) == 1
+    assert step["outcome"] == "review" and not seen
 
 
 def test_final_match_rechecks_register_after_ranking(store):

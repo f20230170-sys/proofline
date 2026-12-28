@@ -17,9 +17,17 @@ This order supersedes earlier sequencing, not the original architecture or accep
 
 Prefer real end-to-end integrations over additional mocks; continue independent work when credentials are unavailable. No fabricated metrics, premature optimization, scope reduction or weakening deterministic financial decisions. Run regression tests after each major milestone. Update AGENTS.md, docs/PROGRESS.md and docs/test-plan.csv with actual evidence. Commit and push verified changes to the active development branch; never merge main without approval. Existing restrictions on paid calls, external messages, real data and payments remain.
 
-**Priorities 1–5 exercised locally. Next: Phase 6 — reviewer experience and AI performance. Hosted trials and mailbox connections need approval.**
+**Priorities 1–5 and 5.5 exercised locally. Next: Phase 6 — reviewer experience and AI performance. Hosted trials and mailbox connections need approval.**
 Use the current PR head, not the older commit links. Keep the full ten-part
 delivery order above. Later dated sections are a record, not a new work queue.
+
+## 2026-12-29 — Phase 5.5: one uncertain invoice, one optional reading
+
+- **Delivery and setup.** [Local readers, Mac commands, limits, licensing and measurements](LOCAL_READING.md). Tesseract + deterministic templates remain the default. Opt into PP-OCRv4 mobile in a separate CPU environment. NuExtract3 text and direct raster are alternative proposals, never chained. Both GPT comparison arms retained separately; credentials alone no longer trigger hosted reading. A complete reading with just document warnings goes straight to a person.
+- **Safety.** A document and a model are not two equally authoritative voters. A proposed date conflicting with an alternate printed label now stays blank. All generative reads remain in review, as do mobile scans. Provider failure never tries another reader. GLiNER, optional Jev, BGE, policy retrieval, allocation, graph checkpoints, n8n and action receipts keep their separate responsibilities. Cache separation includes OCR route, reader, template and policy. No paid requests, external email or production data.
+- **Live CPU evidence.** Real NuExtract3 via Ollama, clean/text/image: 0/1/1 generations. Text and raster suggested the printed date but misattributed the header order to a line; the evidence check flagged it. Real PP-OCRv4 mobile found number and gross but did not substantiate every line. All uncertain probes held. Linux only; optional Mac setup not exercised. Not a model accuracy or speed comparison.
+- **Verification.** SQLite 467/467 and disposable PostgreSQL with vector 467/467. Both JUnit reports cover 116/116 plan rows. No paid-provider measurements. Ruff, web production build, individual and team browser workflows passed. Demo 16/16, zero false approvals among nine negative cases. [Offline gate v9](EVALUATION.md) passed cold/warm; negative control blocked. No frozen labels changed.
+- **Next: Phase 6.** Show the source region beside reviewer actions, OCR vs local generation, actual arm and timings, unsupported line-level claims and holds. Keep routing and BGE/GLiNER/PO drill-down, automation and exception dashboard scope. Carry hardware profiling on macOS and independent model comparisons into 7–9; no automatic promotion based on these probes. The older routing histories below are historical, not active configuration.
 
 ## 2026-12-29 — Phase 5: durable decisions and local AP operations
 

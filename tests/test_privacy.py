@@ -101,6 +101,7 @@ def test_model_boundary_drops_source_blobs_and_unrelated_text(
         requests.append(kwargs["json"])
         raise httpx.ReadTimeout(MARK + "-failure")
 
+    monkeypatch.setenv("PROOFLINE_READER", "nano")
     monkeypatch.setenv("OPENAI_API_KEY", MARK + "-credential")
     monkeypatch.setattr(extract.httpx, "post", capture)
     job = app.submit(
@@ -118,7 +119,7 @@ def test_model_boundary_drops_source_blobs_and_unrelated_text(
     app.process(app.claim())
     body = app.detail(job)
     assert body["status"] == "REVIEW" and not body["alloc"]
-    assert len(requests) == 2
+    assert len(requests) == 1
     assert "2026-10-12" in str(requests[0])
     clean(requests, body["ex"]["calls"], body["ex"]["routing"], caplog.text)
     assert "data:image" not in str(requests)
@@ -351,11 +352,12 @@ def test_advice_receives_only_local_aliases(store, monkeypatch):
     assert all("t0000" not in c["description"] for c in evidence["candidates"])
 
 
-def test_scan_stays_local_in_both_model_stages(store, monkeypatch):
+def test_scan_stays_local_for_hosted_benchmark(store, monkeypatch):
     from test_core import raw
 
     pages, preview = extract.read_pdf(raw(9))
     assert pages[0]["method"] == "OCR"
+    monkeypatch.setenv("PROOFLINE_READER", "nano")
     monkeypatch.setenv("OPENAI_API_KEY", "fixture")
     import page_reader
 

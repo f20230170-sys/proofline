@@ -154,3 +154,15 @@ scored observations were unchanged; local still matches the frozen reference.
 No target, threshold or scored output was changed. The local candidate passed
 (14/14 decisions, 131/132 fields, 0/8 false approvals per mode); the negative
 control remained blocked (7/14 decisions). No hosted readers were invoked.
+
+### Single-reader boundary: quay-v9
+
+Manifest `891a49bcec6fbd839abef6bee1b030b3ba045289cd7be3d86b18e17fbf0393a7` now includes the mobile child and
+local adapter. Before refreshing the pinned manifest, compared every scoring
+observation pre/post for local and drop-total, cold and warm. All 56 matched;
+the local results still matched the frozen reference. Local passed (14/14
+decisions, 131/132 fields, zero false approvals out of eight negatives per
+mode); dropping the total remained blocked (7/14 decisions). No thresholds,
+labels or reference predictions changed. This is the **offline** arm only.
+See [development probe](LOCAL_READING.md) for the real CPU reader measurements.
+Do not include those fixtures in a fresh held-out model comparison.
