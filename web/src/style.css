@@ -625,3 +625,12 @@ header:has(.staff) {
 }
 .validation dd { margin: 0; font-variant-numeric: tabular-nums; }
 .validation dt { font-weight: 600; color: #526861; }
+
+.sources { margin-top: 18px; }
+.sources form { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin-top: 16px; }
+.sources label { display: grid; gap: 6px; min-width: 0; flex: 1 1 185px; font-size: 14px; }
+.sources label:first-child { flex-grow: 2; }
+.sources .clause { border-left: 3px solid #418470; margin: 14px 0; padding: 4px 0 4px 16px; overflow-wrap: anywhere; }
+.clause p { margin: 6px 0; white-space: pre-wrap; }
+.clause summary { color: #17604d; cursor: pointer; margin: 8px 0; }
+.clause .quoted { color: #154f40; background: #edf7f2; padding: 8px; border-radius: 6px; }

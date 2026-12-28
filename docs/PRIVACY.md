@@ -76,3 +76,13 @@ host logs, screenshots, third-party SDK changes or remote storage. Before
 deployment, review infrastructure logging, access, consent, retention and deletion;
 repeat the offline contract on dependency upgrades. No hosted trace, payment,
 paid provider call or outbound message is part of this evidence.
+
+### Local retrieval
+
+Apply workspace and supplier filters before encoding. BGE sees local product descriptions,
+clauses and queries. GLiNER receives only the bounded product comparison. Do not log the
+queries or vectors; treat the vector cache, clauses, digests and revision snapshots as
+sensitive. No query embeddings are stored. A content change creates a new scoped key,
+not deletion of the old vector. See [retrieval boundaries](RETRIEVAL.md) for retention,
+source access, prerequisites and model installation. No embeddings or excerpts enter
+the hosted comparison prompt, operational trace or notification channel.

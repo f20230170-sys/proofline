@@ -33,13 +33,14 @@ import intake
 import operations
 import order_lookup
 import po_lines
+import policy
 import reconciliation
 from access import LOCAL, authenticate, current, load_directory
 from evidence import check_candidate, stamp_checks
 from extract import InvalidDocument, Invoice, cache_key, extract
 from generate import header, root
-from intelligence import insights, rank
-from rules import capacity, decide, matching_evidence, num, suggest
+from intelligence import fuse, insights, pool, promote, rank
+from rules import capacity, decide, iso, matching_evidence, num, suggest, valid_on
 from storage import migrate, provision
 from supplier import resolve, tax_token
 from system_one import compare
@@ -154,8 +155,16 @@ def jobs(c):
 
 def validated_register(records, columns=None):
     columns = header if columns is None else columns
-    if columns not in (header, [*header, "tax_id"]):
-        raise ValueError("Use the sample header, optionally followed by tax_id")
+    windows = ["valid_from", "valid_until"]
+    if columns not in (
+        header,
+        [*header, "tax_id"],
+        [*header, *windows],
+        [*header, *windows, "tax_id"],
+    ):
+        raise ValueError(
+            "Use the sample header, optional valid_from and valid_until then optional tax_id"
+        )
     tax_owners = {}
     parsed = []
     seen = set()
@@ -169,6 +178,14 @@ def validated_register(records, columns=None):
             raise ValueError("Missing values")
         key = (d["po"], d["sku"])
         link = (d["vendor_id"], d["currency"], d["po_status"])
+        if "valid_from" in d:
+            if (
+                not iso(d["valid_from"])
+                or not iso(d["valid_until"])
+                or d["valid_from"] >= d["valid_until"]
+            ):
+                raise ValueError("Invalid order dates")
+            link += d["valid_from"], d["valid_until"]
         tax = d.get("tax_id", "")
         if tax:
             if not isinstance(row[-1], str) or not tax_token(tax):
@@ -238,6 +255,7 @@ def init():
         provision(c, records)
         for company in sorted({user.org for user in records} or {LOCAL.org}):
             with acting_as(LOCAL.model_copy(update={"org": company})):
+                policy.seed(c, org())
                 if sql(c, "select count(*) from settings where org=:org").scalar():
                     continue
                 sql(
@@ -361,6 +379,7 @@ class State(TypedDict):
     attempt: int
     started: datetime
     ex: dict
+    policy_hints: tuple
 
 
 def parse(s):
@@ -413,21 +432,56 @@ def match(s):
             and p["vendor_id"] == identity.vendor_id
             and p["currency"] == d["currency"]
             and p["po_status"] == "Open"
+            and p["status"] == "Approved"
             and capacity(p["qty_left"]) > 0
         ]
+    hints = ({}, "lexical")
+    if os.getenv("EMBEDDINGS") == "1" and iso(d["date"]):
+        query = (
+            "Invoice checks: " + (" ".join(i["description"] for i in d["items"]))[:260]
+        )
+        if not d["po"]:
+            query += " missing purchase order"
+        try:
+            hints = policy.retrieve(
+                db,
+                org(),
+                d["date"],
+                identity.vendor_id if identity.valid else "",
+                query,
+            )
+        except Exception:
+            hints = ({}, "lexical-fallback")
     named_order = d["po"] or any(item.get("po") for item in d["items"])
     routing = ex.setdefault("routing", {})
     if not named_order and identity.valid and not ex.get("errors"):
-        offered = compare(suggest, d, opts, ex["calls"])
-        ex["candidates"] = [row.copy() for row in offered]
+        # The separate, complete opts list remains the tie detector. Retrieval is never authority.
+        scoped = [p for p in opts if valid_on(p, d["date"])]
+        try:
+            if order_lookup.mode() != "register":
+                with db.begin() as c:
+                    scoped = pool(c, org(), identity.vendor_id, d, scoped)
+        except Exception:
+            ex["calls"].append({"model": "sql_shortlist", "status": "unavailable"})
+        ranked = suggest(d, scoped, ex["calls"], limit=None)
         try:
             with db.begin() as c:
-                ex["candidates"] = rank(c, pg, d, ex["candidates"], org())
+                ranked = rank(c, pg, d, [r.copy() for r in ranked], org())
         except Exception:
             ex["calls"].append({"model": "embeddings", "status": "unavailable"})
-        routing["matching"] = matching_evidence(
-            d, opts, offered, ex["candidates"], ex["calls"]
+        shortlist = fuse(d, ranked)
+        offered = compare(lambda *_: shortlist, d, scoped, ex["calls"])
+        match_info = matching_evidence(d, opts, offered, ranked, ex["calls"])
+        pick = next(
+            (r for r in match_info["choices"] if r["model"] != "embeddings"), None
         )
+        ex["candidates"] = promote(offered, pick)
+        match_info.update(
+            eligible=len(scoped),
+            shortlist=[dict(po=o["po"], sku=o["sku"]) for o in offered],
+            backend=next((r["backend"] for r in ranked if "backend" in r), "fuzzy"),
+        )
+        routing["matching"] = match_info
     else:
         routing["matching"] = dict(
             outcome="unresolved_supplier"
@@ -447,7 +501,7 @@ def match(s):
             else "PO suggestions • " + routing["matching"]["outcome"].replace("_", " "),
         )
         put(c, r)
-    return {"ex": ex}
+    return {"ex": ex, "policy_hints": hints}
 
 
 def record_action(c, r):
@@ -467,7 +521,7 @@ def record_action(c, r):
     )
 
 
-def final(c, r, ex, action=None):
+def final(c, r, ex, action=None, *, hints=None):
     selection_started = perf_counter_ns()
     locked = locked_register(c)
     records = list(locked.values())
@@ -654,6 +708,16 @@ def final(c, r, ex, action=None):
     if action:
         record_action(c, r)
     stamp_checks(r, time.time())
+    # Bind quotes to this revision after the posting checks; never feed them back.
+    try:
+        with c.begin_nested():
+            r["policy_evidence"] = policy.cite(c, org(), r, hints)
+    except Exception:
+        r["policy_evidence"] = dict(backend="unavailable", citations=[], uncovered=[])
+    r["guidance"] = [
+        [f"{row['document']} {row['section']}", row["title"], row["passage"]]
+        for row in r["policy_evidence"]["citations"]
+    ]
     # Advisory only, after all posting and reviewer controls. Persist the
     # supplier comparison, not a financial exception or a time-sensitive sum.
     r["frequency"] = operations.frequency(r, past)
@@ -697,7 +761,7 @@ def finish(s):
     with db.begin() as c:
         lock(c)
         r = owned(c, s)
-        final(c, r, s["ex"])
+        final(c, r, s["ex"], hints=s.get("policy_hints"))
     record_committed_decision(r)
     observe(r, s["started"])
     return {}
@@ -999,6 +1063,7 @@ def decision_trace(i: str):
                 "checks",
                 "validation",
                 "prior_po",
+                "policy_evidence",
                 "tolerance",
             )
         }
@@ -1012,6 +1077,7 @@ def decision_trace(i: str):
         checks=row["checks"],
         validation=row.get("validation"),
         prior_reviews=revisions,
+        policy_evidence=row.get("policy_evidence"),
         alloc=row.get("alloc", []),
         extraction={
             k: row.get("ex", {}).get(k) for k in ("method", "cached", "routing")
@@ -1150,6 +1216,7 @@ def review(i: str, action: str, body: dict, x_manager_key: str = Header("")):
                 limit_inr=actor.limit_inr,
                 prior_po=r.get("po"),
                 prior_lookup=r.get("lookup"),
+                policy_evidence=r.get("policy_evidence"),
                 action=action,
                 note=body["note"],
                 original=r["ex"]["data"].copy(),
@@ -1233,6 +1300,51 @@ def load_register(file, *, confirm):
         ) from None
     except Exception:
         raise HTTPException(422, "Check workbook format")
+
+
+@api.post("/policies", status_code=201)
+def publish_policy(body: policy.Edition, x_manager_key: str = Header("")):
+    actor = current.get()
+    actor.require_manager(x_manager_key)
+    with db.begin() as c:
+        lock(c)
+        if body.vendor and not any(r["vendor_id"] == body.vendor for r in lines(c)):
+            raise HTTPException(422, "Unknown supplier in this workspace")
+        try:
+            return policy.publish(c, org(), actor.user, body)
+        except ValueError:
+            raise HTTPException(
+                409, "Expected next edition in the same scope with a later start"
+            ) from None
+
+
+@api.post("/policies/search")
+def search_policies(body: policy.Search):
+    return policy.answer(db, org(), body)
+
+
+@api.get("/policies/{document}/{version}")
+def read_policy(document: str, version: int):
+    with db.begin() as c:
+        doc = (
+            sql(
+                c,
+                "select * from policy_documents where org=:org and document=:d and version=:v",
+                d=document,
+                v=version,
+            )
+            .mappings()
+            .first()
+        )
+        if not doc:
+            raise HTTPException(404, "Unknown policy edition")
+        parts = allrows(
+            c,
+            "select part,page,section,rule,passage from policy_chunks where org=:org and document=:d and version=:v order by part",
+            d=document,
+            v=version,
+        )
+        return dict(doc, chunks=parts)
 
 
 @api.put("/rules")

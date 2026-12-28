@@ -23,7 +23,9 @@ services:
       interval: 3s
       timeout: 3s
       retries: 20
-    volumes: [proofdata:/var/lib/postgresql/data]
+    volumes:
+      - proofdata:/var/lib/postgresql/data
+      - ./migrations/enable_vector.sql:/docker-entrypoint-initdb.d/01-vector.sql:ro
   api:
     <<: *app
     ports: ["127.0.0.1:8000:8000"]

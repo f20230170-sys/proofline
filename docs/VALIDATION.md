@@ -53,7 +53,7 @@ Do not infer outcomes from the number of green observations in `checks`.
 | R08 · Business duplicate | No live invoice with this normalized key | R02 R05 |
 | R09 · Lookalike number | No lookalike number for the same date, currency and total | R08 |
 | R10 · Order selection | One supported order per line | R02 R05 R06 R08 |
-| R11 · Order status | Open orders only | R10 |
+| R11 · Order status | Open; when register dates are supplied, valid_from ≤ invoice date < valid_until. Check again under lock. | R10 |
 | R12 · Order supplier | Same supplier on every order | R05 R10 |
 | R13 · Currency | Supported currency shared by every order | R10 |
 | R14 · Product identity | Unique supported products or explicit components | R10 R12 |

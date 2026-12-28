@@ -205,5 +205,5 @@ def compare(shortlist, data, rows, calls):
                 attempt(trace, "jev", lambda: jev(state, options))
             return options
 
-        return advisory(fallback, data, offered, calls)
+        return advisory(fallback, data, offered, calls, presorted=True)
     return offered

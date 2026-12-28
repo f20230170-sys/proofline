@@ -119,8 +119,27 @@ Both local runs matched the frozen reference before refreshing its fingerprint.
 Only the suite ID and fingerprint changed, not the labels, thresholds or
 expected outcomes. No model is configured in this gate.
 
-- Current v6: `4fd6d4431b0b262b89b4b45d2eadcf72849609b91b4f98f9bca347dbb8d3d72d`.
+- Previous v6: `4fd6d4431b0b262b89b4b45d2eadcf72849609b91b4f98f9bca347dbb8d3d72d`.
 - Cold and warm, each: 14/14 decisions, 131/132 fields, 0/8 false approvals.
   Drop-total scored 7/14 in each and failed the gate as intended.
 - [Two local checkpoint examples](SYSTEM_ONE.md) exercise a separate development
   path. They do not enlarge this set or support a vendor comparison.
+
+### Hybrid PO advice and cited terms: quay-v7
+
+Manifest `b8189b78714135f4bfc8cc7418a1f4b67180af6532580ab49d1cbce0c0ba4ff8` additionally covers the CPU encoder,
+scoped scoring, contract retrieval and migration. Compared the parent execution
+to the revised code on identical input bytes and labels. All **56/56** scored
+observations matched across two readers, 14 invoices and both cache modes.
+The local observations also matched the frozen reference. Only fingerprint and
+suite name changed; no label, threshold, filter or expected decision was changed.
+Local: 14/14 decisions, 131/132 fields, 0/8 false approvals per mode; drop-total
+still blocked at 7/14. Worker isolation explicitly excludes all model settings.
+
+Separate Linux CPU integration, **not** the offline gate: both SQLite and
+PostgreSQL + vector ran the same real BGE and GLiNER checkpoints on 02 and 03.
+No allocation on 02; exactly one on 03, PO-102. On six authored questions the
+first result was the intended rule in 6/6 on each engine. This tiny, overlapping
+development check is neither an unseen evaluation nor evidence of generalisation.
+See [exact procedure and limitations](RETRIEVAL.md). Keep the hosted baseline,
+Jev and optimised comparison arms on the fresh common benchmark.

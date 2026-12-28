@@ -49,12 +49,19 @@ def norm(x):
 def iso(s):
     try:
         return date.fromisoformat(s).isoformat() == s
-    except ValueError:
+    except (TypeError, ValueError):
         return False
 
 
 def desc(s):
     return norm(s.lower().replace("notebook", "laptop"))
+
+
+def valid_on(row, day):
+    # Optional advisory windows never narrow the exact tie detection set.
+    if not row.get("valid_from"):
+        return True
+    return iso(day) and row["valid_from"] <= day < row["valid_until"]
 
 
 def eligible(i, p):
@@ -64,7 +71,7 @@ def eligible(i, p):
     ) == desc(p["description"])
 
 
-def suggest(d, rows, calls):
+def suggest(d, rows, calls, limit=5):
     query = " ".join(i["description"] for i in d["items"])
     options = sorted(
         [
@@ -77,7 +84,7 @@ def suggest(d, rows, calls):
             for p in rows
         ],
         key=lambda c: -c["score"],
-    )[:5]
+    )[:limit]
     return options
 
 
@@ -107,10 +114,15 @@ def matching_evidence(data, rows, offered, ranked, calls):
         record(advice["model"], offered[int(pick)])
     elif pick != "none":
         pick = None
-    if ranked and all("cosine" in r for r in ranked):
+    if ranked and len(data["items"]) == 1 and any("cosine" in r for r in ranked):
+        ranked = [r for r in ranked if "cosine" in r]
         high = max(r["cosine"] for r in ranked)
         best = [r for r in ranked if r["cosine"] == high]
-        if len(best) == 1:
+        if len(best) == 1 and (
+            not best[0].get("backend")
+            or high >= 0.70
+            and all(high - r["cosine"] >= 0.04 for r in ranked if r is not best[0])
+        ):
             record("embeddings", best[0])
 
     # An order can only be inferred under the same deterministic gate used
@@ -515,8 +527,9 @@ def decide(ex, rows, history, tol, selected="", verified=False, authorised=False
         )
         check(
             "PO status",
-            first["po_status"] == "Open",
-            f"{order} • {first['po_status']}",
+            first["po_status"] == "Open" and valid_on(first, d["date"]),
+            f"{order} • {first['po_status']}"
+            + ("" if valid_on(first, d["date"]) else " • outside order dates"),
             actual=first["po_status"],
             expected="Open",
             po=order,

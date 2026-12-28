@@ -20,6 +20,7 @@ def store(tmp_path, monkeypatch):
         "NOTIFY_URL",
         "WORKSPACE_KEY",
         "PROOFLINE_ACCESS_FILE",
+        "PROOFLINE_BGE_DIR",
         "EMBEDDINGS",
     ):
         monkeypatch.delenv(key, raising=False)
@@ -39,7 +40,7 @@ def store(tmp_path, monkeypatch):
         with db.begin() as c:
             a.sql(
                 c,
-                "truncate po_lines,po_orders,posting_receipts,opening_confirmations,po_openings,review_actions,item_allocations,settings,procurement,jobs,outbox,files,cache,members,organisations",
+                "truncate policy_chunks,policy_documents,po_lines,po_orders,posting_receipts,opening_confirmations,po_openings,review_actions,item_allocations,settings,procurement,jobs,outbox,files,cache,members,organisations cascade",
             )
             a.sql(c, "insert into organisations values('local')")
             a.sql(c, "insert into members values('local','demo','demo',0)")

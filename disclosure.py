@@ -55,7 +55,7 @@ def printed_values(text):
     return json.dumps(cells, separators=(",", ":"))
 
 
-def advisory(suggest, data, rows, calls):
+def advisory(suggest, data, rows, calls, *, presorted=False):
     """Send only shared product-token aliases. Restore local rows before ranking and rules.
 
     Preserve the candidate-to-index correspondence of the actual advisory request.
@@ -90,6 +90,8 @@ def advisory(suggest, data, rows, calls):
         ],
         key=lambda item: -item["score"],
     )[:5]
+    if presorted:
+        shortlist = rows[:5]
     candidates = [
         {"po": n, "sku": n, "description": alias(row["description"])}
         for n, row in enumerate(shortlist)

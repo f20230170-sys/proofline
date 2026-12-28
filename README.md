@@ -3,6 +3,8 @@
 
 ![Overview from the running app](docs/overview.png)
 
+**Local PO matching and policy search:** [Enable verified BGE + GLiNER, configure pgvector and inspect citations](docs/RETRIEVAL.md). No keys needed. Without checkpoints, matching and policy search still run locally with lexical evidence.
+
 ## Run on a Mac
 
 Open the existing checkout in VS Code → **Terminal → New Terminal**. Stay in the
@@ -23,7 +25,7 @@ bash run.sh --demo
 
 The first launch installs Python dependencies into `.venv` and builds the React app
 with npm if the build is missing or the UI entry point or styles are newer. Git does not include built assets.
-The demo disables external providers, embedding downloads, tracing and notifications
+The demo disables external providers, automatic model downloads, tracing and notifications
 in the app process. It ignores inherited database and external-worker settings.
 It retains workspace/manager key checks if configured. Never use private documents.
 Each demo directory under `.demo/` is ignored by Git. To continue an existing ledger,
@@ -351,7 +353,7 @@ on hold even when a model has a favourite. Explicit orders skip the classifier.
 Environment variables are optional. Compose reads .env. For run.sh export variables through your shell. Never commit keys or enable third-party providers on confidential documents. The local default is unauthenticated. WORKSPACE_KEY and MANAGER_KEY add shared-key checks on API and privileged operations. Shared keys alone do not distinguish reviewers. Use the optional isolated rehearsal above to test individual decisions. Use only on a trusted machine.
 
 - OPENAI_API_KEY enables paid external calls for uncertain readings with eligible evidence. PROOFLINE_READER_BUDGET caps the stages (0 off, 1 Nano, 2 Nano then Mini if needed; default 2 with key). Both stages get selected printed dates, amounts, rates and currency only. No full text or scan is sent. OCR stays local. Unresolved identity, layout or item questions can require manual review. No provider is required for the 16-sample demo.
-- TYPESAFE_API_KEY enables optional external Jev advice when GLiNER is not configured, unavailable or below threshold. Explicit abstention does not escalate. Product descriptions use per-request token aliases. Local evidence retains the originals. Inspect recorded answers under decision evidence. The application uses deterministic matches for approval. EMBEDDINGS=1 optionally enables candidate reranking after separately installing sentence-transformers and downloading the model. PostgreSQL requires vector extension privileges. This optional path is unverified. No vendor cost or accuracy advantage is claimed.
+- TYPESAFE_API_KEY enables optional external Jev advice when GLiNER is not configured, unavailable or below threshold. Explicit abstention does not escalate. Product descriptions use per-request token aliases. Local evidence retains the originals. Inspect recorded answers under decision evidence. The application uses deterministic matches for approval. [Phase 4](docs/RETRIEVAL.md) uses explicitly installed BGE for candidate retrieval and evidence. Enable the vector extension before migration 006 for the PostgreSQL index; otherwise use local cosine. No vendor cost or accuracy advantage is claimed.
 - NOTIFY_URL causes the worker to POST pending outcome events, including old events. Events now carry only event_id and status. Update receivers expecting a job ID or reason. Use only a local test endpoint. Receivers must deduplicate event_id. The inactive `automation/invoice.json` sends one resolved attachment per HTTP request. The Code node and API contract were tested offline, not the IMAP trigger, credentials, retries inside n8n or a running workflow. Keep it inactive. A future sandbox rehearsal needs stable Message-ID and binary slot mapping, a workspace-specific Header Auth credential (`X-Workspace-Key`), a synthetic source and an operator path for failed deliveries, INVALID and CONFLICT receipts. Never put credentials in workflow JSON.
 - Tracing is off by default. PROOFLINE_SAFE_TRACING=1 and LANGSMITH_API_KEY together enable optional processing summaries. Never enable automatic graph tracing. Demo and teams startup discard these settings. No hosted service was tested.
 - /metrics exposes process metrics. When running the external worker the API process does not aggregate worker counters. The AI page shows recorded requests and approximate example pricing, not a provider bill. No live benchmark or data redaction guarantee is provided.

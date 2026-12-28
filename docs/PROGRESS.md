@@ -17,9 +17,52 @@ This order supersedes earlier sequencing, not the original architecture or accep
 
 Prefer real end-to-end integrations over additional mocks; continue independent work when credentials are unavailable. No fabricated metrics, premature optimization, scope reduction or weakening deterministic financial decisions. Run regression tests after each major milestone. Update AGENTS.md, docs/PROGRESS.md and docs/test-plan.csv with actual evidence. Commit and push verified changes to the active development branch; never merge main without approval. Existing restrictions on paid calls, external messages, real data and payments remain.
 
-**Priorities 1–2 verified. Priority 3 local inference verified; hosted runs await approval. Next independent work: priority 4.**
+**Priorities 1–4 exercised locally; hosted trials still need approval. Next: priority 5 — durable workflow recovery.**
 Use the current PR head, not the older commit links. Keep the full ten-part
 delivery order above. Later dated sections are a record, not a new work queue.
+
+## 2026-12-28 — Phase 4: purchase-order retrieval and cited terms
+
+- [Setup, data boundary, API, demonstration and limitations](RETRIEVAL.md).
+  Offline remains the default. Two real CPU checkpoints on Linux, SQLite and
+  disposable PostgreSQL 16.2 + pgvector 0.8.1. No paid calls, external messages,
+  payment actions or real documents. Local PostgreSQL extension built separately.
+- **Business impact.** Show why a candidate made the list and why it was held.
+  A semantic synonym below the fuzzy top five now has a path to a reviewer.
+  Scoped SQL and order validity prefilter, fuzzy+BGE fusion over the eligible
+  vocabulary, then GLiNER promotion among up to five. Contradictions can hold;
+  exact ties remain visible to locked deterministic checks. Two optional PO
+  window columns use invoice date, inclusive start and exclusive end (R11).
+- **Explainability.** Manager-published pages and clauses, workspace/vendor
+  filtering, sequential immutable editions, time filtering before inference,
+  extractive responses, decision-time evidence preserved on correction. See
+  Business rules and sample 02 → Policy citations → View source edition.
+  No local generator fabricates legal language. Uncovered checks remain explicit.
+- **Model verification.** Opt-in tests/live_retrieval.py passed once per DB:
+  02 held, no ledger change; 03 a single verified PO-102 approval. All six
+  authored questions returned the intended rule first per DB. This is a smoke
+  test, not calibration or a held-out quality estimate. The Mac, real vendor
+  documents, hosted providers, production-scale retrieval and Compose remain
+  separate verification items.
+- **Local regression.** 435 passed on SQLite and 435 on disposable PostgreSQL
+  with vector, one dependency warning each. 48 focused cases on plain PostgreSQL
+  without vector. Migration now checks type visibility as well as installation;
+  private schemas without access upgrade without vector DDL. T036, T038, T081
+  and T093 now include date, tie, local outage and frozen citation evidence.
+  All 116 scenarios mapped in both reports. Chromium exercised clause search
+  and opening the historical source, and the production build and Ruff passed.
+  16/16 synthetic decisions; 0/9 false approvals. [Offline reader gate](EVALUATION.md):
+  cold and warm 14/14 decisions each; negative control blocked. No trial of paid
+  providers or comparison against new vendors is implied.
+- **Next: Phase 5.** Start with checkpointed review interrupt → worker restart
+  → resume. Inject interruption before and after posting and outbox staging;
+  prove one scoped allocation and one durable event, plus bounded retry. Continue
+  with local n8n attachments, notifications, SLA reminders and accounting drafts.
+  **Phase 6:** retain the AI performance upgrade: separate extraction, BGE,
+  GLiNER, Jev and hosted routing with attempts, actual fallback reasons,
+  confidence, latency, cost basis, denominator and links to reviewer evidence.
+  Keep explicit unknowns, fresh calibration, the complete provider comparison,
+  analytics, deployment and the demo in scope.
 
 ## 2026-12-28 — Local System 1 and bounded reader escalation
 
@@ -137,7 +180,7 @@ Complete batches in order where practical. Keep a scenario partial if any materi
 ### Work beyond the 116 scenarios
 
 1. **Ledger and controls.** Keep the validated writer fence, authoritative register, reconciliation, recovery, duplicate, workspace and maker/checker controls. Do not change read authority without independent provenance and equivalence. Preserve the [decision contract](VALIDATION.md) when adding providers. Broader currency and credit support, adjustment allocation, bank-master integration and managed reviewer limits need separate acceptance; unsupported cases stay held.
-2. **AI and retrieval.** Validate current provider contracts, configure adapters and optional embeddings, test offline failures, then benchmark with authorised credentials if available. Use SQL and exact identity first, then fuzzy and semantic candidates. Jev is advisory. Add versioned policy retrieval with dated clauses and citations. Keep deterministic authorisation. Do not hardcode secrets or send real invoices to external services.
+2. **AI and retrieval.** Preserve the local CPU and SQL paths plus versioned policy and contract evidence. Independently calibrate provider choices, thresholds and citation relevance on unseen vendor layouts. Verify paid adapters only with specific approval. Extend contract coverage beyond the synthetic examples. Keep scores and quotes out of the financial decision.
 3. **Recovery and integrations.** Finish native persistent graph resumption, retry budgets and worker liveness. Verify outbox deduplication, local n8n intake, mock accounting destination, draft notifications, reminders and summaries. Keep real communications and payments disabled. Add redacted telemetry and aggregate worker metrics.
 4. **Operator experience.** Complete role-aware endpoints, traceability of corrections, filters, API errors, accessible side-by-side document evidence, configurable deadlines and reminders, policy replay and exception analytics. Verify two company profiles, keyboard navigation and mobile layout. See the audit table for further acceptance gaps.
 5. **Evaluation and release.** Compare generative baseline, Jev hybrid and optimised routing on a fresh common blind split (not the published regression set) with identical financial rules. Report critical-field and PO accuracy, false approvals with denominators, review rate, provider calls, cold/warm latency and measured or explicitly estimated cost. Rehearse clean startup, both browser flows and Compose. Prepare the five-minute demo, four edge cases, limitations and interview notes. Preserve the offline path.

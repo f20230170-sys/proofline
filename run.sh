@@ -19,7 +19,7 @@ if [ ! -r .venv/bin/activate ] || ! .venv/bin/python -m pip --version >/dev/null
 fi
 . .venv/bin/activate
 python -m pip install -q -r requirements.txt
-if [ ! -f web/dist/index.html ] || [ web/src/main.tsx -nt web/dist/index.html ] || [ web/src/style.css -nt web/dist/index.html ]; then
+if [ ! -f web/dist/index.html ] || [ web/src/main.tsx -nt web/dist/index.html ] || [ web/src/style.css -nt web/dist/index.html ] || [ web/src/PolicyEvidence.tsx -nt web/dist/index.html ]; then
   if ! command -v npm >/dev/null; then
     echo "This Git checkout needs Node.js and npm to build the UI. Use Node 24, then retry." >&2
     exit 1
@@ -28,7 +28,7 @@ if [ ! -f web/dist/index.html ] || [ web/src/main.tsx -nt web/dist/index.html ] 
 fi
 if [ "$#" -eq 1 ]; then
   # Never use an inherited external database, provider, trace sink or webhook.
-  unset PROOFLINE_ACCESS_FILE OPENAI_API_KEY TYPESAFE_API_KEY EMBEDDINGS NOTIFY_URL EXTERNAL_WORKER
+  unset PROOFLINE_ACCESS_FILE OPENAI_API_KEY TYPESAFE_API_KEY NOTIFY_URL EXTERNAL_WORKER
   unset PROOFLINE_SAFE_TRACING
   unset LANGSMITH_TRACING LANGCHAIN_TRACING_V2 LANGSMITH_API_KEY LANGCHAIN_API_KEY
   export LANGSMITH_TRACING=false LANGCHAIN_TRACING_V2=false

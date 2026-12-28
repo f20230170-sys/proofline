@@ -1,3 +1,4 @@
+import { PolicyEvidence, PolicySearch } from "./PolicyEvidence";
 import { ValidationResults } from "./ValidationResults";
 import React, { useState as state, useEffect as effect } from "react";
 import { createRoot } from "react-dom/client";
@@ -848,6 +849,7 @@ function App() {
             </div>
           </section>
         )}
+        {page === 5 && <PolicySearch api={api} />}
         {(page === 5 || page === 7) && (
           <section>
             <h3>Unit price tolerance</h3>
@@ -1283,11 +1285,7 @@ function Inspect({ id, run, goBack, member }: any) {
             Priority {r.priority}/100 · {r.alerts.join(" · ")}
           </p>
         )}
-        {r.guidance?.map(([ref, , tip]: any) => (
-          <p key={ref}>
-            <b>{ref}</b>　{tip}
-          </p>
-        ))}
+        <PolicyEvidence key={r.id} job={r} api={api} />
         <ReviewTiming job={r} />
         <SupplierVolume evidence={r.frequency} />
         <small>
@@ -1422,7 +1420,13 @@ function Inspect({ id, run, goBack, member }: any) {
             ))}
             {r.candidates?.map((c: any) => (
               <p key={c.po + c.sku}>
-                {c.po} · {c.description} · similarity {c.score}/100
+                {c.po} · {c.sku} · {c.description}
+                <small>
+                  Fuzzy {c.score}/100
+                  {c.cosine != null && " · BGE cosine " + c.cosine.toFixed(3)}
+                  {c.exact && " · exact product"}
+                  {" · advisory only"}
+                </small>
               </p>
             ))}
             <details>

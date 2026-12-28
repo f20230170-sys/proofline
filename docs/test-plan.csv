@@ -34,9 +34,9 @@ T032,Vendor tax ID conflict,Review,Synthetic tax conflict and attempted reviewer
 T033,Explicit order,Exact lookup,01 and 12 on disjoint explicit POs; scoped SQL matches both locked selections and two postings,Passed,tests/test_order_lookup.py::test_disjoint_writers_agree
 T034,Unknown order,Review,01 unregistered PO,Passed,tests/test_document.py::test_field[po-PO-777]
 T035,Unique implied order,Verify relevant product,03 unique product; invoice lacks PO; closed and other-currency copies excluded before final selection,Passed,tests/test_order_lookup.py::test_inferred_ignores_closed_and_other_currency_orders
-T036,Competing orders,Review,03 duplicated product on two open POs; hold tie then scope a verified reviewer selection to one order,Passed,tests/test_order_lookup.py::test_tied_orders_then_selection
+T036,Competing orders,Review,03 duplicated across two open orders; an expired copy missing from advice cannot hide the exact tie,Passed,tests/test_retrieval.py::test_no_window_can_hide_a_tie
 T037,Other vendor order,Block,01 with another supplier's PO,Passed,tests/test_document.py::test_field[po-PO-707]
-T038,Closed order,Review,Closed PO,Passed,tests/test_intake.py::test_order_status[Closed]
+T038,Closed order,Review,01 and 03 at exclusive order expiry; no candidate or allocation even during an encoder outage,Passed,tests/test_retrieval.py::test_expired_po_never_authorises
 T039,Cancelled order,Block,Cancelled PO,Passed,tests/test_intake.py::test_order_status[Cancelled]
 T040,Wrong currency,Review,01 USD vs INR register,Passed,tests/test_document.py::test_field[currency-USD]
 T041,Different model number,No match,01 different notebook model,Passed,tests/test_evidence.py::test_hold_item[T041]
@@ -79,7 +79,7 @@ T077,Pending review,No reservation,07 awaiting review,Passed,tests/test_evidence
 T078,Retry same key,Return same job,Same key and content,Passed,tests/test_core.py::test_idempotency
 T079,Model offline,Review or retry,Simulated timeout,Passed,tests/test_intake.py::test_failed_provider
 T080,Jev offline,No probabilistic approval,02 missing local checkpoint plus simulated Jev timeout; tie held and ledger unchanged,Passed,tests/test_system_one.py::test_missing_local_and_jev_outage_do_not_break_tie
-T081,Embedding model offline,Fallback,02 mocked embedding outage,Passed,tests/test_controls.py::test_advice_cannot_break_tie[embedding_unavailable]
+T081,Embedding model offline,Fallback,02 with local BGE directory absent; fuzzy shortlist and lexical quote; no allocation or invented effective date,Passed,tests/test_retrieval.py::test_missing_bge_and_empty_date
 T082,Low confidence,Escalate,14 labelled readings on one independently authored form; missing and uncertain fields through offline provider doubles,Passed,tests/test_routing.py::test_labelled_threshold_sweep
 T083,Models disagree,Review evidence,Conflicting supplier and order IDs and SKU; contradictory bounded PO suggestions leave ledger unchanged,Passed,tests/test_routing.py::test_disagreement_preserves_source
 T084,Incorrect semantic suggestion,Exact checks dominate,03 local double suggests a conflicting order at 0.999; automation and reviewer cannot post,Passed,tests/test_system_one.py::test_local_wrong_order_blocks_exact_match
@@ -91,7 +91,7 @@ T089,Correct amount,Recompute,07 corrected net and tax,Passed,tests/test_intake.
 T090,Repeated review action,Already resolved,Two decisions on one task,Passed,tests/test_document.py::test_auth
 T091,Manager permission,Require configured key,Configured manager key,Passed,tests/test_document.py::test_auth
 T092,Balance changed,Recheck under lock,07 opened for review; register replaced with a closed order before recheck; no posting and earlier comparison preserved,Passed,tests/test_order_lookup.py::test_changed_order_while_in_review
-T093,Policy changes,Keep original version,Changed tolerance before review,Passed,tests/test_intake.py::test_policy_and_correction
+T093,Policy changes,Keep original version,07 revised tolerance; decision history preserves the original control version and cited passage,Passed,tests/test_intake.py::test_policy_and_correction
 T094,Batch upload,Isolated outcomes,Good PDF + non-PDF + duplicate + corrupt PDF; isolated receipts and worker outcomes,Passed,tests/test_batch.py::test_upload_siblings
 T095,Malformed provider content,Review,Malformed provider JSON (mock),Passed,tests/test_intake.py::test_provider_bad_json
 T096,Metrics unavailable,Keep business audit,Unavailable decision counter,Passed,tests/test_recovery.py::test_metrics_outage

@@ -104,6 +104,9 @@ def test_policy_and_correction(store):
     review = row["reviews"][-1]
     assert review["original"] == original and review["corrected"] == corrected
     assert review["checks"] == r["checks"]
+    assert review["policy_evidence"] == r["policy_evidence"]
+    assert review["policy_evidence"]["citations"][0]["decision_version"] == r["version"]
+    assert not row["policy_evidence"]["citations"]
     assert review["version"] == r["version"] and review["tolerance"] == r["tolerance"]
     assert row["version"] == current["version"] and row["version"] != r["version"]
     assert float(row["alloc"][0]["net"]) == 5000
