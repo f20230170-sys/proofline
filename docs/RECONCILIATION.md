@@ -13,6 +13,8 @@ posting check inside the transaction. There is no override.
 1. Take the existing writer lock. Resolve each PO and SKU to its actual scoped
    database reference, not its position in a list. Keep the original document,
    duplicate, authority, quantity, amount and price checks. A rejection stays a rejection.
+   [Compare order selection](#order-selection-005) before spending. A second
+   possible PO can make a match ambiguous even with a correct balance.
 2. For an otherwise eligible invoice, rebuild available units and net from the
    opening **minus prior consumption minus committed allocations**. Compare
    decisions, allocations and receipts. Verify the recorded capacity, then
@@ -230,10 +232,81 @@ epsilon. No automatic repair, signed audit, or switch to normalised balance
 reads is enabled. Require source evidence and a separately reviewed control
 before that switch.
 
+## Order selection (005)
+
+**Why look twice?** A bill has no printed PO. The register shows one eligible
+order but the SQL copy shows two. Checking just the balance on the first order
+misses that conflict. R10 now holds this bill for review without posting.
+An unrelated explicit order can still proceed. SQL cannot approve a bill.
+
+**Decision boundary.** The worker and reviewer take the current writer lock,
+resolve the supplier and run the deterministic rules on the register. Before
+posting, they compare exact matches with a second read from scoped SQL headers
+and lines on the same connection. This checks the data sources and lookup,
+not the correctness of a shared product predicate. An approved allocation must
+also agree with the observed register claims.
+
+- Printed, reviewer-selected and split orders use company and PO keys. A split
+  invoice retains source-line order. A missing line reference is not permission
+  to infer across all orders. For inferred orders 005 indexes organisation,
+  supplier, currency, order status and PO. Check remaining units in Decimal.
+  Preserve ties rather than picking the first result. No date eligibility yet.
+- Compare ordered invoice position, order, SKU and actual import reference.
+  Compare requested quantity, net, remaining quantities and amounts,
+  supplier, order status, currency and unit price. Components use the order
+  price times quantity; ordinary lines use the invoice's net even when price
+  tolerance applies. Repeated matches cannot create more capacity.
+- Invoice detail JSON: `lookup` records path, authority, status and, when
+  compared, row counts, candidate counts, issue codes and microseconds. Counts
+  are line matches, not unique orders. `MATCH` can include zero matches or a tie:
+  agreement is not eligibility. Unresolved supplier inference skips SQL.
+  Reviewer history preserves `prior_lookup` and rechecks the current catalogue.
+  Earlier jobs need not have this evidence.
+- `DRIFT` prevents a new approval. Inspect the R10 selection check and separate
+  R30 posting evidence. A rejection stays rejected. No automatic repairs or
+  clearance by tolerance simulation. Query interruption aborts the transaction;
+  retry the failed job after recovery. There is no automatic bypass.
+
+**Rollback rehearsal.** Stop all workers and API processes, back up synthetic
+data and restart to apply 005 (index only). Default `PROOFLINE_ORDER_LOOKUP=compare`.
+Only for a diagnosed lookup issue with a verified register, preserve evidence,
+stop the processes and restart all with `PROOFLINE_ORDER_LOOKUP=register`.
+Verify `BYPASSED` on a new synthetic case. This disables the new alternative-order
+veto but **not** dual writes, R30 balance checks or receipts. It is not a remedy
+for unresolved drift. Do not drop tables or release a held invoice simply by
+changing the flag. Unset it on all processes, restart and check a fresh `MATCH`.
+Unsupported values fail startup. There is no SQL-only mode. See the rollback
+test in `tests/test_order_lookup.py`.
+
+### Writer cost rehearsal
+
+Run `python -m pytest -q -s tests/bench_order_lookup.py` on a disposable SQLite
+ledger, then repeat with `TEST_DATABASE_URL` pointing at a **private, empty**
+PostgreSQL database ending in `_test`. **The fixture clears its tables.**
+One synthetic explicit invoice, one matching row, distinct POs, no prior
+decisions. Two warmups then 15 samples; independent column medians in ms.
+These are local measurements, not performance requirements.
+
+| Engine | Register lines | Register read through selection | SQL lookup and matching | Locked work before rollback |
+| --- | ---: | ---: | ---: | ---: |
+| SQLite | 10 | 1.377 | 0.256 | 9.020 |
+| SQLite | 500 | 5.878 | 0.555 | 161.750 |
+| PostgreSQL | 10 | 3.322 | 1.073 | 27.512 |
+| PostgreSQL | 500 | 9.142 | 0.989 | 252.114 |
+
+Intervals overlap. The first starts before loading the locked register and
+includes history and the decision. The second covers only the alternative SQL
+query and matching. The last starts after acquiring the writer lock and includes
+the job read, both reconciliation passes, staged postings, receipts, decision
+and outbox. Each sample rolls back to the same initial state. No lock wait,
+commit, contention or production throughput measured. The narrow lookup does
+not remove the full scans. Profile both reconciliation passes and prove the
+same controls under competing claims before narrowing the lock.
+
 ## Local regression checks
 
 ```bash
-python -m pytest -q tests/test_po_lines.py tests/test_posting_guard.py tests/test_reconciliation.py tests/test_ledger.py tests/test_workspaces.py tests/test_procurement.py
+python -m pytest -q tests/test_order_lookup.py tests/test_po_lines.py tests/test_posting_guard.py tests/test_reconciliation.py tests/test_ledger.py tests/test_workspaces.py tests/test_procurement.py
 ```
 
 Use an isolated database ending in `_test` for the PostgreSQL variant, as in

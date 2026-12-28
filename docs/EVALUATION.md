@@ -60,4 +60,20 @@ this published regression set.
 - Previous quay-v1 manifest: `d5ec97a34540a2619abb004db85c828aa78eedb910866a119d5d962a5ed7dbed`.
 - New quay-v2 manifest: `3252a9e5285b6aeb1120d643cc14670ef9f355d63567ee1d283e08910d0bbbc8`.
 
+### Order selection comparison: quay-v3
+
+A new veto can change a decision even if the original order's balance agrees.
+We added `order_lookup.py` to the pinned controls. The previous suite refused
+the changed fingerprint. In isolated ledgers we ran the feature parent and the
+proposed implementation, both readers (local and missing-total) and both cache
+conditions. Compared per-case observations for all 14 synthetic invoices:
+identical decisions, missed fields and order correctness in each of the four
+pairs of runs. Both local runs also matched the original observations.
+Only the manifest changed in the reference. No new labels or weaker thresholds.
+The second-eligible-order discrepancy belongs to a separate development test
+in `tests/test_order_lookup.py`, not a new blind invoice.
+
+- Prior v2: `3252a9e5285b6aeb1120d643cc14670ef9f355d63567ee1d283e08910d0bbbc8`.
+- Current v3: `23fc5b1303c110774396361a61302054724e3f6325109de4838052ce3f4d629a`.
+
 This is a small labelled text-PDF test, **not** an independent scan study or a live provider trial. The negative control is deliberate reader damage, not a vendor model. The generative baseline, advisory hybrid and optimised cascade were **not run**. A separately authorised comparison still needs a new unseen split, matched controls and cache conditions, pinned model versions, repeated trials, actual billing and privacy approval. No production reliability, labour saving or deployment readiness follows from 0/8.

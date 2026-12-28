@@ -1,5 +1,5 @@
 {
-  "suite": "quay-v2",
+  "suite": "quay-v3",
   "modes": ["cold", "warm"],
   "floors_percent": {"decisions": 80, "approved_recall": 80, "fields": 90, "orders": 80},
   "limits": {"false_approvals": 0, "failed_jobs": 0, "provider_calls": 0},

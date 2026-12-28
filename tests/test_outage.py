@@ -161,6 +161,7 @@ def test_postgres_outage(monkeypatch, outcomes):
         done, balances, posted, outbox = state(cluster, job)
         assert (done, balances, posted, outbox) == committed
         assert done["status"] == "APPROVED" and done["attempt"] == 2
+        assert done["lookup"]["status"] == "MATCH" and done["lookup"]["path"] == "split"
         assert sum(e["label"].endswith("APPROVED") for e in done["events"]) == 1
         assert len(done["alloc"]) == len(posted) == 2
         assert len(outbox) == 1 and not outbox[0]["sent"]

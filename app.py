@@ -12,6 +12,7 @@ from contextlib import asynccontextmanager, contextmanager
 from datetime import datetime, timezone
 from decimal import localcontext
 from pathlib import Path
+from time import perf_counter_ns
 from typing import NamedTuple, TypedDict
 
 import httpx
@@ -30,6 +31,7 @@ from starlette.exceptions import HTTPException as StarletteError
 import diagnostics
 import intake
 import operations
+import order_lookup
 import po_lines
 import reconciliation
 from access import LOCAL, authenticate, current, load_directory
@@ -226,6 +228,7 @@ def register(c, records, columns=None):
 
 def init():
     global directory
+    order_lookup.mode()
     records = load_directory()
     if records and os.getenv("NOTIFY_URL"):
         raise RuntimeError("Shared notification URL disabled in named workspaces")
@@ -465,6 +468,7 @@ def record_action(c, r):
 
 
 def final(c, r, ex, action=None):
+    selection_started = perf_counter_ns()
     locked = locked_register(c)
     records = list(locked.values())
     cfg = settings(c)
@@ -482,6 +486,9 @@ def final(c, r, ex, action=None):
         r.get("selected", ""),
         r.get("verified", False),
         action == "approve" and current.get().role in {"demo", "manager"},
+    )
+    r["lookup"] = order_lookup.compare(
+        c, org(), locked, ex["data"], r.get("selected", ""), out, selection_started
     )
     if any(
         h["id"] != r["id"] and h["digest"] == r["digest"] and h["status"] == "APPROVED"
@@ -541,6 +548,26 @@ def final(c, r, ex, action=None):
         failures = [check["detail"] for check in checks if not check["ok"]]
         if failures:
             r.update(status="REVIEW", alloc=[], reason=" · ".join(failures))
+    # A different alternative can make an implied PO ambiguous even when
+    # the selected line itself reconciles. SQL can only withhold a posting.
+    if r["lookup"]["status"] == "DRIFT" and r["status"] != "REJECTED":
+        detail = "Order selections disagree. Verify candidate lines before posting."
+        r["checks"].append(
+            dict(
+                label="PO selection comparison",
+                rule="R10",
+                ok=False,
+                blocking=True,
+                detail=detail,
+                source="Locked register and scoped SQL lookup",
+                control_version="lookup-v1",
+                issues=r["lookup"]["issues"],
+            )
+        )
+        if r["status"] == "APPROVED":
+            r.update(status="REVIEW", reason=detail)
+        elif detail not in r["reason"]:
+            r["reason"] += " · " + detail
     if r["status"] != "APPROVED":
         r["alloc"] = []
     else:
@@ -1092,6 +1119,7 @@ def review(i: str, action: str, body: dict, x_manager_key: str = Header("")):
                 role=actor.role,
                 limit_inr=actor.limit_inr,
                 prior_po=r.get("po"),
+                prior_lookup=r.get("lookup"),
                 action=action,
                 note=body["note"],
                 original=r["ex"]["data"].copy(),
@@ -1207,7 +1235,8 @@ def simulate(tolerance: str):
                 # A tolerance replay cannot resolve a hold on the recorded ledger.
                 after="REVIEW"
                 if any(
-                    x.get("control_version") in ("posting-v1", "posting-v2")
+                    x.get("control_version")
+                    in ("posting-v1", "posting-v2", "lookup-v1")
                     and not x.get("ok")
                     for x in r.get("checks", [])
                 )

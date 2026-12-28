@@ -212,7 +212,11 @@ pre-workspace database into `local` in place. It rebuilds allocation records fro
 stored approvals, not a second debit. Alembic 004 copies the **remaining**
 quantity and net to SQL order lines. **Procurement → Check balances** compares
 them with the register and invoice history. A mismatch holds the affected
-invoice. Restart does not repair a discrepancy. See the
+invoice. Alembic 005 adds an order lookup index. At posting time Proofline also
+compares the register with SQL. For example, if only SQL finds a second matching
+order for an invoice without a PO number, Proofline asks for review rather than
+choosing one. [Comparison evidence and rollback](docs/RECONCILIATION.md#order-selection-005).
+Restart does not repair a discrepancy. See the
 [upgrade and recovery notes](docs/RECONCILIATION.md#parallel-order-lines-004).
 The workspace migration cannot merge tenants on downgrade.
 Restore the backup for rollback. Never attach the demo to production.

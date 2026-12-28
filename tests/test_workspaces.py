@@ -85,6 +85,7 @@ def test_company_isolation(team, store):
     for org, i in (("north", one), ("south", two)):
         row = lookup(team, i, org=org)
         assert row["status"] == "APPROVED" and not row["ex"].get("cached")
+        assert row["lookup"]["status"] == "MATCH" and row["lookup"]["sql_rows"] == 1
         overview = team("maya", "GET", "overview", org).json()
         assert [j["id"] for j in overview["jobs"]] == [i]
         assert overview["access"] == dict(

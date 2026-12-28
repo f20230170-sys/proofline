@@ -58,6 +58,7 @@ def corpus():
                 "evidence.py",
                 "reconciliation.py",
                 "po_lines.py",
+                "order_lookup.py",
                 "migrations/po_projection_v1.py",
             )
         },

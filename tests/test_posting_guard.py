@@ -270,6 +270,7 @@ def test_automatic_partial_spend_uses_net_not_list_price(store):
     assert job["status"] == "APPROVED"
     check = next(x for x in job["checks"] if x["label"] == "Posting reconciliation")
     assert check["claim"] == {"qty": "5", "net": "5250"}
+    assert job["lookup"]["status"] == "MATCH" and job["lookup"]["register_count"] == 1
     assert ledger(store)["PO-707", "LAMP"] == (5, 4750)
     with store.begin() as c:
         change(c, "PO-707", net_left="5000")

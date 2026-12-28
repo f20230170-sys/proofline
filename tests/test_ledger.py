@@ -103,6 +103,10 @@ def test_race_consumes_once(store):
         list(pool.map(app.process, claims))
     decisions = [app.detail(i) for i in ids]
     assert sorted(r["status"] for r in decisions) == ["APPROVED", "REVIEW"]
+    assert all(
+        r["lookup"]["status"] == "MATCH" and r["lookup"]["sql_rows"] == 1
+        for r in decisions
+    )
     assert sum(len(r["alloc"]) for r in decisions) == 1
     assert shadow(store) == ledger(store)
     assert ledger(store)["PO-404", "INK"] == (4, 10000)
