@@ -30,8 +30,8 @@ posting check inside the transaction. There is no override.
    currency, issue codes, source, control and policy versions and evaluation time.
    The review history preserves the original observations.
 5. Stage the register, SQL line, journal, receipt, decision, review history and
-   outbox together. Check the full receipt set and both deltas before commit. A technical
-   failure rolls everything back, not just the last purchase order.
+   outbox together. [Check exactly what changed](#transaction-scoped-posting-evidence)
+   before commit. A technical failure rolls everything back, not just the last order.
 
 **Interview example.** A two-order invoice fits both recorded limits. One order
 shows INR 500,001 but the evidence supports only INR 500,000. A simple
@@ -220,10 +220,10 @@ debiting again. A copy that matches is not independent proof of what was ordered
   No writer lock is requested by the comparison. A long read can still delay
   a writer in rollback-journal mode.
 
-**Limits.** The manager report scans a workspace on demand. The writer now
-runs the same workspace comparison before and after staging a candidate posting.
-It reads job JSON and indexes order lines and approvals, so writer cost grows
-with history. These are demo-scale controls, not a throughput claim.
+**Limits.** The manager report scans a workspace on demand. The worker still reads the workspace
+twice under the writer lock. It checks all lines first, then proves the changes
+and recalculates only the debited lines. Time and temporary memory still grow
+with order count and history. These are demo-scale controls, not a throughput claim.
 It cannot establish independent truth if all evidence was altered consistently,
 reconstruct missing prior invoices, guarantee journal immutability or certify
 old numeric precision. SQLite's existing NUMERIC posting column can coerce
@@ -300,13 +300,84 @@ query and matching. The last starts after acquiring the writer lock and includes
 the job read, both reconciliation passes, staged postings, receipts, decision
 and outbox. Each sample rolls back to the same initial state. No lock wait,
 commit, contention or production throughput measured. The narrow lookup does
-not remove the full scans. Profile both reconciliation passes and prove the
-same controls under competing claims before narrowing the lock.
+not remove the full scans. That earlier result preceded the transaction comparison below.
+
+## Transaction-scoped posting evidence
+
+R30 `posting-v3` keeps the register authoritative. There is no new database,
+migration, persistent cache or approval shortcut. The manager's report always
+starts from a fresh full comparison.
+
+1. **Before the debit:** in the existing writer transaction, read all the
+   workspace evidence and reconcile every line. Check every claim against its
+   verified available units and actual net. An older discrepancy still blocks
+   only its own lines. Save prior posted quantities and net for clean targets
+   and retain the original rows until the final check. Never put this working
+   copy into a job, event or trace.
+2. **After staging:** reread all scoped evidence. Compare keys **and values**,
+   not counts or aggregate totals. Only the candidate decision, remaining
+   units and net on the claimed lines in both stores, and one new journal
+   entry and receipt per target are allowed. Check opening facts, manager
+   confirmations, earlier decisions and all other postings for unexpected
+   changes. Even matching edits to the same order status in both copies are
+   not a debit.
+3. **Before commit:** reconcile the new decision, actual staged journal and
+   receipts against the original opening less prior use and verified spend.
+   Check the two remaining balances and both debit amounts. An unexpected
+   change, even to a different order, fails the attempt and rolls back the
+   entire split including the outbox. Retry starts from the database, not the
+   prior proof. No approval is cached. The same proof cannot cross a workspace
+   or transaction.
+
+The duplicate check already reads invoice history. Its extracted decision fields
+are reused only for identical source text with string amounts in this attempt.
+The independent SQL status and job ID are still checked. Changed bodies and
+legacy JSON numbers use the exact Decimal reader. For example, a legacy net of
+`40000.00000000000001` must not round down to a valid `40000`.
+
+**Rehearsal.** Run `python -m pytest -q tests/test_posting_scope.py` on both
+engines. It includes a reversed two-PO split with 14 injected write faults,
+rollback and retry, a full-report comparison after two partial deliveries and
+a prior discrepancy on an unrelated line. To revert, drain the worker and
+server together before deploying the prior revision. No data downgrade is
+needed. Preserve the stored control versions. Older code lacks the additional
+in-flight checks and does not understand v3 holds in policy replay; do not
+replay or authorise new work on that version.
+
+### Two checks and total time under lock
+
+Run `python -m pytest -q -s tests/bench_posting.py` with a disposable test ledger.
+Compare with the same script copied to parent `d07424581f`.
+Local synthetic medians in milliseconds, **parent → v3**, two warm-ups then
+nine timed attempts for each case, one writer. Each attempt posts sample 01
+then rolls back to the same register. The history cases seed earlier approved
+invoices on another order. The third column of timings includes both checks,
+job retrieval, matching, staging and outbox. It excludes extraction, lock wait,
+commit and rollback. Each column has its own median; do not add or subtract
+medians to estimate other work.
+
+| Database | Lines | Prior invoices | Before debit | After staging | Total under lock |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| sqlite | 10 | 0 | 3.29 → 3.69 | 4.16 → 1.82 | 12.26 → 10.05 |
+| sqlite | 500 | 0 | 65.98 → 77.45 | 67.86 → 19.57 | 143.81 → 107.54 |
+| sqlite | 10 | 20 | 6.42 → 4.36 | 6.35 → 3.88 | 19.27 → 23.91 |
+| sqlite | 10 | 80 | 26.76 → 8.60 | 28.23 → 5.47 | 87.58 → 98.15 |
+| postgresql | 10 | 0 | 6.54 → 4.91 | 7.75 → 5.25 | 23.18 → 19.34 |
+| postgresql | 500 | 0 | 101.88 → 81.40 | 100.15 → 52.07 | 232.05 → 149.65 |
+| postgresql | 10 | 20 | 16.26 → 7.67 | 18.93 → 7.28 | 58.38 → 28.93 |
+| postgresql | 10 | 80 | 52.32 → 12.54 | 50.60 → 11.91 | 163.42 → 71.69 |
+
+The second check got faster in all eight cases. Full locked work was **slower**
+on SQLite at 20 and 80 earlier invoices. Full evidence reads, JSON history and
+transaction-local memory remain material. These are short, sequential local
+samples, not a latency guarantee or concurrent throughput test. Keep the writer
+lock until independent evidence, repeated contention and recovery tests justify
+a separate change.
 
 ## Local regression checks
 
 ```bash
-python -m pytest -q tests/test_order_lookup.py tests/test_po_lines.py tests/test_posting_guard.py tests/test_reconciliation.py tests/test_ledger.py tests/test_workspaces.py tests/test_procurement.py
+python -m pytest -q tests/test_order_lookup.py tests/test_po_lines.py tests/test_posting_guard.py tests/test_posting_scope.py tests/test_reconciliation.py tests/test_ledger.py tests/test_workspaces.py tests/test_procurement.py
 ```
 
 Use an isolated database ending in `_test` for the PostgreSQL variant, as in

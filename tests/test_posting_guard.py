@@ -41,6 +41,7 @@ def test_stale_after_extraction(store, monkeypatch):
     monkeypatch.setattr(app, "extract", stale)
     job = process(1)
     check = held(job, "QUANTITY_DRIFT")
+    assert check["control_version"] == "posting-v3"
     assert check["expected"] == {"qty": "6", "net": "300000"}
     assert check["actual"] == {"qty": "7", "net": "350000"}
     assert app.simulate("10") == [dict(id=job["id"], before="REVIEW", after="REVIEW")]

@@ -455,6 +455,27 @@ def test_revision_and_duplicate_only_use_five_units(team, store):
         ).all() == [("north", ids[0], 5, 5000)]
 
 
+def test_identical_refs_proved_separately(team, store):
+    # Same ref and invoice bytes in both workspaces. A disagreement on the
+    # northern opening must never block, hide, or consume the southern claim.
+    one = submit(team, 1)
+    two = submit(team, 1, "south")
+    with store.begin() as c:
+        c.execute(
+            text("update po_openings set price=49999 where ref=0 and org='north'")
+        )
+    for _ in range(2):
+        app.process(app.claim())
+    assert lookup(team, one)["status"] == "REVIEW"
+    assert lookup(team, two, org="south")["status"] == "APPROVED"
+    with store.connect() as c:
+        assert c.execute(text("select org,ref from posting_receipts")).all() == [
+            ("south", 0)
+        ]
+        assert reconciliation.snapshot(c, "north")["status"] == "DRIFT"
+        assert reconciliation.snapshot(c, "south")["status"] == "BALANCED"
+
+
 def test_split_uses_only_own_register(team, store):
     from generate import split_invoice
 

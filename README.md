@@ -160,6 +160,10 @@ and look for **R30** to compare expected and recorded quantities and net amounts
 A reviewer cannot override the hold. On complete legacy orders, a manager can
 verify original CSV/XLSX evidence without changing a balance or approving a job.
 
+If an older posting changes while the worker records a new invoice, Proofline
+rolls back the entire attempt. The invoice can be retried after investigation.
+[How the worker verifies a split across orders](docs/RECONCILIATION.md#transaction-scoped-posting-evidence).
+
 Before upgrading an existing synthetic demo, back it up and stop old servers
 and workers. Startup captures openings and adds posting receipts once, without
 debiting approvals again. Use a fresh demo if history is unnecessary.

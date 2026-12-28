@@ -74,6 +74,19 @@ The second-eligible-order discrepancy belongs to a separate development test
 in `tests/test_order_lookup.py`, not a new blind invoice.
 
 - Prior v2: `3252a9e5285b6aeb1120d643cc14670ef9f355d63567ee1d283e08910d0bbbc8`.
-- Current v3: `23fc5b1303c110774396361a61302054724e3f6325109de4838052ce3f4d629a`.
+- Previous v3: `23fc5b1303c110774396361a61302054724e3f6325109de4838052ce3f4d629a`.
+
+### Posting evidence: quay-v4
+
+The reconciliation source changed, so the previous gate refused the new
+fingerprint. Compared each of the 14 cases before and after the change for
+the local and deliberately missing-total readers with cold and warm caches.
+All 56 paired observations matched (same 14 invoices, not 56 independent
+samples). The local reader still matched the frozen reference on every case.
+No provider calls. Only the suite ID and reference fingerprint changed, not
+labels, thresholds or observations. Staged ledger faults are tested separately
+in `tests/test_posting_scope.py`, not added to these cases.
+
+- Current v4: `7a2e2306432b426e2fe446c83a3d472973de3451861671571196581c3e7e6eb8`.
 
 This is a small labelled text-PDF test, **not** an independent scan study or a live provider trial. The negative control is deliberate reader damage, not a vendor model. The generative baseline, advisory hybrid and optimised cascade were **not run**. A separately authorised comparison still needs a new unseen split, matched controls and cache conditions, pinned model versions, repeated trials, actual billing and privacy approval. No production reliability, labour saving or deployment readiness follows from 0/8.

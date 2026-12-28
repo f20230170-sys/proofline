@@ -2,9 +2,11 @@
 
 import json
 from collections import Counter, defaultdict
+from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation, localcontext
 
 from sqlalchemy import text
+from sqlalchemy.engine import RootTransaction
 
 import po_lines
 
@@ -106,15 +108,97 @@ def confirm(c, org, register, actor, when):
     return len(proofs)
 
 
-def read_postings(c, params, issues, index, by_ref):
+@dataclass(frozen=True, slots=True, repr=False)
+class Evidence:
+    """Raw, scoped inputs. Never persist these maps, pool them or share across attempts."""
+
+    org: str
+    register: dict[int, str]
+    openings: dict[int, dict]
+    confirmations: dict[int, dict]
+    lines: dict
+    jobs: dict[str, tuple[str, str]]
+    receipts: dict[tuple[str, int], dict]
+    journal: dict[tuple[str, int], dict]
+
+
+def read_evidence(c, org):
+    params = {"org": org}
+
+    def select(sql):
+        return c.execute(text(sql), params)
+
+    def by_ref(sql):
+        return {row["ref"]: dict(row) for row in select(sql).mappings()}
+
+    def by_posting(sql):
+        return {(r["job"], r["ref"]): dict(r) for r in select(sql).mappings()}
+
+    return Evidence(
+        org=org,
+        register={
+            ref: body
+            for ref, body in select("select ref,body from procurement where org=:org")
+        },
+        openings=by_ref("""select ref,po,sku,vendor_id,currency,quantity,price,prior_qty,prior_net,origin
+                from po_openings where org=:org"""),
+        confirmations=by_ref(
+            "select ref,facts,actor,confirmed from opening_confirmations where org=:org"
+        ),
+        lines=po_lines.inspect_lines(c, org),
+        jobs={
+            job: (status, body)
+            for job, status, body in select(
+                "select id,status,body from jobs where org=:org"
+            )
+        },
+        receipts=by_posting(
+            "select job,ref,po,sku,qty,net,origin from posting_receipts where org=:org"
+        ),
+        journal=by_posting("""select job,ref,po,sku,qty,net from item_allocations
+                       where org=:org order by ref,job"""),
+    )
+
+
+def posting_history(c, org):
+    """The worker needs parsed history for duplicates. Retain just the decision
+    fields from that same read, keyed by the exact source only for this attempt.
+    The guard still rereads SQL, including the independent status column.
+    """
+    history = []
+    decisions = {}
+    for body in c.execute(
+        text("select body from jobs where org=:org order by created desc"), {"org": org}
+    ).scalars():
+        row = json.loads(body)
+        history.append(row)
+        claims = row.get("alloc", [])
+        # Normal postings have strings. Legacy JSON numbers may have lost
+        # digits under json.loads; leave them to the original Decimal reader.
+        if isinstance(claims, list) and all(
+            isinstance(line, dict)
+            and all(
+                isinstance(line.get(key), str) for key in ("po", "sku", "qty", "net")
+            )
+            for line in claims
+        ):
+            decisions[body] = {
+                "id": row.get("id"),
+                "status": row.get("status"),
+                "alloc": [dict(line) for line in claims],
+            }
+    return history, decisions
+
+
+def read_postings(facts, issues, index, by_ref, decisions):
     """Compare each posting with its committed invoice, even when aggregate sums agree."""
     approved = {}
     inconsistent = set()
     unresolved = Counter()
-    for job, status, body in c.execute(
-        text("select id,status,body from jobs where org=:org"), params
-    ):
-        record = document(body)
+    for job, (status, body) in facts.jobs.items():
+        record = decisions.get(body) if decisions is not None else None
+        if record is None:
+            record = document(body)
         if status != record.get("status") or job != record.get("id"):
             unresolved["DECISION_MISMATCH"] += 1
             inconsistent.add(job)
@@ -145,10 +229,7 @@ def read_postings(c, params, issues, index, by_ref):
     # Compare each posting, not only totals. A damaged register and decision
     # can agree with a rewritten allocation but cannot rewrite the receipt.
     receipts = {}
-    for row in c.execute(
-        text("select job,ref,po,sku,qty,net from posting_receipts where org=:org"),
-        params,
-    ).mappings():
+    for row in facts.receipts.values():
         ref = row["ref"]
         if ref not in by_ref:
             unresolved["ORPHAN_RECEIPT"] += 1
@@ -159,12 +240,7 @@ def read_postings(c, params, issues, index, by_ref):
 
     paid = defaultdict(lambda: [Decimal(0), Decimal(0)])
     count = 0
-    for row in c.execute(
-        text("""select a.ref,a.po,a.sku,a.qty,a.net,a.job,j.status
-        from item_allocations a left join jobs j on a.org=j.org and a.job=j.id
-        where a.org=:org order by a.ref,a.job"""),
-        params,
-    ).mappings():
+    for row in facts.journal.values():
         count += 1
         ref = row["ref"]
         if ref not in by_ref:
@@ -175,7 +251,7 @@ def read_postings(c, params, issues, index, by_ref):
         stated = approved.pop((row["job"], ref), None)
         if row["job"] in inconsistent:
             issues[ref].add("DECISION_MISMATCH")
-        if row["status"] != "APPROVED":
+        if facts.jobs.get(row["job"], (None, None))[0] != "APPROVED":
             issues[ref].add("UNAPPROVED_POSTING")
         elif stated is None:
             issues[ref].add("UNEXPECTED_POSTING")
@@ -269,28 +345,15 @@ def compare(row, entry, posted, issues, confirmation, shadow):
 
 def snapshot(c, org):
     """All reads use the caller's single consistent database snapshot."""
-    params = {"org": org}
-    # Keep the opening if a faulty writer deletes a register line.
-    entries = {
-        ref: document(raw)
-        for ref, raw in c.execute(
-            text("select ref,body from procurement where org=:org"), params
-        )
-    }
-    openings = {
-        r["ref"]: r
-        for r in c.execute(
-            text("""select ref,po,sku,vendor_id,currency,quantity,price,prior_qty,prior_net,origin
-                from po_openings where org=:org"""),
-            params,
-        ).mappings()
-    }
-    confirmations = dict(
-        c.execute(
-            text("select ref,facts from opening_confirmations where org=:org"), params
-        ).all()
-    )
-    shadows = po_lines.inspect_lines(c, org)
+    return evaluate(read_evidence(c, org))
+
+
+def evaluate(facts, *, previous=None, decisions=None):
+    """Full workspace, or the proven posting delta with its verified opening spend."""
+    entries = {ref: document(body) for ref, body in facts.register.items()}
+    openings = facts.openings
+    confirmations = {ref: r["facts"] for ref, r in facts.confirmations.items()}
+    shadows = facts.lines
     issues = defaultdict(set)
     index = {}
     by_ref = {}
@@ -308,7 +371,11 @@ def snapshot(c, org):
                 issues[index[identity]].add("DUPLICATE_LINE")
             index[identity] = ref
         by_ref[ref] = identity
-    paid, count, gaps = read_postings(c, params, issues, index, by_ref)
+    paid, count, gaps = read_postings(facts, issues, index, by_ref, decisions)
+    if previous is not None:
+        for ref, (q, n) in previous.items():
+            paid[ref][0] += q
+            paid[ref][1] += n
     if not by_ref:
         gaps["EMPTY_REGISTER"] += 1
     lines = [
@@ -337,15 +404,39 @@ def snapshot(c, org):
     )
 
 
-def check_claims(c, org, locked, claims):
+@dataclass(frozen=True, slots=True, repr=False)
+class PostingProof:
+    transaction: RootTransaction
+    before: Evidence
+    checks: list[dict]
+    spent: dict[int, tuple[Decimal, Decimal]]
+
+
+def check_claims(c, org, locked, claims, decisions):
+    """Check the whole ledger; carry proven spend only for the requested lines."""
+    with localcontext() as ctx:
+        ctx.prec = 64
+        facts = read_evidence(c, org)
+        evidence = {r["ref"]: r for r in evaluate(facts, decisions=decisions)["lines"]}
+        checks = list(_claims(locked, claims, evidence))
+        spent = {}
+        for check in checks:
+            if check["ok"]:
+                ref = check["ref"]
+                previous = evidence[ref]["posted"]
+                spent[ref] = (number(previous["qty"]), number(previous["net"]))
+    transaction = c.get_transaction()
+    if transaction is None:
+        raise RuntimeError("Posting requires a transaction")
+    return PostingProof(transaction, facts, checks, spent)
+
+
+def _claims(locked, claims, evidence):
     """In the caller's writer transaction, prove the entire bundle before any debit.
 
     Only receipts and discrepancies attributable to a requested line can stop it.
     Never turn the workspace summary into an organisation-wide posting switch.
     """
-    with localcontext() as ctx:
-        ctx.prec = 64
-        evidence = {r["ref"]: r for r in snapshot(c, org)["lines"]}
     refs = defaultdict(list)
     for ref, record in locked.items():
         refs[key(record)].append(ref)
@@ -380,7 +471,7 @@ def check_claims(c, org, locked, claims):
             ok=not issues,
             detail=detail,
             source="PO opening / decision / posting receipt / current register / SQL line",
-            control_version="posting-v2",
+            control_version="posting-v3",
             parity=row["parity"] if row else None,
             sql_balance=row["sql_balance"] if row else pair(None, None),
             po=po,
@@ -395,27 +486,88 @@ def check_claims(c, org, locked, claims):
         )
 
 
-def assert_posted(c, org, job, checks):
-    """Check staged evidence and exact deltas before committing the outcome and outbox."""
-    receipts = {
-        r["ref"]: r
-        for r in c.execute(
-            text(
-                "select ref,po,sku,qty,net from posting_receipts where org=:org and job=:job"
-            ),
-            dict(org=org, job=job),
-        ).mappings()
-    }
-    if len(receipts) != len(checks):
-        raise RuntimeError("Incomplete posting evidence")
+def changed(before, after, keys, *, append=False):
+    """Only the named keys may change. Counts alone miss equal-and-opposite drift."""
+    if append:
+        if not keys.isdisjoint(before):
+            raise RuntimeError("Posting already exists")
+    elif not keys <= before.keys():
+        raise RuntimeError("Missing prior evidence")
+    if (
+        not keys <= after.keys()
+        or after.keys() - keys != before.keys() - keys
+        or any(after[k] != v for k, v in before.items() if k not in keys)
+    ):
+        raise RuntimeError("Unexpected change to posting evidence")
+    return {k: after[k] for k in keys}
+
+
+def staged(before, after, job, refs):
+    """Prove the exact write set, then return actual staged rows, not predicted writes."""
+    if (
+        before.org != after.org
+        or before.openings != after.openings
+        or before.confirmations != after.confirmations
+    ):
+        raise RuntimeError("Opening evidence changed during posting")
+    if (
+        after.jobs.get(job, (None, None))[0] != "APPROVED"
+        or before.jobs.get(job, (None, None))[0] == "APPROVED"
+    ):
+        raise RuntimeError("Expected one new approval")
+    targets = {(job, ref) for ref in refs}
+
+    def check_facts(left, right):
+        if left.keys() != right.keys() or any(
+            left[k] != right[k] for k in left if k not in po_lines.BALANCES
+        ):
+            raise RuntimeError("Order facts changed during posting")
+
+    # On claimed rows the worker may change only the remaining units and net.
+    # Comparing the two copies with each other cannot detect a coordinated rewrite.
+    register = changed(before.register, after.register, refs)
+    lines = changed(before.lines, after.lines, refs)
+    for ref in refs:
+        check_facts(document(before.register[ref]), document(register[ref]))
+        check_facts(before.lines[ref], lines[ref])
+    return Evidence(
+        org=after.org,
+        register=register,
+        openings={ref: after.openings[ref] for ref in refs},
+        confirmations={
+            ref: after.confirmations[ref] for ref in refs if ref in after.confirmations
+        },
+        lines=lines,
+        jobs=changed(before.jobs, after.jobs, {job}),
+        receipts=changed(before.receipts, after.receipts, targets, append=True),
+        journal=changed(before.journal, after.journal, targets, append=True),
+    )
+
+
+def assert_posted(c, org, job, proof):
+    """Reread all evidence; only unchanged history can avoid another calculation."""
+    if (
+        not proof.transaction.is_active
+        or c.get_transaction() is not proof.transaction
+        or org != proof.before.org
+    ):
+        raise RuntimeError("Posting transaction changed")
+    checks = proof.checks
+    refs = {check["ref"] for check in checks}
+    if not refs or len(refs) != len(checks) or not all(check["ok"] for check in checks):
+        raise RuntimeError("Unproved posting")
+    delta = staged(proof.before, read_evidence(c, org), job, refs)
     with localcontext() as ctx:
         ctx.prec = 64
-        after = {row["ref"]: row for row in snapshot(c, org)["lines"]}
+        result = evaluate(delta, previous={ref: proof.spent[ref] for ref in refs})
+        if result["exceptions"] or result["postings"] != len(refs):
+            raise RuntimeError("Inconsistent posting evidence")
+        after = {row["ref"]: row for row in result["lines"]}
         for check in checks:
             ref = check["ref"]
             row = after[ref]
-            receipt = receipts[ref]
-            if row["issues"] or key(receipt) != key(check):
+            receipt = delta.receipts[job, ref]
+            if receipt["origin"] != "decision" or key(receipt) != key(check):
                 raise RuntimeError("Inconsistent posting evidence")
             for unit in ("qty", "net"):
                 amount = number(check["claim"][unit])

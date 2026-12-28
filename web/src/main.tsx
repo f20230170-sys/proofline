@@ -1385,7 +1385,9 @@ function Inspect({ id, run, goBack, member }: any) {
                     {c.label}
                   </b>
                   <small>{c.detail}</small>
-                  {["posting-v1", "posting-v2"].includes(c.control_version) &&
+                  {["posting-v1", "posting-v2", "posting-v3"].includes(
+                    c.control_version,
+                  ) &&
                     !c.ok && (
                       <small>
                         Expected: {c.expected.qty ?? "—"} units ·{" "}

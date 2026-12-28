@@ -472,7 +472,7 @@ def final(c, r, ex, action=None):
     locked = locked_register(c)
     records = list(locked.values())
     cfg = settings(c)
-    past = jobs(c)
+    past, decisions = reconciliation.posting_history(c, org())
     hist = [
         dict(h["ex"]["data"], status=h["status"], vendor_key=h.get("vendor_key"))
         for h in past
@@ -543,7 +543,8 @@ def final(c, r, ex, action=None):
         r.update(status="REJECTED", reason=r["reviews"][-1]["note"], alloc=[])
     checks = []
     if r["status"] == "APPROVED":
-        checks = list(reconciliation.check_claims(c, org(), locked, r["alloc"]))
+        proof = reconciliation.check_claims(c, org(), locked, r["alloc"], decisions)
+        checks = proof.checks
         r["checks"].extend(checks)
         failures = [check["detail"] for check in checks if not check["ok"]]
         if failures:
@@ -645,7 +646,7 @@ def final(c, r, ex, action=None):
 
     if r["status"] == "APPROVED":
         # A silent write failure is a technical rollback, never a partially held claim.
-        reconciliation.assert_posted(c, org(), r["id"], checks)
+        reconciliation.assert_posted(c, org(), r["id"], proof)
 
 
 def record_committed_decision(r):
@@ -1236,7 +1237,7 @@ def simulate(tolerance: str):
                 after="REVIEW"
                 if any(
                     x.get("control_version")
-                    in ("posting-v1", "posting-v2", "lookup-v1")
+                    in ("posting-v1", "posting-v2", "posting-v3", "lookup-v1")
                     and not x.get("ok")
                     for x in r.get("checks", [])
                 )
