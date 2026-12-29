@@ -1,13 +1,7 @@
 import { CheckCircle2, AlertTriangle, XCircle, Clock } from "lucide-react";
 import { useState, useEffect, useRef, type ReactNode } from "react";
-export function Brand() {
-  return (
-    <div className="logo">
-      <img src="/mark.svg" alt="" />
-      <span>Proofline</span>
-    </div>
-  );
-}
+import { Brand } from "./Wordmark";
+export { Brand };
 export function Loading({ message = "Loading invoices", error, retry }: any) {
   return (
     <div className="loading" role={error ? "alert" : "status"}>

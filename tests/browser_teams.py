@@ -49,7 +49,10 @@ with sync_playwright() as pw:
 
     login("maya")
     button("Process invoice").first.click()
-    page.locator(".sample").filter(has_text="07-discrepancy").get_by_text("Run").click()
+    page.get_by_role("button", name="Core sequences", exact=True).click()
+    page.locator(".guideRows > .bar").filter(has_text="07-discrepancy").get_by_role(
+        "button", name="Run", exact=True
+    ).click()
     page.get_by_placeholder("Required justification").fill(
         "Ask vendor to confirm unit price"
     )

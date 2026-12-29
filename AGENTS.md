@@ -94,3 +94,7 @@ Maintain docs for assignment, PRD, architecture, tech stack, schema, business ru
 Use Pytest, Hypothesis, real PostgreSQL integration tests, Playwright and Ruff. Test 1.99%, 2% and 2.01%, malformed outputs, missing data, conflicting IDs, cache invalidation, retries, crashes, sensitive log redaction and role boundaries. CI runs deterministic checks and builds using GitHub Actions. Keep paid evaluation separate.
 
 Compare generative baseline, Jev hybrid and optimised cascade on the same held-out labelled invoices with identical mandatory rules. Report numerator and denominator for false approvals, field and PO accuracy, review rate, cost per invoice, model calls avoided, p95 latency, cold and warm caches. Separate observed results from projected labour savings. Never invent metrics. Summarise each milestone with changes, commands run, results, remaining blockers and the next concrete task.
+
+## Reviewer interface
+
+Keep the text-only Proofline wordmark and all workflow stages visible, including unused steps. Preserve source references, reviewer permissions and the distinction between previewing and saving R16. Keep benchmark results separate from workspace metrics.

@@ -117,8 +117,18 @@ export function RunPanel({ job, picked, events, inspect }: any) {
                   </button>
                 )}
               </div>
-              <p title={job.reason}>
-                {live ? events.at(-1)?.label : job.reason}
+              <p>
+                {live
+                  ? events.at(-1)?.label
+                  : job.status === "REVIEW"
+                    ? [
+                        ...new Set<string>(
+                          job.checks
+                            ?.filter((x: any) => !x.ok)
+                            .map((x: any) => x.label),
+                        ),
+                      ].join(" · ") || job.reason
+                    : job.reason}
               </p>
             </>
           ) : (

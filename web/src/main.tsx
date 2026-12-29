@@ -8,7 +8,6 @@ import {
 import {
   FileUp,
   Inbox,
-  PanelLeft,
   Landmark,
   SlidersHorizontal,
   Activity,
@@ -42,7 +41,6 @@ import {
   ChevronsUpDown,
   X,
   ChevronDown,
-  ChevronRight,
   RefreshCw,
   CircleHelp,
 } from "lucide-react";
@@ -72,12 +70,12 @@ const nav = [
 const q = new QueryClient();
 const descriptions = [
   "Invoice activity and exceptions across your workspace.",
-  "Upload PDFs or run a synthetic invoice through the same checks.",
+  "Submit invoices for matching and validation.",
   "Find a document and inspect the evidence behind its decision.",
   "Resolve exceptions in deadline and priority order.",
   "Verify supplier records and available purchase order balances.",
-  "Explore the controls behind each invoice decision.",
-  "Track reader choices, exceptions and measured usage.",
+  "Configure price tolerance and inspect validation results.",
+  "See which invoices needed AI and which still need a reviewer.",
   "Compare price policies without changing any invoice or balance.",
   "Invoice outcomes, estimated ROI and hybrid benchmark results.",
 ];
@@ -218,8 +216,6 @@ function AppFrame({
   review,
   drawer,
   setDrawer,
-  mini,
-  fold,
   info,
   setInfo,
   children,
@@ -254,7 +250,7 @@ function AppFrame({
   }, []);
   return (
     <div
-      className={"frame" + (mini ? " compact" : "") + (drawer ? " drawer" : "")}
+      className={"frame" + (drawer ? " drawer" : "")}
       onKeyDown={(e) => {
         if (e.key === "Escape") {
           const d = (e.target as HTMLElement).closest("details");
@@ -276,6 +272,53 @@ function AppFrame({
           onClick={() => setDrawer(false)}
         />
       )}
+      <header inert={drawer || undefined}>
+        <button
+          ref={mobile}
+          className="mobile link"
+          aria-label="Show navigation"
+          aria-expanded={drawer}
+          aria-controls="rail"
+          onClick={() => setDrawer(true)}
+        >
+          <Menu />
+        </button>
+        <Brand />
+        <span className="deskLabel">Accounts payable</span>
+        <div className="right">
+          <span className="env">{staff ? "Team sandbox" : "Sandbox"}</span>
+          <Monitor demo={!staff} role={member.role} />
+        </div>
+        <div className="rail-end">
+          <button
+            className="link"
+            aria-label="Workspace guide"
+            onClick={() => setInfo(true)}
+          >
+            <CircleHelp />
+            <span>Workspace guide</span>
+          </button>
+          <div className="profile">
+            <div className="avatar">
+              {staff ? member.user.slice(0, 2).toUpperCase() : "AP"}
+            </div>
+            <div>
+              <b>{staff ? member.org + " / " + member.user : "AP workspace"}</b>
+              <small>{staff ? member.role : "Finance"}</small>
+            </div>
+          </div>
+          {staff && (
+            <button
+              className="link"
+              aria-label="Switch user"
+              onClick={() => switchUser()}
+            >
+              <ChevronsUpDown />
+              <span>Switch user</span>
+            </button>
+          )}
+        </div>
+      </header>
       <aside
         id="rail"
         ref={pane}
@@ -319,7 +362,7 @@ function AppFrame({
                 )}
                 <button
                   aria-label={name}
-                  title={name}
+
                   aria-current={page === i ? "page" : undefined}
                   onClick={() => open(i)}
                 >
@@ -331,70 +374,8 @@ function AppFrame({
             );
           })}
         </nav>
-        <div className="rail-end">
-          <button
-            className="link"
-            title="Workspace guide"
-            onClick={() => setInfo(true)}
-          >
-            <CircleHelp />
-            <span>Workspace guide</span>
-          </button>
-          <div className="profile">
-            <div className="avatar">
-              {staff ? member.user.slice(0, 2).toUpperCase() : "AP"}
-            </div>
-            <div>
-              <b>{staff ? member.org + " / " + member.user : "AP workspace"}</b>
-              <small>{staff ? member.role : "Local demonstration"}</small>
-            </div>
-          </div>
-          {staff && (
-            <button
-              className="link"
-              title="Switch user"
-              onClick={() => switchUser()}
-            >
-              <ChevronsUpDown />
-              <span>Switch user</span>
-            </button>
-          )}
-        </div>
       </aside>
       <main inert={drawer || undefined}>
-        <header>
-          <button
-            className="link desktop"
-            title={mini ? "Expand sidebar" : "Collapse sidebar"}
-            aria-expanded={!mini}
-            aria-controls="rail"
-            onClick={() => fold(!mini)}
-          >
-            <PanelLeft size={17} />
-          </button>
-          <button
-            ref={mobile}
-            className="mobile link"
-            aria-label="Show navigation"
-            aria-expanded={drawer}
-            aria-controls="rail"
-            onClick={() => setDrawer(true)}
-          >
-            <Menu />
-          </button>
-          <span className="crumb">
-            Accounts payable
-            <ChevronRight />
-            {nav[page]}
-          </span>
-          <div className="right">
-            <span className="env">
-              <FlaskConical />
-              {staff ? "Team sandbox" : "Demo workspace"}
-            </span>
-            <Monitor demo={!staff} role={member.role} />
-          </div>
-        </header>
         <article id="content" tabIndex={-1} key={page + id}>
           <div className="top">
             <div>
@@ -473,7 +454,6 @@ function App() {
     return () => window.removeEventListener("proofline:manager", ask);
   }, []);
   const [drawer, setDrawer] = state(false),
-    [mini, fold] = state(false),
     [info, setInfo] = state(false),
     [toast, setToast] = state(""),
     [busy, submitting] = state(false),
@@ -580,9 +560,7 @@ function App() {
     review = d.operations.order.map((s: string) => byId.get(s)).filter(Boolean);
   const shared = { d, open, review, jobs, manage, staff, run };
   return (
-    <AppFrame
-      {...{ ...shared, page, id, drawer, setDrawer, mini, fold, info, setInfo }}
-    >
+    <AppFrame {...{ ...shared, page, id, drawer, setDrawer, info, setInfo }}>
       {manager && (
         <Confirm
           close={() => requestManager(false)}

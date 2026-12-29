@@ -1,0 +1,547 @@
+:root {
+  font-size: 14px;
+  --dim: #b0bcd1;
+}
+small,
+.row small {
+  font-size: 13px;
+  line-height: 1.55;
+}
+.frame {
+  display: block;
+}
+.frame header {
+  height: 64px;
+  background: #101520;
+}
+.logo {
+  position: relative;
+  width: 146px;
+  height: 40px;
+  flex: none;
+  color: var(--fg);
+}
+.logo canvas {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+.logo canvas.drawn {
+  opacity: 1;
+}
+.logo canvas.drawn + span {
+  opacity: 0;
+}
+.pitch .logo {
+  width: 210px;
+  height: 56px;
+}
+.deskLabel {
+  padding-left: 18px;
+  border-left: 1px solid var(--line);
+  font-weight: 500;
+}
+header .rail-end {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  gap: 10px;
+}
+header .profile {
+  margin: 0;
+  padding: 0 0 0 20px;
+  border: 0;
+  border-left: 1px solid var(--line);
+  font-size: 13px;
+}
+header .rail-end .link {
+  width: auto;
+  padding: 6px;
+}
+header .rail-end .link span {
+  display: none;
+}
+@media (min-width: 761px) {
+  #rail {
+    height: auto;
+    position: static;
+    padding: 0 var(--space);
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    overflow: visible;
+  }
+  #rail .brand-row,
+  #rail .cap {
+    display: none;
+  }
+  #rail nav {
+    display: flex;
+    gap: 3px;
+    justify-content: space-between;
+    max-width: 1550px;
+    margin: auto;
+  }
+  #rail nav button {
+    width: auto;
+    gap: 7px;
+    margin: 0;
+    padding: 14px 7px;
+    font-size: 13px;
+    border-radius: 0;
+    border: 0;
+  }
+  #rail nav button[aria-current="page"] {
+    box-shadow: inset 0 -2px #669eff;
+    background: linear-gradient(transparent, #1a2b49);
+    color: #b3d0ff;
+  }
+}
+@media (min-width: 761px) and (max-width: 1270px) {
+  #rail nav svg {
+    display: none;
+  }
+}
+@media (min-width: 761px) and (max-width: 1050px) {
+  #rail nav {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+  }
+  #rail nav button {
+    padding: 8px;
+  }
+}
+select,
+select option {
+  color-scheme: dark;
+  background-color: var(--raised);
+  color: var(--fg);
+}
+@supports (appearance: base-select) {
+  select,
+  select::picker(select) {
+    appearance: base-select;
+  }
+  select {
+    background-image: none;
+    align-items: center;
+    gap: 8px;
+    padding-right: 12px;
+  }
+  select::picker(select) {
+    background: #192131;
+    color: var(--fg);
+    border: 1px solid #394760;
+    border-radius: 12px;
+    box-shadow: 0 12px 40px #030813a6;
+    padding: 5px;
+    max-height: min(45vh, 360px);
+  }
+  select option {
+    background: transparent;
+    padding: 9px 12px;
+    border-radius: 7px;
+    font-size: 14px;
+  }
+  select option:checked,
+  select option:hover,
+  select option:focus {
+    background: #26406c;
+    color: #fff;
+  }
+}
+[data-tip] {
+  position: relative;
+}
+[data-tip]:is(:hover, :focus-visible)::after {
+  content: attr(data-tip);
+  position: absolute;
+  z-index: 2;
+  top: 25%;
+  left: 0;
+  background: #25334c;
+  color: white;
+  padding: 8px 12px;
+  border-radius: 8px;
+  width: max-content;
+  font-size: 12px;
+}
+[data-tip]:nth-child(n + 4)::after {
+  left: auto;
+  right: 0;
+}
+.whyReview,
+.policyGrid,
+.checksGrid,
+.reviewColumns,
+.priceGrid,
+.impactStrip {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 16px 0;
+}
+.whyReview,
+.policyGrid {
+  grid-template-columns: repeat(auto-fit, minmax(min(290px, 100%), 1fr));
+}
+.whyReview h3,
+.policyGrid > small {
+  grid-column: 1/-1;
+  margin: 0;
+}
+.whyReview > div,
+.priceExample,
+.policyGrid .clause,
+.letter {
+  padding: 16px 18px;
+  background: #101623;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  margin: 0;
+  line-height: 1.65;
+}
+.whyReview b,
+.attention b {
+  display: block;
+  color: var(--amber);
+  margin-bottom: 4px;
+}
+.whyReview span,
+.stageBody p,
+.letter {
+  color: #d1daeb;
+}
+.workflow .trace-map {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+.processLane {
+  display: grid;
+  grid-template-columns: 126px 1fr;
+  align-items: center;
+  gap: 12px;
+}
+.laneTitle {
+  font-weight: 600;
+}
+.laneTitle small {
+  display: block;
+  font-variant-numeric: tabular-nums;
+  color: var(--blue);
+}
+.laneSteps {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.laneSteps button.node {
+  display: grid;
+  grid-template-columns: 19px 1fr;
+  align-content: center;
+  justify-items: start;
+  text-align: left;
+  gap: 5px 10px;
+  padding: 12px;
+  min-height: 78px;
+  grid-column: auto;
+  font-size: 14px;
+}
+.laneSteps .node svg {
+  grid-row: span 2;
+  width: 18px;
+}
+.workflow .laneSteps .node:not(:first-child)::before {
+  display: block;
+  content: "";
+  position: absolute;
+  right: 100%;
+  width: 14px;
+  height: 2px;
+  background: #455876;
+  top: 50%;
+}
+.workflow .node-detail .stageBody {
+  width: 100%;
+  min-width: 0;
+}
+.workflow .node-detail .stageBody .bar {
+  display: flex;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.stageBody h3 {
+  font-size: 18px;
+  margin: 0;
+}
+.workflow .node-detail .stageFacts {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 14px;
+  margin: 14px 0;
+  padding: 14px 18px;
+  background: #101622;
+  border: 0;
+  border-radius: 8px;
+}
+.workflow .stageFacts div {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  overflow-wrap: anywhere;
+}
+.stageFacts strong {
+  display: block;
+  font-weight: 550;
+}
+.workflow .node-detail .stageBody .stageCheck {
+  display: grid;
+  grid-template-columns: minmax(150px, 1fr) 130px 3fr;
+  gap: 12px;
+  align-items: baseline;
+  padding: 12px 0;
+  margin: 0;
+}
+.stageCheck.FAIL span {
+  color: var(--red);
+}
+.stageCheck.PASS span {
+  color: var(--green);
+}
+#verify {
+  display: grid;
+  grid-template-columns: 1.05fr 1fr;
+  align-items: start;
+  gap: 18px;
+}
+.documentPane {
+  position: sticky;
+  top: 10px;
+}
+.documentPane .viewer {
+  max-height: 69vh;
+  overflow: auto;
+}
+.structured .fact {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  white-space: normal;
+  text-align: left;
+  font-size: 14px;
+  padding: 10px;
+}
+.structured .fact span:last-child {
+  text-align: right;
+}
+.structured .fact small {
+  font-size: 12px;
+  font-weight: 450;
+}
+.checksGrid {
+  gap: 0 28px;
+}
+.checksGrid .row {
+  align-items: start;
+  padding: 15px 4px;
+  margin: 0;
+}
+#review details,
+.reviewColumns > div {
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+#review label {
+  font-size: 14px;
+  font-weight: 550;
+}
+#review textarea {
+  min-height: 135px;
+}
+#review .corrections {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.letter {
+  white-space: pre-line;
+}
+.reviewActions,
+.seg {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 14px 0;
+}
+.reviewActions button {
+  width: auto;
+  padding: 12px 20px;
+}
+.seg [aria-pressed="true"] {
+  background: #203859;
+  color: #c2daff;
+  border-color: #699dff;
+}
+.priceGrid {
+  align-items: center;
+  gap: 30px;
+}
+.priceCard input[type="range"] {
+  padding: 0;
+  accent-color: #669eff;
+  width: 100%;
+}
+.priceExample strong,
+.priceGrid .bar strong {
+  color: var(--blue);
+}
+.impactStrip {
+  grid-template-columns: repeat(3, 1fr) auto;
+  align-items: center;
+}
+.impactStrip strong {
+  display: block;
+  font-size: 26px;
+}
+.impactStrip strong small {
+  display: inline;
+  font-weight: 450;
+}
+@media (max-width: 1080px) {
+  .processLane {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  .laneTitle small {
+    display: inline;
+    margin-right: 8px;
+  }
+  .impactStrip {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 900px) {
+  .laneSteps {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .workflow .laneSteps .node::before {
+    display: none !important;
+  }
+  .workflow .node-detail .stageBody .stageCheck,
+  .workflow .node-detail .stageFacts,
+  #verify,
+  .checksGrid,
+  .priceGrid,
+  .reviewColumns {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .documentPane {
+    position: static;
+  }
+}
+@media (max-width: 760px) {
+  .deskLabel,
+  header .profile div:last-child {
+    display: none;
+  }
+  .frame header {
+    gap: 4px;
+    padding: 0 10px;
+  }
+  header .logo {
+    width: 110px;
+    height: 30px;
+  }
+  header .rail-end,
+  header .right {
+    gap: 3px;
+  }
+  header .profile {
+    padding: 0;
+    border: 0;
+  }
+  #review .corrections,
+  .impactStrip {
+    grid-template-columns: 1fr;
+  }
+  .laneSteps button.node {
+    display: flex;
+    align-items: flex-start;
+    flex-direction: column;
+    padding: 9px;
+    font-size: 13px;
+    gap: 4px;
+  }
+  .laneSteps button.node svg,
+  .node-detail > svg {
+    display: none;
+  }
+}
+@media (max-width: 520px) {
+  header .profile {
+    display: none;
+  }
+  .reviewActions button {
+    width: 100%;
+  }
+}
+
+.policyGrid > .clause:only-of-type,
+.whyReview > div:only-of-type {
+  grid-column: 1/-1;
+}
+.policyGrid .clause b small {
+  display: inline;
+  margin-left: 6px;
+}
+.reviewColumns > div {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.reviewColumns label {
+  display: grid;
+  gap: 7px;
+}
+.ruleset summary {
+  font-size: 14px;
+  padding: 4px;
+  line-height: 1.7;
+}
+.ruleset summary span:last-child {
+  float: right;
+  font-weight: 550;
+}
+.ruleset .FAIL {
+  color: var(--red);
+}
+.ruleset .SKIPPED {
+  color: var(--dim);
+}
+.ruleset .mono {
+  color: var(--blue);
+  margin-right: 8px;
+}
+.ruleset details[open] {
+  border-color: #48669b;
+}
+.ruleset p {
+  margin: 10px 0;
+}
+#stageInfo {
+  scroll-margin-top: 18px;
+}
+@media (max-width: 600px) {
+  .ruleset summary span:last-child {
+    float: none;
+    display: block;
+  }
+}

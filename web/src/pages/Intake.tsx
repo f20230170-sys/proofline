@@ -95,7 +95,11 @@ export function Intake({
       "Check combined allocations. Submission order alone does not prove concurrency.",
     ],
   ] as const;
-  const more = extra
+  const more = [
+    ...extra,
+    ...scenarios.map(([name, n, hint]) => [n, name, hint] as const),
+  ]
+    .sort((a, b) => a[0] - b[0])
     .map(([n, title, hint]) => ({
       file: d.samples.find((s: string) => parseInt(s) === n),
       title,
@@ -248,10 +252,7 @@ export function Intake({
           <h2>Guided demonstrations</h2>
           <span className="env">Synthetic PDFs</span>
         </div>
-        <p>
-          Each run writes to this workspace’s ledger. Prior decisions and
-          balances affect the result. Use a fresh demo workspace to start again.
-        </p>
+        <p>Each submission uses current balances and updates this workspace.</p>
         <div className="cases">
           {scenarios.map(([name, n, hint, Icon]) => {
             const file = d.samples.find((s: string) => parseInt(s) === n);
@@ -280,11 +281,7 @@ export function Intake({
             {d.samples.length + d.guides.length} synthetic documents
           </span>
         </div>
-        <p>
-          Start with a fresh demo ledger. Try Reader for unfamiliar fields,
-          Order search for missing references and Policy for cited exceptions.
-          Actual routes depend on enabled providers and current balances.
-        </p>
+        <p>Select a group to preview files and inspect previous submissions.</p>
         <div className="guidePicker">
           {[
             "Reader",
@@ -341,39 +338,7 @@ export function Intake({
             </button>
           )}
         </div>
-        <details>
-          <summary>Presenter guide · follow the evidence</summary>
-          <ol>
-            <li>
-              Run 01, then 06 and 11. Compare duplicate protection with an
-              exhausted order in Procurement.
-            </li>
-            <li>
-              Compare 17 and 21 for text and OCR. Check actual reader calls in
-              AI performance.
-            </li>
-            <li>
-              Compare 25, 27 and 28. Inspect the order shortlist, model advice
-              and the final financial checks.
-            </li>
-            <li>
-              Open 30 to trace a policy citation. Use Policy simulator to
-              explore tolerance changes without posting.
-            </li>
-            <li>
-              Inspect 07 in Review queue. If rejected, submit 08 and compare the
-              balance and audit trail.
-            </li>
-            <li>
-              Open worker health to inspect local receipts when available.
-              Sample runs do not test mailbox delivery.
-            </li>
-            <li>
-              Finish with Metrics. Keep illustrative labour assumptions separate
-              from measured decisions.
-            </li>
-          </ol>
-        </details>
+
         <div className="guideRows">
           {guides.map((x) => {
             const job = latest(x.file);
@@ -431,33 +396,6 @@ export function Intake({
               </div>
             );
           })}
-        </div>
-      </section>
-      <section>
-        <h3>Test documents</h3>
-        <p>
-          Samples use the same live ledger as uploads. Run 01 before 06 and 11.
-          Reject 07 before processing 08.
-        </p>
-        <div className="grid">
-          {d.samples.map((n: string) => (
-            <div key={n} className="card sample">
-              <a
-                href={"/samples/" + n}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {n}
-              </a>
-              <button
-                className="outline"
-                disabled={disabled}
-                onClick={() => sample(n)}
-              >
-                Run <ArrowRight />
-              </button>
-            </div>
-          ))}
         </div>
       </section>
     </>

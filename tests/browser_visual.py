@@ -105,6 +105,16 @@ with serve(), sync_playwright() as pw:
             if i == 0:
                 p.locator(".verdict .pill").wait_for()
             shot(i)
+            if i == 5:
+                p.get_by_role("button", name="5%", exact=True).click()
+                p.get_by_role("button", name="Preview impact").click()
+                expect(p.locator(".priceCard h3")).to_contain_text(
+                    "decisions would change"
+                )
+                p.get_by_role("button", name="Reset", exact=True).first.click()
+                expect(p.locator(".priceCard h3")).to_have_count(0)
+                p.locator(".seg button").filter(has_text="Failed").click()
+                expect(p.locator(".ruleList .PASS")).to_have_count(0)
             if i == 1:
                 lab = p.get_by_role("region", name="Workflow lab")
                 expect(lab.locator(".guideRows a")).to_have_count(6)
@@ -122,7 +132,7 @@ with serve(), sync_playwright() as pw:
                 shot("scenario")
                 cost.fill("2000")
                 expect(p.locator("[data-roi]")).to_have_text("-47.0%")
-            if i == 6:
+            if i == 8:
                 bench = p.get_by_role("region", name="Architecture comparison")
                 expect(bench.locator(".arm")).to_have_count(4)
                 bench.get_by_label("Benchmark measure").select_option("tokens")
@@ -141,9 +151,6 @@ with serve(), sync_playwright() as pw:
                 bench.locator("summary").first.click()
                 p.evaluate("window.scrollTo(0,0)")
             if w == 1440 and i == 0:
-                p.get_by_title("Collapse sidebar").click()
-                shot("compact")
-                p.get_by_title("Expand sidebar").click()
                 p.get_by_label("Choose workflow").select_option(index=15)
                 expect(p.locator(".verdict .pill")).to_have_text("approved")
                 shot("approved")
@@ -161,7 +168,12 @@ with serve(), sync_playwright() as pw:
                 p.get_by_role("button", name="Inspect", exact=True).click()
                 p.locator(".node").first.wait_for()
                 shot("inspect")
-                p.get_by_role("button", name="Architecture", exact=True).click()
+                expect(p.locator(".workflow .node")).to_have_count(17)
+                p.locator(".workflow .node").filter(has_text="Extraction").click()
+                expect(p.locator("#stageInfo h3")).to_have_text("Extraction")
+                p.locator(".workflow").evaluate("e=>e.scrollIntoView()")
+                p.wait_for_timeout(350)
+                p.screenshot(path=out / f"{w}-workflow.png")
                 p.get_by_role("button", name="Replay events").click()
                 expect(p.get_by_text("Recorded replay", exact=False)).to_be_visible()
                 shot("replay")

@@ -32,7 +32,7 @@ with sync_playwright() as pw:
     page.get_by_text("Extraction evidence", exact=True).click()
     page.get_by_text("Local reader · Source checks complete", exact=True).wait_for()
     page.wait_for_timeout(900)
-    page.get_by_text("Total: 354000.00", exact=False).first.click()
+    page.locator('.structured .fact[aria-label^="Total "]').click()
     page.wait_for_timeout(1050)
     page.screenshot(path="/tmp/detail.png")
     page.get_by_text("Overview", exact=True).first.click()
@@ -56,17 +56,26 @@ with sync_playwright() as pw:
     page.get_by_text("Replay historical decisions").click()
     page.locator("section .pill").first.wait_for()
     page.get_by_role("button", name="Process invoice").first.click()
-    page.locator(".sample").filter(has_text="07-discrepancy").get_by_text("Run").click()
+    page.get_by_role("button", name="Core sequences", exact=True).click()
+    page.locator(".guideRows > .bar").filter(has_text="07-discrepancy").get_by_role(
+        "button", name="Run", exact=True
+    ).click()
     page.get_by_placeholder("Required justification").fill("Issued amount is incorrect")
     page.get_by_role("button", name="Reject", exact=True).click()
     page.get_by_role("button", name="Confirm reject", exact=True).click()
     page.get_by_text("Issued amount is incorrect", exact=True).first.wait_for()
     page.get_by_role("button", name="Process invoice").first.click()
-    page.locator(".sample").filter(has_text="08-correction").get_by_text("Run").click()
+    page.get_by_role("button", name="Core sequences", exact=True).click()
+    page.locator(".guideRows > .bar").filter(has_text="08-correction").get_by_role(
+        "button", name="Run", exact=True
+    ).click()
     page.get_by_text("Prior rejected version linked", exact=True).wait_for()
     page.get_by_text("All checks passed.", exact=False).first.wait_for()
     page.get_by_role("button", name="Process invoice").first.click()
-    page.locator(".sample").filter(has_text="02-ambiguous").get_by_text("Run").click()
+    page.get_by_role("button", name="Core sequences", exact=True).click()
+    page.locator(".guideRows > .bar").filter(has_text="02-ambiguous").get_by_role(
+        "button", name="Run", exact=True
+    ).click()
     page.get_by_placeholder("Required justification").wait_for()
     source = page.get_by_role("region", name="Policy citations")
     expect(source).to_contain_text("AP-01 v1")

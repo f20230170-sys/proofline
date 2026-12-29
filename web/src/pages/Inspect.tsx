@@ -1,3 +1,4 @@
+import { fieldName, clean, issues, draftFor } from "../utils/reviewer";
 import { RunPanel } from "../components/RunPanel";
 import { useState as state, useEffect as effect } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -17,32 +18,6 @@ import { api, base, key, ReviewConflict } from "../services/workspace";
 import { Workflow } from "../components/workflow";
 import { PolicyEvidence } from "../PolicyEvidence";
 import { ValidationResults } from "../ValidationResults";
-const sourceLabels: Record<string, string> = {
-  vendor: "Vendor ID",
-  tax_id: "Vendor tax ID",
-  date: "Invoice date",
-  name: "Vendor name",
-  number: "Invoice number",
-  po: "PO",
-  currency: "Currency",
-  total: "Total",
-  subtotal: "Subtotal",
-  rate: "Tax rate",
-  tax: "Tax",
-  inclusive: "Tax included",
-  sku: "SKU",
-  description: "Description",
-  qty: "Quantity",
-  price: "Unit price",
-  net: "Line net",
-};
-function fieldName(path: string) {
-  const parts = path.split(".");
-  const label = sourceLabels[parts.at(-1)!] || path;
-  return parts[0] === "items"
-    ? "Line " + (Number(parts[1]) + 1) + " · " + label
-    : label;
-}
 const results: Record<string, string> = {
   escalate: "Another reading needed",
   offline: "Local only · review required",
@@ -255,9 +230,7 @@ export function Inspect({ id, run, goBack, member, stage }: any) {
     if (!s) return;
     page(s.page);
     highlight(k);
-    document
-      .querySelector("#page-preview")
-      ?.scrollIntoView({ block: "center" });
+    document.querySelector("#verify")?.scrollIntoView({ block: "start" });
   };
   const sourcePage = ex.pages?.[pg - 1];
   const staff = member.role !== "demo";
@@ -268,6 +241,7 @@ export function Inspect({ id, run, goBack, member, stage }: any) {
     Object.keys(ex.sources || {}).some((k) => /^items\.\d+\.po$/.test(k)) ||
     ex.sources?.po?.raw?.includes(",");
   const severalOrders = new Set((r.alloc || []).map((a: any) => a.po)).size > 1;
+  const findings = issues(r);
   const held = r.checks.some((c: any) => c.blocking && !c.ok);
   return (
     <>
@@ -285,8 +259,18 @@ export function Inspect({ id, run, goBack, member, stage }: any) {
         </div>
         {active(r.status) ? (
           <RunPanel picked={r} job={{ ...r, id }} events={streamData} />
+        ) : r.status === "REVIEW" && findings.length ? (
+          <div className="whyReview">
+            <h3>What needs checking</h3>
+            {findings.map(([label, body]) => (
+              <div key={label}>
+                <b>{label}</b>
+                <span>{body}</span>
+              </div>
+            ))}
+          </div>
         ) : (
-          <p>{r.reason}</p>
+          <p>{clean(r.reason)}</p>
         )}
         {active(r.status) && (
           <small>
@@ -356,14 +340,10 @@ export function Inspect({ id, run, goBack, member, stage }: any) {
 
         <ReviewTiming job={r} />
         <SupplierVolume evidence={r.frequency} />
-        <small>
-          {r.id}　·　{r.source}　·　{r.po || "No PO"}　·　{ex.method}
-        </small>
       </section>
       <Workflow job={r} events={streamData} locate={locate} stage={stage} />
-      <PolicyEvidence key={r.id} job={r} api={api} />
-      <div className="work">
-        <div>
+      <div className="work" id="verify">
+        <div className="documentPane">
           <section>
             <div className="bar">
               <button
@@ -419,6 +399,18 @@ export function Inspect({ id, run, goBack, member, stage }: any) {
               {url ? (
                 <img
                   id="page-preview"
+                  onLoad={({ currentTarget: img }) => {
+                    const box = ex.sources?.[field]?.box;
+                    const frame = img.parentElement;
+                    if (box && frame && ex.sources[field].page === pg) {
+                      frame.scrollTop =
+                        (img.clientHeight * (box[1] + box[3])) / 2 -
+                        frame.clientHeight / 2;
+                      frame.scrollLeft =
+                        (img.clientWidth * (box[0] + box[2])) / 2 -
+                        frame.clientWidth / 2;
+                    }
+                  }}
                   key={field + pg}
                   style={{ width: zoom + "%" }}
                   alt="Invoice source page"
@@ -440,9 +432,6 @@ export function Inspect({ id, run, goBack, member, stage }: any) {
                 {fieldName(field)} · {ex.sources?.[field]?.raw}
               </p>
             )}
-          </section>
-          <section>
-            <h3>Source evidence</h3>
             {sourcePage?.route && (
               <p>
                 {sourcePage.method === "OCR"
@@ -455,37 +444,9 @@ export function Inspect({ id, run, goBack, member, stage }: any) {
               </p>
             )}
             {sourcePage?.warnings?.map((warning: string) => (
-              <p key={warning}>{warning}</p>
-            ))}
-            {Object.entries(ex.evidence || {}).map(([k, [n, line]]: any) => (
-              <button
-                className="fact"
-                aria-pressed={field === k}
-                key={k}
-                onClick={() => {
-                  page(n);
-                  highlight(k);
-                  document
-                    .querySelector("#page-preview")
-                    ?.scrollIntoView({ block: "center" });
-                }}
-              >
-                <span>
-                  {k.startsWith("items.") ? (
-                    <>
-                      Item {Number(k.split(".")[1]) + 1} · {k.split(".")[2]}:{" "}
-                      {ex.sources?.[k]?.raw}
-                    </>
-                  ) : (
-                    line
-                  )}
-                  {ex.sources?.[k]?.value &&
-                    ex.sources[k].raw !== ex.sources[k].value && (
-                      <small> → {ex.sources[k].value}</small>
-                    )}
-                </span>
-                <small>p. {n}</small>
-              </button>
+              <p className="attention" key={warning}>
+                {clean(warning)}
+              </p>
             ))}
             <details>
               <summary>Extracted text</summary>
@@ -497,35 +458,52 @@ export function Inspect({ id, run, goBack, member, stage }: any) {
           <section className="structured">
             <div className="bar">
               <h3>Extracted fields</h3>
-              <small>Compare with original</small>
+              <small>Select a value to locate it on the PDF</small>
             </div>
             {Object.entries(ex.sources || {}).map(([k, v]: any) => (
               <button
                 key={k}
                 className="fact"
+                aria-label={
+                  fieldName(k) +
+                  " " +
+                  (v.value ?? v.raw ?? "") +
+                  " " +
+                  (ex.evidence?.[k]?.[1] || "")
+                }
                 aria-pressed={k === field}
                 onClick={() => locate(k)}
               >
                 <span>
                   {fieldName(k)}
                   <small>
-                    {v.method} · p. {v.page}
-                    {v.confidence != null ? " · OCR " + v.confidence : ""}
+                    {v.method} · Page {v.page}
+                    {v.confidence != null
+                      ? " · Confidence " + v.confidence
+                      : ""}
                   </small>
                 </span>
                 <span>
                   {String(v.value ?? v.raw ?? "—")}
-                  {v.raw !== v.value && <small>Original: {v.raw}</small>}
+                  {v.raw && String(v.raw) !== String(v.value) && (
+                    <small>Original: {v.raw}</small>
+                  )}
                 </span>
               </button>
             ))}
             {!ex.data && <p>No structured values reported yet.</p>}
           </section>
-          <section>
-            <h3>Decision evidence</h3>
-            <ReadingPath route={ex.routing} cached={ex.cached} />
-            <ValidationResults results={r.validation} />
-            {r.checks.map((c: any, k: number) => (
+        </div>
+      </div>
+      <PolicyEvidence key={r.id} job={r} api={api} />
+      <section className="checkPanel">
+        <h2>Decision evidence</h2>
+        <ReadingPath route={ex.routing} cached={ex.cached} />
+        <ValidationResults results={r.validation} />
+        <div className="checksGrid">
+          {[...r.checks]
+            .sort((a, b) => Number(a.ok) - Number(b.ok))
+            .map((c: any, k: number) => (
               <div className={"row " + (c.ok ? "" : "fail")} key={k}>
                 {c.ok ? (
                   <CheckCircle2 size={17} />
@@ -537,7 +515,7 @@ export function Inspect({ id, run, goBack, member, stage }: any) {
                     {c.rule && c.rule + " · "}
                     {c.label}
                   </b>
-                  <small>{c.detail}</small>
+                  <small>{clean(c.detail)}</small>
                   {["posting-v1", "posting-v2", "posting-v3"].includes(
                     c.control_version,
                   ) &&
@@ -559,24 +537,23 @@ export function Inspect({ id, run, goBack, member, stage }: any) {
                 </div>
               </div>
             ))}
-            {r.candidates?.map((c: any) => (
-              <p key={c.po + c.sku}>
-                {c.po} · {c.sku} · {c.description}
-                <small>
-                  Fuzzy {c.score}/100
-                  {c.cosine != null && " · BGE cosine " + c.cosine.toFixed(3)}
-                  {c.exact && " · exact product"}
-                  {" · advisory only"}
-                </small>
-              </p>
-            ))}
-            <details>
-              <summary>Recorded evidence and model usage</summary>
-              <pre>{JSON.stringify(r, null, 2)}</pre>
-            </details>
-          </section>
         </div>
-      </div>
+        {r.candidates?.map((c: any) => (
+          <p key={c.po + c.sku}>
+            {c.po} · {c.sku} · {c.description}
+            <small>
+              Fuzzy {c.score}/100
+              {c.cosine != null && " · BGE cosine " + c.cosine.toFixed(3)}
+              {c.exact && " · exact product"}
+              {" · advisory only"}
+            </small>
+          </p>
+        ))}
+        <details>
+          <summary>Recorded evidence and model usage</summary>
+          <pre>{JSON.stringify(r, null, 2)}</pre>
+        </details>
+      </section>
       {r.status === "FAILED" && (
         <section>
           <h3>Processing failed</h3>
@@ -599,227 +576,266 @@ export function Inspect({ id, run, goBack, member, stage }: any) {
       )}
       {r.status === "REVIEW" && (
         <section id="review">
-          <h3>Review decision</h3>
-          {staff && (
-            <>
+          <div className="bar">
+            <h2>Review decision</h2>
+            <a href="#verify">Compare with PDF</a>
+          </div>
+          <div className="reviewColumns">
+            <div>
+              {staff && (
+                <>
+                  <p>
+                    Submitted by <b>{r.submitted_by}</b>.{" "}
+                    {member.role === "maker" ? (
+                      "Save corrections for a separate reviewer."
+                    ) : (
+                      <>Your gross approval limit: {money(member.limit_inr)}.</>
+                    )}
+                  </p>
+                  {!r.can_sign && member.role !== "maker" && (
+                    <p>
+                      Another reviewer must decide because you submitted or
+                      corrected this invoice.
+                    </p>
+                  )}
+                  {r.can_sign && overLimit && (
+                    <p>
+                      Outside your approval authority. Refer to a manager with a
+                      sufficient INR limit.
+                    </p>
+                  )}
+                  {changed && (
+                    <p>
+                      Save this correction before review. You cannot approve
+                      your own edits.
+                    </p>
+                  )}
+                </>
+              )}
               <p>
-                Submitted by <b>{r.submitted_by}</b>.{" "}
-                {member.role === "maker" ? (
-                  "Save corrections for a separate reviewer."
-                ) : (
-                  <>Your gross approval limit: {money(member.limit_inr)}.</>
-                )}
+                {held
+                  ? "This document needs independent verification. Request clarification or reject it and ask for a replacement. Editing fields cannot clear the hold."
+                  : "Verify the source before confirming. Corrections trigger all checks again."}
               </p>
-              {!r.can_sign && member.role !== "maker" && (
+              <details>
+                <summary>Suggested clarification draft</summary>
+                <p className="letter">{draftFor(r)}</p>
+              </details>
+              {lineOrders ? (
                 <p>
-                  Another reviewer must decide because you submitted or
-                  corrected this invoice.
+                  Check each line against the original PO references. A single
+                  order cannot replace them. No balance changes until every line
+                  passes.
                 </p>
+              ) : (
+                <label>
+                  Confirmed purchase order
+                  <input
+                    placeholder="Confirmed PO (optional)"
+                    value={po}
+                    onChange={(e) => select(e.target.value)}
+                  />
+                </label>
               )}
-              {r.can_sign && overLimit && (
+              <details>
+                <summary>Correct extracted fields</summary>
                 <p>
-                  Outside your approval authority. Refer to a manager with a
-                  sufficient INR limit.
+                  Compare each correction with the PDF. Saving reruns the
+                  checks.
                 </p>
-              )}
-              {changed && (
-                <p>
-                  Save this correction before review. You cannot approve your
-                  own edits.
-                </p>
-              )}
-            </>
-          )}
-          <p>
-            {held
-              ? "This document needs independent verification. Request clarification or reject it and ask for a replacement. Editing fields cannot clear the hold."
-              : "Verify the source before confirming. Corrections trigger all checks again."}
-          </p>
-          <details>
-            <summary>Suggested clarification draft</summary>
-            <p>
-              Dear {ex.data.name || "supplier"}, please clarify the following
-              for invoice {ex.data.number || r.file}. {r.reason}. Please provide
-              supporting documentation so we can complete our checks.
-            </p>
-          </details>
-          {lineOrders ? (
-            <p>
-              Check each line against the original PO references. A single order
-              cannot replace them. No balance changes until every line passes.
-            </p>
-          ) : (
-            <input
-              placeholder="Confirmed PO (optional)"
-              value={po}
-              onChange={(e) => select(e.target.value)}
-            />
-          )}
-          <details>
-            <summary>Correct extracted fields</summary>
-            <p>
-              Compare each correction with the PDF. Saving reruns the checks.
-            </p>
-            {(() => {
-              let draft;
-              try {
-                draft = JSON.parse(edit || JSON.stringify(ex.data));
-              } catch {
-                return (
-                  <p role="alert">Check the advanced fields before saving.</p>
-                );
-              }
-              if (!draft || typeof draft !== "object" || Array.isArray(draft))
-                return <p role="alert">Invoice fields must be an object.</p>;
-              return (
-                <div className="corrections">
-                  {[
-                    "number",
-                    "date",
-                    "vendor",
-                    "name",
-                    "currency",
-                    "total",
-                  ].map((k) => (
-                    <label key={k}>
-                      {fieldName(k)}
-                      <input
-                        value={String(draft[k] ?? "")}
-                        onChange={(e) =>
-                          change(
-                            JSON.stringify(
-                              { ...draft, [k]: e.target.value },
-                              null,
-                              2,
-                            ),
-                          )
-                        }
-                      />
-                      <small>Original · {ex.data?.[k] ?? "—"}</small>
-                    </label>
-                  ))}
-                </div>
-              );
-            })()}
-            <details>
-              <summary>Advanced fields</summary>
-              <textarea
-                aria-label="Extracted fields as JSON"
-                rows={15}
-                value={edit || JSON.stringify(ex.data, null, 2)}
-                onChange={(e) => change(e.target.value)}
-              />
-            </details>
-          </details>
-          <textarea
-            aria-label="Justification for reviewer action"
-            required
-            placeholder="Required justification"
-            value={note}
-            onChange={(e) => set(e.target.value)}
-          />
-          {(staff
-            ? ["correct", "approve", "reject", "clarify"]
-            : ["approve", "reject", "clarify"]
-          ).map((a) => (
-            <button
-              key={a}
-              className={
-                a === "reject" ? "danger" : a === "clarify" ? "outline" : ""
-              }
-              disabled={
-                busy ||
-                !note.trim() ||
-                (a === "approve" && (held || overLimit)) ||
-                (staff &&
-                  (a === "correct"
-                    ? !changed
-                    : changed || (a !== "clarify" && !r.can_sign)))
-              }
-              onClick={() => {
-                const action =
-                  a === "approve"
-                    ? "Recheck for approval"
-                    : a === "correct"
-                      ? "Save correction"
-                      : a === "reject"
-                        ? "Reject invoice"
-                        : "Record clarification";
-                confirm({
-                  title: action + "?",
-                  label: "Confirm " + a,
-                  body: (
-                    <>
-                      <p>
-                        {r.file} · {money(ex.data?.total, ex.data?.currency)}
+                {(() => {
+                  let draft;
+                  try {
+                    draft = JSON.parse(edit || JSON.stringify(ex.data));
+                  } catch {
+                    return (
+                      <p role="alert">
+                        Check the advanced fields before saving.
                       </p>
-                      <p>{note}</p>
-                      {changed &&
-                        (a === "correct" || (!staff && a === "approve")) && (
-                          <details>
-                            <summary>Proposed changes</summary>
-                            <pre>
-                              {po} {edit}
-                            </pre>
-                          </details>
-                        )}
-                      <p>
-                        {a === "approve"
-                          ? "All checks will run again. A successful posting consumes PO capacity."
-                          : a === "reject"
-                            ? "This records a rejection, not a temporary hold."
-                            : "This records your action in the review history."}
-                      </p>
-                    </>
-                  ),
-                  apply: async () => {
-                    saving(true);
-                    try {
-                      await run(async () => {
-                        try {
-                          await api("/reviews/" + id + "/" + a, {
-                            note,
-                            revision: r.review_revision,
-                            ...(!staff || a === "correct"
-                              ? {
-                                  po: po || undefined,
-                                  data: edit ? JSON.parse(edit) : undefined,
-                                }
-                              : {}),
-                          });
-                        } catch (error) {
-                          // Never carry an old decision into a newer revision.
-                          if (error instanceof ReviewConflict) {
-                            await refetch();
-                            select("");
-                            change("");
-                            set("");
-                          }
-                          throw error;
-                        }
-                        await refetch();
-                        select("");
-                        change("");
-                        set("");
-                      });
-                    } finally {
-                      saving(false);
+                    );
+                  }
+                  if (
+                    !draft ||
+                    typeof draft !== "object" ||
+                    Array.isArray(draft)
+                  )
+                    return (
+                      <p role="alert">Invoice fields must be an object.</p>
+                    );
+                  return (
+                    <div className="corrections">
+                      {[
+                        "number",
+                        "date",
+                        "vendor",
+                        "name",
+                        "currency",
+                        "total",
+                      ].map((k) => (
+                        <label key={k}>
+                          {fieldName(k)}
+                          <input
+                            value={String(draft[k] ?? "")}
+                            onChange={(e) =>
+                              change(
+                                JSON.stringify(
+                                  { ...draft, [k]: e.target.value },
+                                  null,
+                                  2,
+                                ),
+                              )
+                            }
+                          />
+                          <small>Original · {ex.data?.[k] ?? "—"}</small>
+                        </label>
+                      ))}
+                    </div>
+                  );
+                })()}
+                <details>
+                  <summary>Advanced fields</summary>
+                  <textarea
+                    aria-label="Extracted fields as JSON"
+                    rows={15}
+                    value={edit || JSON.stringify(ex.data, null, 2)}
+                    onChange={(e) => change(e.target.value)}
+                  />
+                </details>
+              </details>
+            </div>
+            <div>
+              <label>
+                Decision note · required
+                <textarea
+                  rows={4}
+                  aria-label="Justification for reviewer action"
+                  required
+                  placeholder="Required justification"
+                  value={note}
+                  onChange={(e) => set(e.target.value)}
+                />
+              </label>
+              <small>
+                {held
+                  ? "Approval is blocked until independent verification."
+                  : !note.trim()
+                    ? "Add a reason to enable available actions."
+                    : "You will confirm before saving."}
+              </small>
+              <div className="reviewActions">
+                {(staff
+                  ? ["correct", "approve", "reject", "clarify"]
+                  : ["approve", "reject", "clarify"]
+                ).map((a) => (
+                  <button
+                    key={a}
+                    className={
+                      a === "reject"
+                        ? "danger"
+                        : a === "clarify"
+                          ? "outline"
+                          : ""
                     }
-                  },
-                });
-              }}
-            >
-              {a === "correct"
-                ? "Save correction"
-                : a === "approve"
-                  ? staff
-                    ? "Approve after checks"
-                    : "Verify & recheck"
-                  : a === "reject"
-                    ? "Reject"
-                    : "Record clarification request"}
-            </button>
-          ))}
+                    disabled={
+                      busy ||
+                      !note.trim() ||
+                      (a === "approve" && (held || overLimit)) ||
+                      (staff &&
+                        (a === "correct"
+                          ? !changed
+                          : changed || (a !== "clarify" && !r.can_sign)))
+                    }
+                    onClick={() => {
+                      const action =
+                        a === "approve"
+                          ? "Recheck for approval"
+                          : a === "correct"
+                            ? "Save correction"
+                            : a === "reject"
+                              ? "Reject invoice"
+                              : "Record clarification";
+                      confirm({
+                        title: action + "?",
+                        label: "Confirm " + a,
+                        body: (
+                          <>
+                            <p>
+                              {r.file} ·{" "}
+                              {money(ex.data?.total, ex.data?.currency)}
+                            </p>
+                            <p>{note}</p>
+                            {changed &&
+                              (a === "correct" ||
+                                (!staff && a === "approve")) && (
+                                <details>
+                                  <summary>Proposed changes</summary>
+                                  <pre>
+                                    {po} {edit}
+                                  </pre>
+                                </details>
+                              )}
+                            <p>
+                              {a === "approve"
+                                ? "All checks will run again. A successful posting consumes PO capacity."
+                                : a === "reject"
+                                  ? "This records a rejection, not a temporary hold."
+                                  : "This records your action in the review history."}
+                            </p>
+                          </>
+                        ),
+                        apply: async () => {
+                          saving(true);
+                          try {
+                            await run(async () => {
+                              try {
+                                await api("/reviews/" + id + "/" + a, {
+                                  note,
+                                  revision: r.review_revision,
+                                  ...(!staff || a === "correct"
+                                    ? {
+                                        po: po || undefined,
+                                        data: edit
+                                          ? JSON.parse(edit)
+                                          : undefined,
+                                      }
+                                    : {}),
+                                });
+                              } catch (error) {
+                                // Never carry an old decision into a newer revision.
+                                if (error instanceof ReviewConflict) {
+                                  await refetch();
+                                  select("");
+                                  change("");
+                                  set("");
+                                }
+                                throw error;
+                              }
+                              await refetch();
+                              select("");
+                              change("");
+                              set("");
+                            });
+                          } finally {
+                            saving(false);
+                          }
+                        },
+                      });
+                    }}
+                  >
+                    {a === "correct"
+                      ? "Save correction"
+                      : a === "approve"
+                        ? staff
+                          ? "Approve after checks"
+                          : "Verify & recheck"
+                        : a === "reject"
+                          ? "Reject"
+                          : "Record clarification request"}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
         </section>
       )}
     </>

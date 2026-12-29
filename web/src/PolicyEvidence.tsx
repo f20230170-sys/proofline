@@ -27,6 +27,7 @@ type Result = {
 };
 type Call = (path: string, body?: unknown) => Promise<any>;
 
+const sectionLabel = (v: string) => v.replace(/^§\s*/, "Section ");
 function Sources({ result, api }: { result: Result; api: Call }) {
   const [source, setSource] = useState<Record<string, any>>({});
   return (
@@ -58,11 +59,12 @@ function Sources({ result, api }: { result: Result; api: Call }) {
         return (
           <article className="clause" key={id}>
             <b>
-              {q.rule} · {q.finding || q.title}
+              {q.finding || q.title} <small>{q.rule}</small>
             </b>
             <p>{q.passage}</p>
             <small>
-              {q.document} v{q.version} · p. {q.page} · {q.section}
+              {q.document} v{q.version} · Page {q.page} ·{" "}
+              {sectionLabel(q.section)}
               {q.vendor && " · " + q.vendor}
             </small>
             <details
@@ -82,14 +84,17 @@ function Sources({ result, api }: { result: Result; api: Call }) {
                   {q.decision_version}
                 </small>
               )}
-              <small>SHA-256 · {q.digest}</small>
+              <details>
+                <summary>Document fingerprint</summary>
+                <code>{q.digest}</code>
+              </details>
               {typeof full === "string" ? (
                 <p role="status">{full}</p>
               ) : (
                 full?.chunks.map((c: any) => (
                   <p className={c.part === q.part ? "quoted" : ""} key={c.part}>
                     <b>
-                      p. {c.page} · {c.section}
+                      Page {c.page} · {sectionLabel(c.section)}
                     </b>{" "}
                     {c.passage}
                   </p>
@@ -103,10 +108,7 @@ function Sources({ result, api }: { result: Result; api: Call }) {
         <small>No applicable citation for {result.uncovered.join(", ")}.</small>
       )}
       {!!result.citations.length && (
-        <small>
-          Advisory only · {result.backend} · Financial checks use structured
-          rules.
-        </small>
+        <small>Guidance only. Financial checks use the active rules.</small>
       )}
     </>
   );
@@ -129,7 +131,9 @@ export function PolicyEvidence({ job, api }: { job: any; api: Call }) {
   return (
     <div className="sources" aria-label="Policy citations" role="region">
       <h3>Policy citations</h3>
-      <Sources result={result} api={api} />
+      <div className="policyGrid">
+        <Sources result={result} api={api} />
+      </div>
     </div>
   );
 }

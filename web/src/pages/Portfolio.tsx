@@ -235,7 +235,8 @@ function Trend({ jobs }: any) {
         {labels.map(({ day, total, held }) => (
           <div
             key={day}
-            title={day + ": " + total + " received, " + held + " in review"}
+            tabIndex={0}
+            data-tip={day + " · " + total + " received, " + held + " in review"}
           >
             <b>{total}</b>
             <div className="shafts">
@@ -390,18 +391,6 @@ export function Portfolio({ jobs, review, d, sample, open, busy }: any) {
         </section>
         <Trend jobs={jobs} />
       </div>
-      <details>
-        <summary>How these metrics work</summary>
-        <p>
-          Auto-approval = current approvals without a reviewer action divided by
-          approvals, reviews and rejections. Duplicate counts require a recorded
-          failed identity control and a rejection. Time to first decision
-          includes waiting for a worker. The chart groups current statuses by
-          receipt date; it is not a historical backlog. Cost estimates exclude
-          local compute. The summary, decision mix and recent invoices follow
-          the selected period.
-        </p>
-      </details>
     </>
   );
 }

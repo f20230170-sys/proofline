@@ -1,3 +1,4 @@
+import { clean, issues } from "../utils/reviewer";
 import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -9,7 +10,6 @@ import {
   ShieldCheck,
   Clock3,
   ArrowUpRight,
-  ChevronDown,
   FileCheck2,
   Waypoints,
   ClipboardList,
@@ -74,14 +74,6 @@ const readable = (s: string) =>
             : "Pending";
 export const msBetween = (s?: Entry, e?: Entry) =>
   s && e ? duration((e.time - s.time) * 1000) : "—";
-const evidence = (rule: any) =>
-  rule.rule +
-  " · " +
-  rule.title +
-  " — " +
-  human(rule.outcome) +
-  " · " +
-  rule.reason;
 function badge(s: Stage) {
   return <span className={"stage-status " + tone(s.state)}>{s.state}</span>;
 }
@@ -168,8 +160,7 @@ export function buildTrace(r: any, events: Entry[]): Stage[] {
     {
       title: "Intake",
       icon: r.source === "Email" ? Mail : Inbox,
-      purpose:
-        "Record the PDF and its origin. Email is only shown when recorded.",
+      purpose: "Identify the document and how it arrived.",
       input: r.source + " · " + r.file,
       output: first?.label || "Awaiting receipt",
       state: first ? "Recorded" : none,
@@ -214,7 +205,7 @@ export function buildTrace(r: any, events: Entry[]): Stage[] {
       title: "Extraction",
       icon: BrainCircuit,
       purpose:
-        "Route unfamiliar layouts for advisory extraction. Templates and cache hits can avoid a new model call.",
+        "Read invoice fields and compare them with the original document. Check any disputed values before continuing.",
       input: read ? ex.method : "Awaiting reader",
       output: read
         ? Object.keys(ex.sources || {}).length +
@@ -366,7 +357,7 @@ export function buildTrace(r: any, events: Entry[]): Stage[] {
     title: "Decision",
     icon: FileCheck2,
     purpose:
-      "Report only the stored outcome. No model or animation can post an invoice.",
+      "The decision combines source checks, the order balance and the applicable approval policy.",
     input: done
       ? (r.validation || []).length + " control records"
       : "Awaiting checks",
@@ -510,9 +501,33 @@ export function buildTrace(r: any, events: Entry[]): Stage[] {
   return stages;
 }
 
+const lanes: [string, number[]][] = [
+  ["Document", [0, 1, 11, 2]],
+  ["Order search", [3, 4, 12, 13, 14]],
+  ["Validation", [5, 6, 7, 8, 9]],
+  ["Resolution", [10, 15, 16]],
+];
+const stageNames = [
+  "Intake",
+  "PDF & OCR",
+  "Extraction",
+  "Supplier",
+  "PO lookup",
+  "Line matching",
+  "PO checks",
+  "Amounts & tax",
+  "Duplicates",
+  "Risk",
+  "Decision",
+  "Reader selection",
+  "Semantic search",
+  "GLiNER",
+  "Jev",
+  "Human review",
+  "Posting & alerts",
+];
 export function Workflow({ job: r, events, locate, stage }: any) {
-  const [selected, select] = useState<number | null>(stage ?? null),
-    [all, setAll] = useState(false);
+  const [selected, select] = useState<number | null>(stage ?? null);
   const { data: cursor, error } = useQuery({
     queryKey: ["cursor", r.id, r.workflow_seq, r.status, r.review_revision],
     queryFn: () => api("/invoices/" + r.id + "/workflow"),
@@ -562,6 +577,19 @@ export function Workflow({ job: r, events, locate, stage }: any) {
       ? timeline.reduce((k, s, i) => (i < 11 && s.at ? i : k), 0)
       : focus;
   const selectedStage = timeline[effective];
+  const keys: Record<number, string[]> = {
+    1: ["number"],
+    2: [...(r.ex?.routing?.steps?.[0]?.unconfirmed || []), "number"],
+    3: ["vendor", "name"],
+    4: ["po"],
+    5: ["items.0.description"],
+    6: ["items.0.qty"],
+    7: ["total"],
+    8: ["number"],
+    12: ["items.0.description"],
+  };
+  const target = keys[effective]?.find((k) => r.ex?.sources?.[k]?.page);
+
   const current = selectedStage,
     Icon = current.icon;
   return (
@@ -583,17 +611,6 @@ export function Workflow({ job: r, events, locate, stage }: any) {
               {replay == null ? "Replay events" : "Exit replay"}
             </button>
           )}
-          <button
-            className="outline"
-            aria-expanded={all}
-            onClick={() => {
-              setAll(!all);
-              if (all && focus >= 11) select(null);
-            }}
-          >
-            {all ? "Core stages" : "Architecture"}
-            <ChevronDown />
-          </button>
         </div>
       </div>
       <div className="bar" aria-live="polite">
@@ -627,65 +644,130 @@ export function Workflow({ job: r, events, locate, stage }: any) {
         </div>
       )}
       <div className="trace-map">
-        {timeline.slice(0, all ? undefined : 11).map((s, i) => {
-          const Glyph = s.icon;
-          return (
-            <button
-              key={i}
-              aria-pressed={i === effective}
-              data-pending={s.state === "In progress" && replay == null}
-              className={"node " + tone(s.state)}
-              onClick={() => select(i)}
-            >
-              <Glyph />
-              <b>{s.title}</b>
-              {badge(s)}
-            </button>
-          );
-        })}
+        {lanes.map(([title, steps], lane) => (
+          <div className="processLane" key={title}>
+            <div className="laneTitle">
+              <small>0{lane + 1}</small>
+              {title}
+            </div>
+            <div className="laneSteps">
+              {steps.map((i) => {
+                const s = timeline[i],
+                  Glyph = s.icon;
+                return (
+                  <button
+                    type="button"
+                    key={i}
+                    aria-controls="stageInfo"
+                    aria-pressed={i === effective}
+                    data-pending={s.state === "In progress" && replay == null}
+                    className={"node " + tone(s.state)}
+                    onClick={() => {
+                      select(i);
+                      requestAnimationFrame(() => {
+                        const panel = document.getElementById("stageInfo");
+                        if (
+                          panel &&
+                          panel.getBoundingClientRect().top >
+                            window.innerHeight - 220
+                        )
+                          panel.scrollIntoView({ block: "start" });
+                      });
+                    }}
+                  >
+                    <Glyph />
+                    <b>{stageNames[i]}</b>
+                    {badge(s)}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
       </div>
       <div
-        className={"node-detail " + tone(selectedStage.state)}
-        key={focus + selectedStage.state}
+        id="stageInfo"
+        aria-live="polite"
+        className={"node-detail " + tone(current.state)}
+        key={effective + "-" + current.state}
       >
         <Icon />
-        <div>
-          <b>
-            {current.title} · {selectedStage.state}
-          </b>
+        <div className="stageBody">
+          <div className="bar">
+            <h3>{stageNames[effective]}</h3>
+            {badge(current)}
+          </div>
           <p>{current.purpose}</p>
-          <span>Input: {selectedStage.input || "—"}</span>
-          <span>Output: {selectedStage.output}</span>
-          <small>
-            {selectedStage.at
-              ? "Observed at " + time(selectedStage.at.time)
-              : "No separate timestamp"}{" "}
-            ·{" "}
-            {selectedStage.since && selectedStage.at
-              ? "Event interval " +
-                msBetween(selectedStage.since, selectedStage.at)
-              : "Duration not measured separately"}
-          </small>
-          {selectedStage.rules?.map((x) => (
-            <div key={x.rule} className={x.outcome}>
-              {evidence(x)}
+          <div className="stageFacts">
+            <div>
+              <small>Checked</small>
+              <strong>{clean(current.input) || "No input recorded"}</strong>
+            </div>
+            <div>
+              <small>Result</small>
+              <strong>
+                {effective === 10 ? current.state : clean(current.output)}
+              </strong>
+            </div>
+            {current.at && (
+              <div>
+                <small>Recorded at</small>
+                <strong>{time(current.at.time)}</strong>
+              </div>
+            )}
+          </div>
+          {!historical && effective === 10 && r.status === "REVIEW" && (
+            <p>
+              <a href="#review">Resolve the review</a> after checking the
+              flagged evidence.
+            </p>
+          )}
+          {!historical &&
+            [1, 2, 10, 11].includes(effective) &&
+            r.status === "REVIEW" &&
+            issues(r)
+              .filter(
+                ([k]) =>
+                  effective === 10 ||
+                  k === "Check the original" ||
+                  k === "Readings disagree",
+              )
+              .map(([k, v]) => (
+                <p className="attention" key={k}>
+                  <b>{k}</b> {v}
+                </p>
+              ))}
+          {current.rules?.map((x) => (
+            <div key={x.rule} className={"stageCheck " + x.outcome}>
+              <b>{x.title}</b>
+              <span>
+                {x.outcome === "PASS"
+                  ? "Passed"
+                  : x.outcome === "FAIL"
+                    ? "Check required"
+                    : "Skipped"}
+              </span>
+              <small>{clean(x.reason)}</small>
             </div>
           ))}
-          {selectedStage.detail?.map((x, i) => (
-            <small key={i}>{x}</small>
-          ))}
-          {!historical &&
-            [2, 3, 4, 5].includes(focus) &&
-            Object.keys(r.ex?.sources || {}).length > 0 && (
-              <button
-                className="link"
-                onClick={() =>
-                  locate(focus === 3 ? "vendor" : focus > 3 ? "po" : "number")
-                }
-              >
-                Locate source <ArrowUpRight />
-              </button>
-            )}
+          {effective !== 10 && current.detail?.length ? (
+            <details open={![1, 2].includes(effective)}>
+              <summary>Recorded details</summary>
+              {[...new Set(current.detail)].map((x, i) => (
+                <p key={i}>{clean(x)}</p>
+              ))}
+            </details>
+          ) : null}
+          {!historical && target && (
+            <button className="link" onClick={() => locate(target)}>
+              Locate source <ArrowUpRight />
+            </button>
+          )}
+          {current.since && current.at && (
+            <small>
+              Time between events · {msBetween(current.since, current.at)}
+            </small>
+          )}
         </div>
       </div>
       <details>

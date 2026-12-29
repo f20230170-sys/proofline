@@ -320,24 +320,6 @@ export function Comparison() {
           again.
         </p>
       </details>
-      <details>
-        <summary>How to interpret this run</summary>
-        <p>
-          Linux CPU, local Ollama Q4_K_M, sequential runs with a shared model
-          service. First loads affect latency. RSS sums process samples and can
-          count shared pages twice. Both hybrids use BGE and GLiNER. No hosted
-          provider or Jev measurement.
-        </p>
-        <p>
-          Cases M1–M9 test unfamiliar layouts. M10–M15 test recognised layouts.
-          Each case scores nine labelled fields. Direct scores the model
-          proposal, hybrids score the fields retained after source checks. Extra
-          rows or line references are flagged separately. PO links count exact
-          sets, including an expected empty set. Only deterministic controls can
-          approve.
-        </p>
-        <small>Run fingerprint · {snapshot.manifest}</small>
-      </details>
     </section>
   );
 }

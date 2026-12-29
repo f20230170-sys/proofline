@@ -1,5 +1,5 @@
 import { Coverage } from "./Manager";
-import { Comparison } from "../components/Comparison";
+
 import frozen from "../data/offline.json";
 import { useState } from "react";
 import { Gauge, Timer, BrainCircuit, Coins, Cpu, Database } from "lucide-react";
@@ -99,6 +99,19 @@ export function Performance({ jobs, open }: any) {
         ))}
       </select>
     );
+  const decided = rows.filter((j: any) =>
+    ["APPROVED", "REJECTED", "REVIEW"].includes(j.status),
+  );
+  const assisted = decided.filter((j: any) => j.calls.some(reader));
+  const noReader = decided.filter(
+    (j: any) =>
+      !j.calls.some(reader) &&
+      !j.cached &&
+      j.insights.route === "local" &&
+      j.status === "APPROVED" &&
+      !j.insights.reviewed,
+  );
+  const awaiting = assisted.filter((j: any) => j.status === "REVIEW");
   const matches = rows.filter((a: any) => a.insights.match),
     opinions = matches.filter((a: any) =>
       a.calls.some((c: any) => c.task === "po_comparison"),
@@ -127,19 +140,44 @@ export function Performance({ jobs, open }: any) {
           {selector("routes", lane, route, (j) => j.insights.route)}
         </div>
       </div>
+      <section className="impactStrip">
+        <div>
+          <small>Approved locally without review</small>
+          <strong>
+            {noReader.length} <small>of {decided.length} decisions</small>
+          </strong>
+        </div>
+        <div>
+          <small>AI reading attempts by invoice</small>
+          <strong>
+            {assisted.length} <small>of {decided.length} decisions</small>
+          </strong>
+        </div>
+        <div>
+          <small>AI-assisted invoices still in review</small>
+          <strong>
+            {awaiting.length} <small>of {assisted.length} sent to AI</small>
+          </strong>
+        </div>
+        {awaiting.length > 0 && (
+          <button className="outline" onClick={() => open(1, awaiting[0].id)}>
+            Inspect latest exception
+          </button>
+        )}
+      </section>
       <div className="metrics">
         <Metric
-          label="Local routes"
+          label="Local reads"
           value={local}
           icon={Cpu}
           foot={executions.length + " uncached routes"}
         />
         <Metric
-          label="Escalated"
+          label="AI attempts"
           value={second}
           icon={BrainCircuit}
           tone="violet"
-          foot="Reader attempted"
+          foot="Uncached invoices"
         />
         <Metric
           label="Cache hits"
@@ -187,7 +225,7 @@ export function Performance({ jobs, open }: any) {
           subtitle="Invoices with cited policies or contracts. Order retrieval is tracked separately."
         />
       </div>
-      <Comparison />
+
       <div className="pair">
         <Distribution
           rows={executions}
@@ -309,22 +347,6 @@ export function Performance({ jobs, open }: any) {
             reads can run without a generative reader.
           </p>
         )}
-        <details>
-          <summary>Measurement and cost assumptions</summary>
-          <p>
-            Latest extraction record per invoice, not a billing ledger. Prompt +
-            completion or local prompt + generated tokens where supplied. Calls
-            can overlap. A response does not guarantee a usable result. Load
-            time comes from local reader counters; cache is not proof of a warm
-            model.
-          </p>
-          <p>
-            Estimates in USD per million input/output tokens: mini 0.75 / 4.50 ·
-            nano 0.20 / 1.25. Local calls exclude hardware and energy. Unknown
-            tariffs or missing hosted usage are unpriced. No measured field
-            accuracy without labelled truth.
-          </p>
-        </details>
       </section>
       <div className="pair">
         <Distribution

@@ -33,7 +33,7 @@ export function Coverage({ rows, open }: any) {
       (x) => x.calls.some((c: any) => c.model === "GLiNER2.5-Decide"),
     ],
     ["Policy citations", (x) => x.insights.citations > 0],
-    ["With cosine scores", (x) => x.insights.semantic_citations > 0],
+    ["Semantic citations", (x) => x.insights.semantic_citations > 0],
     ["Reviewer actions", (x) => x.insights.reviewed],
   ];
   return (

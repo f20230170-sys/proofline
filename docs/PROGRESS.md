@@ -1,5 +1,9 @@
 # Engineering handoff
 
+## 2026-12-29 · Reviewer workspace
+
+Top navigation, responsive wordmark, all 17 workflow steps, consolidated PDF evidence, readable citations, decision notes, rules preview and AI outcome summaries. Production build, browser.py, browser_teams.py and browser_visual.py passed on local synthetic workspaces. No changes to financial authority. See [operator guide](OPERATOR.md).
+
 ## 2026-12-29 · Metrics and 100-invoice demo
 
 See [the portfolio instructions](WORKFLOW_LAB.md#100-invoice-presentation). Actual Linux SQLite results with optional models off were 58 approved, 32 review and 10 rejected. Cases 15 and 16 ran concurrently. Tested the demo, build and Metrics page at desktop and mobile widths only. Full regression and Mac runs deferred by request. The benchmark stays separate.
