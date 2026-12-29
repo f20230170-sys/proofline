@@ -1,3 +1,4 @@
+import { BusinessCharts, HybridEvidence } from "../components/BusinessCharts";
 import { useState } from "react";
 import {
   Files,
@@ -160,6 +161,12 @@ export function Manager({ jobs, open }: any) {
           foot={times.length + " timed · median"}
         />
       </div>
+      <BusinessCharts rows={rows} />
+      <small>
+        Decision and control rates use {n} decisions. Latency uses{" "}
+        {times.length} timed jobs. Review reasons use {held} open reviews. A
+        single invoice may trigger multiple controls.
+      </small>
       <div className="pair">
         <Coverage rows={rows} open={open} />
         <section className="roi">
@@ -234,6 +241,7 @@ export function Manager({ jobs, open }: any) {
           </small>
         </section>
       </div>
+      <HybridEvidence />
     </>
   );
 }

@@ -293,6 +293,10 @@ export function Intake({
             "Safeguards",
             "Damaged scans",
             "Core sequences",
+            "Routine orders",
+            "Partial deliveries",
+            "Amounts and terms",
+            "Duplicate controls",
           ].map((g) => (
             <button
               key={g}
@@ -304,6 +308,13 @@ export function Intake({
             </button>
           ))}
         </div>
+        {group === "Duplicate controls" && (
+          <p>
+            Run 49–91 first. Exact copies test file hashes. Reissued bills test
+            supplier, invoice number, date and amount across different layouts.
+            Reusing a PO alone is valid up to its remaining balance.
+          </p>
+        )}
         {group === "Damaged scans" && (
           <p>
             Queue the five damaged copies, then run 48 separately. When source
@@ -358,8 +369,8 @@ export function Intake({
               Sample runs do not test mailbox delivery.
             </li>
             <li>
-              Finish with Manager report. Keep illustrative labour assumptions
-              separate from measured decisions.
+              Finish with Metrics. Keep illustrative labour assumptions separate
+              from measured decisions.
             </li>
           </ol>
         </details>

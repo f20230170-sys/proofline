@@ -150,4 +150,7 @@ if [ "$#" -eq 1 ]; then
   echo "Synthetic demo: fresh ledger at $demo_dir/proofline.db; external integrations disabled."
 fi
 if ! command -v tesseract >/dev/null; then echo "Tesseract missing. Install it to enable OCR."; fi
+if [ "${1:-}" = --demo ] && [ "${PROOFLINE_PORTFOLIO:-0}" = 1 ]; then
+  python portfolio_demo.py
+fi
 exec python -m uvicorn app:app --no-access-log --host 127.0.0.1 --port 8000

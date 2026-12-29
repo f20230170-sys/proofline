@@ -150,3 +150,41 @@
   padding: 4px 0;
   color: var(--dim);
 }
+
+.kgrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.kplot > div {
+  margin-top: 14px;
+}
+.kplot .bar {
+  margin: 0 0 6px;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.kplot .rail {
+  height: 7px;
+  background: #28354b;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.kplot .rail > div {
+  height: 100%;
+  border-radius: inherit;
+  transition: width 0.23s ease;
+}
+.hybridStory {
+  background: linear-gradient(110deg, #182943, #141a26);
+}
+@media (max-width: 700px) {
+  .kgrid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kplot .rail > div {
+    transition: none;
+  }
+}

@@ -67,7 +67,7 @@ const nav = [
   "Business rules",
   "AI performance",
   "Policy simulator",
-  "Manager report",
+  "Metrics",
 ];
 const q = new QueryClient();
 const descriptions = [
@@ -79,7 +79,7 @@ const descriptions = [
   "Explore the controls behind each invoice decision.",
   "Track reader choices, exceptions and measured usage.",
   "Compare price policies without changing any invoice or balance.",
-  "Measured invoice outcomes and a separate labour value estimate.",
+  "Invoice outcomes, estimated ROI and hybrid benchmark results.",
 ];
 function Help({ close }: any) {
   const el = React.useRef<HTMLDialogElement>(null);

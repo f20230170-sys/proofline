@@ -211,12 +211,97 @@ add(
 )
 
 
+add(
+    "Routine orders",
+    "soft-focus",
+    "Soft-focus copy",
+    "Compare the readable amounts with the damaged scans. Run 92 after 49.",
+    scanned_copy=True,
+)
+
+# Repeated deliveries share orders, never invoice numbers. Fit the seeded balances.
+for n in range(50, 92):
+    day = f"2026-12-{1 + (n - 50) % 26:02}"
+    if n < 56:
+        vendor, po, sku, item, price = (
+            "V001",
+            "PO-102",
+            "LAT5430",
+            "Latitude 5430 Notebook",
+            50000,
+        )
+    elif n < 62:
+        vendor, po, sku, item, price = "V007", "PO-707", "LAMP", "Task lamp", 1000
+    elif n < 66:
+        vendor, po, sku, item, price = "V004", "PO-404", "INK", "Print cartridge", 2500
+    elif n < 68:
+        vendor, po, sku, item, price = "V002", "PO-202", "DESK", "Standing desk", 10000
+    else:
+        vendor, po, sku, item, price = "V006", "PO-606", "BOX", "Shipping box", 100
+    qty = 1
+    unit = price if n < 68 else [100, 99, 101, 98, 102][n % 5]
+    inclusive = n % 7 == 0
+    lines = [f"{sku} | {item} | {qty} | {unit} | {unit * qty}"]
+    group = (
+        "Routine orders"
+        if n < 62
+        else "Partial deliveries"
+        if n < 76
+        else "Amounts and terms"
+    )
+    add(
+        group,
+        f"{sku.lower()}-delivery",
+        f"{item} · {po}",
+        f"{day} · {qty} unit at ₹{unit:,}. "
+        + (
+            "Reconcile inclusive tax."
+            if inclusive
+            else "Check the remaining balance and payment terms."
+        ),
+        v=vendor,
+        po=po,
+        items=lines,
+        net=unit * qty,
+        inc=inclusive,
+        day=day,
+        variant=n % 3 == 0,
+        terms=["2/10 Net 30", "Net 30", "1.5%/10, Net 30"][n % 3],
+    )
+
+for n, original in enumerate([49, 50, 56, 62, 68, 70, 74, 81, 90], 92):
+    source = list(CASES)[original - 17]
+    if n in {92, 93, 96, 99}:
+        add(
+            "Duplicate controls",
+            "exact-copy",
+            f"Identical file · {original}",
+            f"Approve {original} first. A renamed copy has the same file hash.",
+            copy_of=source,
+        )
+    else:
+        kwargs = CASES[source][1].copy()
+        kwargs.update(no=f"DEMO-{original}", variant=not kwargs["variant"])
+        if n == 100:
+            kwargs["po"] = "PO-202"
+        add(
+            "Duplicate controls",
+            "changed-reference" if n == 100 else "reissued",
+            f"Resubmission · {original}",
+            f"Approve {original} first. Check the same supplier, invoice ID, date and total despite a changed "
+            + ("PO." if n == 100 else "layout."),
+            **kwargs,
+        )
+
+
 @lru_cache(maxsize=len(CASES))
 def render(name):
     opts = CASES[name][1].copy()
+    if "copy_of" in opts:
+        return render(opts["copy_of"])
     if opts.get("scanned_copy"):
         return (root / "scans" / name).read_bytes()
-    no = "DEMO-" + name[:2]
+    no = "DEMO-" + name.partition("-")[0]
     if opts.pop("split", False):
         return split_invoice(no=no, **opts)
     qty = opts.pop("qty", 1)

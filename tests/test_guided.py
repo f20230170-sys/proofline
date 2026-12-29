@@ -8,8 +8,8 @@ import app
 
 def test_teaching_set(store):
     docs = app.overview(True)["guides"]
-    assert len(docs) == 32
-    assert len({app.guided_document(x["file"]).body for x in docs}) == 32
+    assert len(docs) == 84
+    assert len({app.guided_document(x["file"]).body for x in docs}) == 80
     for fn in (app.sample, app.guided_document):
         with pytest.raises(HTTPException) as error:
             fn("../AGENTS.md")
@@ -49,7 +49,7 @@ def test_guide_cache_does_not_grant_payment(store):
 
 
 def test_damaged_scans(store):
-    for d in app.overview(True)["guides"][26:]:
+    for d in app.overview(True)["guides"][26:32]:
         name = d["file"]
         job = app.sample(name)["id"]
         app.process(app.claim())

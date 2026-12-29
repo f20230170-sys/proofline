@@ -1,5 +1,9 @@
 # Engineering handoff
 
+## 2026-12-29 · Metrics and 100-invoice demo
+
+See [the portfolio instructions](WORKFLOW_LAB.md#100-invoice-presentation). Actual Linux SQLite results with optional models off were 58 approved, 32 review and 10 rejected. Cases 15 and 16 ran concurrently. Tested the demo, build and Metrics page at desktop and mobile widths only. Full regression and Mac runs deferred by request. The benchmark stays separate.
+
 ## 2026-12-29 · Damaged scans
 
 Workflow lab includes five fixed degraded PDFs plus a separately submitted clear copy. On Linux with Tesseract, 43–47 each recorded one local NuExtract3 HTTP 200 response and stayed in review. Case 47 had a scored policy citation. On a copy of the ledger with 47 under review, 48 reached local cosine search and GLiNER and was approved against PO-102. Targeted scan test, frontend build and browser preview checks only. See [demo notes](WORKFLOW_LAB.md#damaged-scans).
