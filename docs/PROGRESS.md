@@ -21,6 +21,35 @@ Prefer real end-to-end integrations over additional mocks; continue independent 
 Use the current PR head, not the older commit links. Keep the full ten-part
 delivery order above. Later dated sections are a record, not a new work queue.
 
+## 2026-12-29 — Pre-Phase 6: Mac Tesseract vendor regression
+
+- **Problem.** On the Mac, 09 returned `VO06` at 46.69 at 216 DPI. The correct
+  response to *that evidence* was REVIEW, even after O/0 normalization. Changing
+  the global DPI or cherry-picking the highest score is unsafe: the reported
+  300 DPI read had the wrong letter at 75.51.
+- **Change.** Use a single integer enlargement for bounded low-resolution
+  full-page scans (144 → 288 on 09), with exact linear grayscale interpolation
+  from the native raster. Keep the 216 path for partial images, rotated-in-image
+  transforms, text overlays, dense or oversized sources, and mobile. No second
+  pass, no change to the confidence floors, independent register checks, blur,
+  routing or financial rules. Versioned extraction cache; no data migration.
+- **Evidence.** Linux Tesseract 5.5.0: old `VO06` 57.81 → new `V006` 55.88.
+  Better literal transcription here, **not** a confidence increase. Clean 09
+  approved once with no model calls. Mac low-score replay held with unchanged
+  ledger. Original blur, rotation and source-box regressions passed. A replay
+  is not a native Apple Silicon run; [run these two Mac checks](LOCAL_READING.md#mac-scan-check)
+  before treating portability as confirmed. No production scans or paid calls.
+- **Checks.** `python -m pytest -q` with JUnit: SQLite 473/473, isolated
+  PostgreSQL + vector 473/473. `python tests/check_plan.py` on both: 116/116.
+  `python benchmark.py`: 16/16, zero false approvals in nine negative cases.
+  `python -m evaluation` cold and warm: 14/14 decisions, 131/132 fields,
+  0/8 false approvals per mode. Drop-total control blocked (7/14).
+  [All 56 scored observations unchanged](EVALUATION.md#native-scan-scaling-quay-v10).
+  Ruff, diff checks and web production build passed. Browser and Compose
+  checks not rerun in this patch.
+- **Next.** Confirm the two native Mac checks, then resume Phase 6 reviewer
+  experience and AI dashboard work. Preserve every later milestone.
+
 ## 2026-12-29 — Phase 5.5: one uncertain invoice, one optional reading
 
 - **Delivery and setup.** [Local readers, Mac commands, limits, licensing and measurements](LOCAL_READING.md). Tesseract + deterministic templates remain the default. Opt into PP-OCRv4 mobile in a separate CPU environment. NuExtract3 text and direct raster are alternative proposals, never chained. Both GPT comparison arms retained separately; credentials alone no longer trigger hosted reading. A complete reading with just document warnings goes straight to a person.

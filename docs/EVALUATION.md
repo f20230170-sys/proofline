@@ -166,3 +166,12 @@ mode); dropping the total remained blocked (7/14 decisions). No thresholds,
 labels or reference predictions changed. This is the **offline** arm only.
 See [development probe](LOCAL_READING.md) for the real CPU reader measurements.
 Do not include those fixtures in a fresh held-out model comparison.
+
+### Native scan scaling: quay-v10
+
+Pinned `page_reader.py` alongside the extraction cache version (manifest
+`73aa5181b2e901c8f1678af1c8b19193f863e30739e2b965589a66e9b4ba92f5`).
+Compared before/after worker outputs for local and drop-total, both cache modes:
+all 56 scored observations were identical. Only the manifest changed in the
+reference; no labels, predictions or limits changed. The held-out gate is
+not evidence of Mac OCR reliability. See the [scan check](LOCAL_READING.md#mac-scan-check).

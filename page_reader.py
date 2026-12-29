@@ -122,9 +122,45 @@ def ocr_rows(image, rotation, remaining):
     return rows
 
 
+def tesseract_raster(page):
+    """Use an integer scale for a single low-resolution page scan, not a logo.
+
+    Rendering e.g. 144 dpi at 216 dpi resamples adjacent strokes differently
+    depending on their pixel alignment. Render at native resolution, then use
+    one reproducible 2x interpolation. Keep grayscale for word-level blur tests.
+    """
+    images = page.get_image_info()
+    if len(images) == 1:
+        info = images[0]
+        bounds = fitz.Rect(info["bbox"])
+        width, height = info["width"], info["height"]
+        # The transform and bounds are in unrotated page coordinates. Skip
+        # skewed, cropped or overlaid scans and bound the enlarged raster.
+        if (
+            bounds * page.rotation_matrix == page.rect
+            and info["transform"][1:3] == (0, 0)
+            and 4 * width * height <= 9_000_000
+            and not page.get_text().strip()
+        ):
+            dpi = round(72 * width / bounds.width)
+            if (
+                OCR_DPI <= 2 * dpi <= 300
+                and abs(height - bounds.height * dpi / 72) < 1
+                and abs(width - bounds.width * dpi / 72) < 1
+            ):
+                gray = grayscale(page, dpi)
+                return cv2.resize(
+                    gray, None, fx=2, fy=2, interpolation=cv2.INTER_LINEAR_EXACT
+                )
+    return grayscale(page, OCR_DPI)
+
+
+def grayscale(page, dpi):
+    pix = page.get_pixmap(dpi=dpi, colorspace=fitz.csGRAY, alpha=False)
+    return np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.width)
+
+
 def recognise(page, deadline):
-    pix = page.get_pixmap(dpi=OCR_DPI, colorspace=fitz.csGRAY, alpha=False)
-    image = np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.width)
     attempts = []
     best = []
     best_score = -1
@@ -132,6 +168,7 @@ def recognise(page, deadline):
     engine = readers.ocr_backend()
     if engine not in ("tesseract", "mobile"):
         return [], 0, [], ["Unknown OCR backend; verify against original"]
+    image = grayscale(page, OCR_DPI) if engine == "mobile" else tesseract_raster(page)
     warnings = (
         ["PP-OCR mobile: verify regions against original"] if engine == "mobile" else []
     )

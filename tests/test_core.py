@@ -66,7 +66,11 @@ def test_tax(store):
 def test_scan(store):
     r = process(9)
     assert r["ex"]["pages"][0]["method"] == "OCR"
-    assert r["status"] == "APPROVED"
+    vendor = r["ex"]["sources"]["vendor"]
+    assert vendor["value"] == "V006" and vendor["confidence"] >= 50
+    assert not vendor["soft"] and not r["ex"]["calls"]
+    assert r["status"] == "APPROVED", r["reason"]
+    assert len(r["alloc"]) == 1
 
 
 def test_partial(store):

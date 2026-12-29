@@ -93,6 +93,59 @@ def unchanged(db, before, result):
         assert app.sql(c, "select count(*) from item_allocations").scalar() == 0
 
 
+@pytest.mark.parametrize(
+    ("dpi", "rotation", "coverage", "expected"),
+    [
+        (144, 0, 1, 288),
+        (144, 90, 1, 288),
+        (216, 0, 1, 216),
+        (144, 0, 0.75, 216),
+        (72, 0, 1, 216),
+    ],
+)
+def test_scan_scale(dpi, rotation, coverage, expected):
+    # A partial-page graphic must not determine the resolution of the page.
+    with fitz.open() as doc:
+        page = doc.new_page(width=144, height=216)
+        raster = np.full((3 * dpi, 2 * dpi), 255, dtype=np.uint8)
+        raster[20:40, 20:30] = 0
+        page.insert_image(
+            fitz.Rect(0, 0, coverage * 144, coverage * 216),
+            stream=cv2.imencode(".png", raster)[1].tobytes(),
+        )
+        page.set_rotation(rotation)
+        img = page_reader.tesseract_raster(page)
+        dims = (expected * 3, expected * 2)
+        assert img.shape == (dims[::-1] if rotation else dims)
+        assert img.dtype == np.uint8 and img.min() == 0
+
+
+def test_low_confidence_vendor_scan(store, monkeypatch):
+    # Replay the Mac word observation, not a mocked financial decision.
+    # A plausible O/0 correction and an exact PO must not release this hold.
+    from test_core import raw
+
+    body = raw(9)
+    pages, images = extract.read_pdf(body)
+    for row in pages[0]["_rows"]:
+        if row["line"].startswith("Vendor ID:"):
+            start, end, box, _, _ = row["words"][-1]
+            assert end - start == 4
+            row["line"] = row["line"][:start] + "VO06"
+            row["words"][-1] = (start, end, box, 46.69, False)
+            break
+    else:
+        pytest.fail("missing vendor evidence")
+    monkeypatch.setattr(extract, "read_pdf", lambda _: (pages, images))
+    before = ledger(store)
+    job = send(body)
+    unchanged(store, before, job)
+    src = job["ex"]["sources"]["vendor"]
+    assert (src["raw"], src["value"], src["confidence"]) == ("VO06", "V006", 46.69)
+    assert "Vendor ID" in job["reason"] and "low word confidence" in job["reason"]
+    assert not job["ex"]["calls"]
+
+
 @pytest.mark.parametrize("turn", [90, 180, 270])
 def test_raster_turns(store, turn):
     original = scan(turn)

@@ -59,6 +59,7 @@ def corpus():
                 "disclosure.py",
                 "routing.py",
                 "extract.py",
+                "page_reader.py",
                 "local_readers.py",
                 "mobile_ocr.py",
                 "intelligence.py",
