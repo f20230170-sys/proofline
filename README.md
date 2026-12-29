@@ -4,7 +4,7 @@
 
 **Every decision backed by evidence.** A local accounts payable demonstration for Zamp PS-1. Start with the sample button on Overview. No external API credentials are needed for the included cases. The demo never makes a payment.
 
-![Overview from the running app](docs/overview.png)
+![Overview from the running app](docs/screens/overview.webp)
 
 **Local PO matching and policy search:** [Enable verified BGE + GLiNER, configure pgvector and inspect citations](docs/RETRIEVAL.md). No keys needed. Without checkpoints, matching and policy search still run locally with lexical evidence.
 
