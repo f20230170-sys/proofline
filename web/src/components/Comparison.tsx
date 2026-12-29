@@ -15,6 +15,22 @@ function percent(n: number, d: number) {
   return ((100 * n) / d).toFixed(1) + "%";
 }
 export function Comparison() {
+  const [plot, setPlot] = useState<
+    "correct" | "review" | "tokens" | "p95Ms" | "fields" | "falseApprovals"
+  >("correct");
+  const maximum = Math.max(
+    1,
+    ...snapshot.runs.map((r) =>
+      plot === "fields"
+        ? r.possible
+        : plot === "falseApprovals"
+          ? r.negative
+          : plot === "correct" || plot === "review"
+            ? r.n
+            : r[plot],
+    ),
+  );
+  const hybrid = snapshot.runs.find((r) => r.arm === "optimised");
   const [selected, select] = useState("optimised");
   const [misses, filter] = useState(false);
   const row = snapshot.runs.find((r) => r.arm === selected) ?? snapshot.runs[0];
@@ -56,6 +72,53 @@ export function Comparison() {
             </small>
           </button>
         ))}
+      </div>
+      <div className="chartArea">
+        <div className="bar">
+          <b>Compare measured results</b>
+          <select
+            aria-label="Benchmark measure"
+            value={plot}
+            onChange={(e) => setPlot(e.target.value as typeof plot)}
+          >
+            <option value="correct">Correct decisions</option>
+            <option value="fields">Correct fields</option>
+            <option value="review">Held for review</option>
+            <option value="falseApprovals">False approvals</option>
+            <option value="tokens">Reported tokens</option>
+            <option value="p95Ms">P95 latency</option>
+          </select>
+        </div>
+        {snapshot.runs.map((r) => (
+          <div
+            key={r.arm}
+            className="benchBar"
+            data-active={r.arm === selected}
+          >
+            <span>{names[r.arm]}</span>
+            <progress
+              value={r[plot]}
+              max={maximum}
+              aria-label={names[r.arm] + " " + plot}
+            />
+            <b>
+              {plot === "p95Ms"
+                ? duration(r[plot])
+                : plot === "tokens"
+                  ? r.tokens.toLocaleString("en-IN")
+                  : r[plot] + " / " + maximum}
+            </b>
+          </div>
+        ))}
+        {direct && hybrid && direct.tokens > 0 && (
+          <small>
+            Hybrid Tesseract used{" "}
+            {percent(direct.tokens - hybrid.tokens, direct.tokens)} fewer tokens
+            than always calling NuExtract. P95 latency was{" "}
+            {duration(hybrid.p95Ms)} versus {duration(direct.p95Ms)}. This small
+            synthetic set cannot establish production accuracy.
+          </small>
+        )}
       </div>
       <div className="scroll" tabIndex={0} aria-label="Benchmark metrics">
         <table>

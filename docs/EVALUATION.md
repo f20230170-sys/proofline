@@ -195,3 +195,7 @@ to `be78047a27ecfd0461e3d4ba68d29f499d272f0d25deba068a91764082283a6e`.
 No label, reference prediction or limit changed. Local passed and the fault
 candidate was blocked. The operator table uses the exported ratios from both
 runs. These are offline measurements only.
+
+### Guided sample routes and coverage projection · quay-v13
+
+The application fingerprint changed for sample generation and read-only workflow counts. Compared the parent 0bfbf96 with the new application before moving the reference. All 56 observations matched across 14 cases, cold and warm caches and the local and drop-total workers. Only the manifest changed in the reference. The local candidate passed and the negative control remained blocked. No lab PDFs were added to the gate.

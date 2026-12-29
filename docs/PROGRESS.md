@@ -1,5 +1,12 @@
 # Engineering handoff
 
+## 2026-12-29 · Workflow lab and manager reporting
+
+[Demo route, measurements and screenshots](WORKFLOW_LAB.md). Added 26 on-demand synthetic documents alongside the original 16. New manager view separates operational counts and adjustable assumptions. AI performance now distinguishes scored policy citations from PO retrieval and charts the frozen Marlin comparison. No financial decision logic changed.
+
+Linux verification covered 487 tests on SQLite and 487 on disposable PostgreSQL 16.2 with vector, 116 mapped scenarios, Ruff, TypeScript, production build, browser workflow and nine-page screenshot checks at four widths including ROI sign and zero-cost handling. Local model exercise across 17–42 included five successful NuExtract3 responses, six semantic PO searches with GLiNER and ten invoices with scored policy citations. Mac reproduction, independent blind assessment and external integrations remain separate. Continue the existing package and deployment work.
+
+
 ## 2026-12-29 · Phase 7 local measurements
 
 [Marlin v1 results and reproduction](MARLIN.md) cover 15 synthetic invoices × four isolated architectures with real CPU inference. The first nine layouts were piloted. Six recognised-format cases were added before freezing the final run. Treat the suite as explored. The next independent evaluation needs a new blind set. The Quay reference, application and financial authority remain unchanged.

@@ -24,6 +24,8 @@ import { Inspect } from "./pages/Inspect";
 import { Intake } from "./pages/Intake";
 import { Portfolio } from "./pages/Portfolio";
 import { Rules } from "./pages/Rules";
+import { ChartColumn } from "lucide-react";
+import { Manager } from "./pages/Manager";
 import { Performance } from "./pages/Performance";
 import { Register, QueueSummary } from "./pages/Register";
 import {
@@ -54,6 +56,7 @@ const icons = [
   SlidersHorizontal,
   Activity,
   FlaskConical,
+  ChartColumn,
 ];
 const nav = [
   "Overview",
@@ -64,6 +67,7 @@ const nav = [
   "Business rules",
   "AI performance",
   "Policy simulator",
+  "Manager report",
 ];
 const q = new QueryClient();
 const descriptions = [
@@ -75,6 +79,7 @@ const descriptions = [
   "Explore the controls behind each invoice decision.",
   "Track reader choices, exceptions and measured usage.",
   "Compare price policies without changing any invoice or balance.",
+  "Measured invoice outcomes and a separate labour value estimate.",
 ];
 function Help({ close }: any) {
   const el = React.useRef<HTMLDialogElement>(null);
@@ -299,6 +304,7 @@ function AppFrame({
         </div>
         <nav aria-label="Workspace">
           {nav.map((name, i) => {
+            if (i === 8 && staff && member.role !== "manager") return null;
             const Icon = icons[i];
             return (
               <React.Fragment key={name}>
@@ -628,6 +634,30 @@ function App() {
             busy,
             invoices,
             delivery,
+            queueSet: (names: string[]) =>
+              confirm({
+                title: "Queue " + names.length + " synthetic invoices?",
+                body: (
+                  <p>
+                    These runs use your configured providers and can change
+                    workspace balances. If interrupted, check the list before
+                    retrying.
+                  </p>
+                ),
+                label: "Queue set",
+                apply: async () => {
+                  submitting(true);
+                  try {
+                    await run(async () => {
+                      for (const name of names)
+                        await api("/samples/" + encodeURIComponent(name), {});
+                      setToast(names.length + " samples submitted");
+                    });
+                  } finally {
+                    submitting(false);
+                  }
+                },
+              }),
             sendBatch,
             setDelivery,
           }}
@@ -665,6 +695,7 @@ function App() {
           }}
         />
       )}
+      {page === 8 && manage && <Manager jobs={jobs} open={open} />}
       {page === 6 && <Performance jobs={jobs} open={open} />}
     </AppFrame>
   );

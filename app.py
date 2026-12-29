@@ -29,6 +29,7 @@ from starlette.exceptions import HTTPException as StarletteError
 
 import automation_local
 import diagnostics
+import guided
 import intake
 import operations
 import order_lookup
@@ -1097,7 +1098,15 @@ def overview(insights: bool = False):
                 rows = r.get("validation") or []
                 route = e.get("routing") or {}
                 match = route.get("matching") or {}
+                policy_result = r.get("policy_evidence") or {}
+                citations = policy_result.get("citations", [])
                 items[-1]["insights"] = dict(
+                    policy_backend=policy_result.get("backend"),
+                    citations=len(citations),
+                    semantic_citations=sum(
+                        c.get("cosine") is not None for c in citations
+                    ),
+                    ocr=any(p.get("method") == "OCR" for p in e.get("pages", [])),
                     reviewed=bool(r.get("reviews")),
                     duplicate=any(
                         x["rule"] in {"R07", "R08"} and x["outcome"] == "FAIL"
@@ -1136,14 +1145,24 @@ def overview(insights: bool = False):
             operations=summary,
             pos=lines(c),
             rules=settings(c),
+            guides=guided.catalogue(),
             samples=sorted(p.name for p in root.glob("*.pdf")),
             db=db.dialect.name,
             ai=bool(reader_chain()),
         )
 
 
+@app.get("/guided-documents/{name}")
+def guided_document(name: str):
+    if name not in guided.CASES:
+        raise HTTPException(404)
+    return Response(guided.render(name), media_type="application/pdf")
+
+
 @api.post("/samples/{name}", status_code=202)
 def sample(name: str):
+    if name in guided.CASES:
+        return {"id": submit(guided.render(name), name, source="Sample")}
     if name not in [p.name for p in root.glob("*.pdf")]:
         raise HTTPException(404)
     return {"id": submit((root / name).read_bytes(), name, source="Sample")}

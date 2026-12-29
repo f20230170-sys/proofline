@@ -1,0 +1,152 @@
+.reach .coverageLine,
+.benchBar {
+  display: grid;
+  grid-template-columns: minmax(130px, 1fr) 1.45fr 32px;
+  align-items: center;
+  width: 100%;
+  text-align: left;
+  gap: 12px;
+  padding: 8px 0;
+  background: none;
+  color: var(--fg);
+  font-size: 13px;
+  font-weight: 500;
+  border: none;
+}
+.reach .coverageLine:hover:enabled {
+  color: var(--blue);
+  background: var(--raised);
+}
+.reach .coverageLine:disabled {
+  opacity: 1;
+  color: var(--dim);
+}
+.coverageLine b,
+.benchBar b {
+  text-align: right;
+}
+.reach progress,
+.benchBar progress {
+  width: 100%;
+  height: 8px;
+  --fill: var(--blue);
+}
+.reach .coverageLine:nth-of-type(n + 5) progress {
+  --fill: var(--violet);
+}
+.reach .coverageLine:nth-of-type(n + 7) progress {
+  --fill: var(--green);
+}
+.reach > small {
+  margin-top: 14px;
+}
+.roi .inputs,
+.forecast {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin: 18px 0;
+}
+.inputs input {
+  width: 100%;
+}
+.forecast {
+  grid-template-columns: repeat(3, 1fr);
+  padding: 18px;
+  border-radius: 12px;
+  border: 1px solid #344970;
+  background: linear-gradient(110deg, #1c3050, #182236);
+}
+.forecast b {
+  font-size: clamp(18px, 1.45vw, 24px);
+  letter-spacing: -0.03em;
+}
+.forecast div:last-child b {
+  color: var(--cyan);
+}
+.comparison .chartArea {
+  background: var(--base);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  margin-bottom: 18px;
+  padding: 18px;
+}
+.benchBar {
+  grid-template-columns: minmax(145px, 0.65fr) 2fr minmax(84px, 0.35fr);
+}
+.benchBar[data-active="true"] progress {
+  --fill: var(--green);
+}
+.benchBar[data-active="true"] {
+  color: var(--green);
+}
+.guidePicker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0;
+}
+.guidePicker button[aria-pressed="true"] {
+  background: #203961;
+  color: #bcdaff;
+  border-color: #5489ec;
+}
+.guideRows .bar {
+  border-top: 1px solid var(--line);
+  padding: 14px 0;
+  gap: 12px;
+}
+.guideRows .bar > div:first-child {
+  flex: 1 1 230px;
+}
+.guideRows a {
+  color: var(--blue);
+}
+@media (max-width: 600px) {
+  .forecast,
+  .roi .inputs {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .forecast div {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .benchBar {
+    grid-template-columns: 1fr auto;
+  }
+  .benchBar progress {
+    grid-column: 1/-1;
+    grid-row: 2;
+  }
+  .guideRows .bar {
+    flex-wrap: wrap;
+  }
+}
+
+:is(.benchBar, .reach) progress {
+  appearance: none;
+  border: none;
+  border-radius: 6px;
+  background: #27354e;
+  overflow: hidden;
+}
+:is(.benchBar, .reach) progress::-webkit-progress-bar {
+  background: #27354e;
+}
+:is(.benchBar, .reach) progress::-webkit-progress-value {
+  background: var(--fill);
+  border-radius: 6px;
+}
+:is(.benchBar, .reach) progress::-moz-progress-bar {
+  background: var(--fill);
+  border-radius: 6px;
+}
+.guidePicker ~ details {
+  margin: 14px 0;
+}
+.guidePicker ~ details li {
+  padding: 4px 0;
+  color: var(--dim);
+}

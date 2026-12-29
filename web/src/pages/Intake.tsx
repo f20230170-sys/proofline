@@ -56,6 +56,8 @@ export function Intake({
   delivery,
   setDelivery,
   sendBatch,
+  queueSet,
+  staff,
   sample,
   jobs,
   open,
@@ -64,6 +66,47 @@ export function Intake({
   const [chosen, pick] = useState<File[]>([]),
     [drag, hover] = useState(false),
     [fail, error] = useState("");
+  const [group, pickGroup] = useState("Reader");
+  const extra = [
+    [
+      3,
+      "Implied order",
+      "Check why the exact laptop description supports a unique match.",
+    ],
+    [4, "Itemised bundle", "Trace the kit to its three order lines."],
+    [5, "Opaque bundle", "Inspect missing component evidence."],
+    [
+      8,
+      "Replacement",
+      "Reject 07 with a reason first. Check the revision link.",
+    ],
+    [9, "Scanned page", "Check the OCR source and word confidence."],
+    [
+      10,
+      "Missing field",
+      "Compare missing date evidence with the reader response.",
+    ],
+    [13, "Second partial", "After 12, check remaining quantity and net."],
+    [14, "Third partial", "After 12 and 13, verify the remaining limit."],
+    [15, "Competing claims", "Submit 15 and 16 against the same order."],
+    [
+      16,
+      "Balance lock",
+      "Check combined allocations. Submission order alone does not prove concurrency.",
+    ],
+  ] as const;
+  const more = extra
+    .map(([n, title, hint]) => ({
+      file: d.samples.find((s: string) => parseInt(s) === n),
+      title,
+      hint,
+      group: "Core sequences",
+    }))
+    .filter((x) => x.file);
+  const guides = [...d.guides, ...more].filter((x) => x.group === group);
+  const latest = (file: string) =>
+    jobs.find((j: any) => j.source === "Sample" && j.file === file);
+  const remaining = guides.filter((x) => !latest(x.file)).map((x) => x.file);
   const disabled = delivery?.busy || busy;
   function select(files: FileList | null) {
     const list = Array.from(files || []);
@@ -225,6 +268,125 @@ export function Intake({
                   <Play size={13} /> Run {file?.slice(0, 2) || "unavailable"}
                 </span>
               </button>
+            );
+          })}
+        </div>
+      </section>
+      <section aria-label="Workflow lab">
+        <div className="bar">
+          <h2>Workflow lab</h2>
+          <span className="env">
+            {d.samples.length + d.guides.length} synthetic documents
+          </span>
+        </div>
+        <p>
+          Start with a fresh demo ledger. Try Reader for unfamiliar fields,
+          Order search for missing references and Policy for cited exceptions.
+          Actual routes depend on enabled providers and current balances.
+        </p>
+        <div className="guidePicker">
+          {[
+            "Reader",
+            "Order search",
+            "Policy",
+            "Safeguards",
+            "Core sequences",
+          ].map((g) => (
+            <button
+              key={g}
+              className="outline"
+              aria-pressed={group === g}
+              onClick={() => pickGroup(g)}
+            >
+              {g}
+            </button>
+          ))}
+        </div>
+        <div className="bar">
+          <small>
+            {guides.length - remaining.length} of {guides.length} submitted ·
+            select a filename to preview
+          </small>
+          {!staff && group !== "Core sequences" && (
+            <button
+              className="outline"
+              disabled={disabled || !remaining.length}
+              onClick={() => queueSet(remaining)}
+            >
+              Queue remaining ({remaining.length})
+            </button>
+          )}
+        </div>
+        <details>
+          <summary>Presenter guide · follow the evidence</summary>
+          <ol>
+            <li>
+              Run 01, then 06 and 11. Compare duplicate protection with an
+              exhausted order in Procurement.
+            </li>
+            <li>
+              Compare 17 and 21 for text and OCR. Check actual reader calls in
+              AI performance.
+            </li>
+            <li>
+              Compare 25, 27 and 28. Inspect the order shortlist, model advice
+              and the final financial checks.
+            </li>
+            <li>
+              Open 30 to trace a policy citation. Use Policy simulator to
+              explore tolerance changes without posting.
+            </li>
+            <li>
+              Inspect 07 in Review queue. If rejected, submit 08 and compare the
+              balance and audit trail.
+            </li>
+            <li>
+              Open worker health to inspect local receipts when available.
+              Sample runs do not test mailbox delivery.
+            </li>
+            <li>
+              Finish with Manager report. Keep illustrative labour assumptions
+              separate from measured decisions.
+            </li>
+          </ol>
+        </details>
+        <div className="guideRows">
+          {guides.map((x) => {
+            const job = latest(x.file);
+            return (
+              <div className="bar" key={x.file}>
+                <div>
+                  <b>{x.title}</b> ·{" "}
+                  <a
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    href={
+                      (group === "Core sequences"
+                        ? "/samples/"
+                        : "/guided-documents/") + x.file
+                    }
+                  >
+                    {x.file}
+                  </a>
+                  <small>{x.hint}</small>
+                </div>
+                {job && (
+                  <>
+                    <Status s={job.status} />
+                    <button className="link" onClick={() => open(1, job.id)}>
+                      Evidence
+                    </button>
+                  </>
+                )}
+                <button
+                  className="outline"
+                  disabled={disabled}
+                  onClick={() => sample(x.file)}
+                >
+                  <Play size={14} />
+                  {job ? "Run again" : "Run"}
+                </button>
+              </div>
             );
           })}
         </div>

@@ -1,3 +1,4 @@
+import { Coverage } from "./Manager";
 import { Comparison } from "../components/Comparison";
 import frozen from "../data/offline.json";
 import { useState } from "react";
@@ -171,6 +172,19 @@ export function Performance({ jobs, open }: any) {
           icon={Coins}
           tone="cyan"
           foot={calls.length + " recorded calls"}
+        />
+      </div>
+      <div className="pair">
+        <Coverage rows={rows} open={open} />
+        <Distribution
+          rows={rows.filter((j: any) => j.insights.citations)}
+          title="Policy evidence"
+          group={(j: any) =>
+            j.insights.semantic_citations
+              ? j.insights.policy_backend + " · semantic score"
+              : "Without semantic score"
+          }
+          subtitle="Invoices with cited policies or contracts. Order retrieval is tracked separately."
         />
       </div>
       <Comparison />

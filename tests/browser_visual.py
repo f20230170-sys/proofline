@@ -95,7 +95,7 @@ with serve(), sync_playwright() as pw:
             if overflow > 1:
                 errors.append((key, w, overflow))
 
-        for i in range(8):
+        for i in range(9):
             if w < 760:
                 p.get_by_label("Show navigation").click()
             item = p.locator("nav button").nth(i)
@@ -105,9 +105,28 @@ with serve(), sync_playwright() as pw:
             if i == 0:
                 p.locator(".verdict .pill").wait_for()
             shot(i)
+            if i == 1:
+                lab = p.get_by_role("region", name="Workflow lab")
+                expect(lab.locator(".guideRows a")).to_have_count(6)
+                lab.get_by_role("button", name="Order search").click()
+                expect(lab.get_by_text("25-box-paraphrase.pdf")).to_be_visible()
+                lab.get_by_role("button", name="Queue remaining").click()
+                p.get_by_role("button", name="Cancel").click()
+            if i == 8:
+                expect(p.locator("[data-roi]")).to_have_text("—")
+                cost = p.get_by_label("Total system cost")
+                cost.fill("0")
+                expect(p.locator("[data-roi]")).to_have_text("—")
+                cost.fill("1000")
+                expect(p.locator("[data-roi]")).to_have_text("6.0%")
+                shot("scenario")
+                cost.fill("2000")
+                expect(p.locator("[data-roi]")).to_have_text("-47.0%")
             if i == 6:
                 bench = p.get_by_role("region", name="Architecture comparison")
                 expect(bench.locator(".arm")).to_have_count(4)
+                bench.get_by_label("Benchmark measure").select_option("tokens")
+                expect(bench.locator(".benchBar").last).to_contain_text("8,364")
                 bench.get_by_label("Inspect architecture").select_option("direct")
                 expect(bench.locator("h3")).to_have_text("NuExtract every time")
                 bench.locator(".arm").filter(has_text="Hybrid · Tesseract").click()
@@ -151,5 +170,15 @@ with serve(), sync_playwright() as pw:
                 p.locator(".work").scroll_into_view_if_needed()
                 p.evaluate("document.querySelector('.work').scrollIntoView()")
                 p.screenshot(path=out / f"{w}-evidence.png")
+    p.set_viewport_size({"width": 1440, "height": 920})
+    p.locator("nav button").nth(1).click()
+    lab = p.get_by_role("region", name="Workflow lab")
+    lab.get_by_role("button", name="Order search").click()
+    lab.get_by_role("button", name="Queue remaining").click()
+    p.get_by_role("button", name="Queue set", exact=True).click()
+    expect(lab.get_by_role("button", name="Queue remaining (0)")).to_be_disabled(
+        timeout=15000
+    )
+    expect(lab.get_by_role("button", name="Evidence")).to_have_count(6)
     assert not errors, errors
     browser.close()
