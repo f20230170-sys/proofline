@@ -9,6 +9,7 @@ from test_core import process
 
 import app
 import automation_local
+import demo_access
 import deployment
 import local_readers
 
@@ -119,3 +120,51 @@ def test_credential_alone_cannot_enable_remote_matching(store, monkeypatch):
     monkeypatch.setattr(httpx, "post", lambda *a, **kw: seen.append(True))
     assert process(2)["status"] == "REVIEW"
     assert not seen
+
+
+def test_one_click_only_for_native_lightweight(store, tmp_path, monkeypatch):
+    if store.dialect.name != "sqlite":
+        pytest.skip("Native lightweight uses SQLite")
+    path = tmp_path / "people.json"
+    demo_access.generate(path)
+    monkeypatch.setenv("PROOFLINE_ACCESS_FILE", str(path))
+    monkeypatch.setenv("PROOFLINE_DEPLOYMENT", "lightweight")
+    monkeypatch.setenv("EXTERNAL_WORKER", "0")
+    origin = "http://127.0.0.1:8000"
+    opts = dict(base_url=origin, client=("127.0.0.1", 51001))
+    login = "/api/demo/login"
+    route = "/api/v1/overview"
+    with TestClient(app.app, **opts) as client:
+        assert client.post(login, headers={"origin": origin}).status_code in (404, 405)
+        assert "x-proofline-login" not in client.get(route).headers
+    demo = demo_access.walkthrough()
+    with TestClient(demo, **opts) as client:
+        denied = client.get(route)
+        assert (
+            denied.status_code == 401 and denied.headers["x-proofline-login"] == "demo"
+        )
+        assert (
+            client.post(login, headers={"origin": "https://other.invalid"}).status_code
+            == 403
+        )
+        assert (
+            client.post(
+                login,
+                headers={"host": "other.invalid", "origin": "http://other.invalid"},
+            ).status_code
+            == 403
+        )
+        response = client.post(login, headers={"origin": origin})
+        assert "no-store" in response.headers["cache-control"]
+        token = response.json()["session"]
+        assert token not in path.read_text()
+        headers = {"X-Workspace-Key": token}
+        member = client.get(route, headers=headers).json()["access"]
+        assert (member["org"], member["user"], member["role"]) == (
+            "north",
+            "asha",
+            "manager",
+        )
+        assert client.get(route).status_code == 401
+        with TestClient(demo, base_url=origin, client=("192.0.2.1", 51002)) as remote:
+            assert remote.get(route, headers=headers).status_code == 401

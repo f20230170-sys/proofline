@@ -16,7 +16,7 @@ Stop any other listener on port 8000 first. From a configured checkout, **no Doc
 bash run.sh --lightweight
 ~~~
 
-Open http://127.0.0.1:8000 and use one key from the **local path printed by the launcher**. Use a maker to submit and a different authorised identity to review. A fresh SQLite ledger and identities are created each run. This explicitly disables even inherited model switches. Existing `--demo` (single user), `--teams` (named, optional local readers) and model probes are still available. Use native `--teams` with the [reader](LOCAL_READING.md) and [retrieval](RETRIEVAL.md) settings for Metal-backed Ollama on Apple silicon. This is a useful native option on a 16 GB Mac with limited disk space, not a PostgreSQL deployment.
+Open http://127.0.0.1:8000 and click **Log in**. Anyone on this machine can enter the synthetic north / asha workspace in this mode. Use `--teams` for individual keys and separate submitter and reviewer accounts. A fresh SQLite ledger and identities are created each run. This explicitly disables even inherited model switches. Existing `--demo` (single user), `--teams` (named, optional local readers) and model probes are still available. Use native `--teams` with the [reader](LOCAL_READING.md) and [retrieval](RETRIEVAL.md) settings for Metal-backed Ollama on Apple silicon. This is a useful native option on a 16 GB Mac with limited disk space, not a PostgreSQL deployment.
 
 ## Docker Desktop or Docker Engine with Compose v2
 

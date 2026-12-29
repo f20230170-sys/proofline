@@ -1,7 +1,8 @@
 import { useState as state } from "react";
 import { switchUser, key } from "../services/workspace";
 import { Brand } from "../components/ui";
-export function SignIn() {
+export function SignIn({ demo }: { demo: boolean }) {
+  const [failed, setFailed] = state(false);
   const [code, setCode] = state("");
   const [pending, setPending] = state(false);
   return (
@@ -33,29 +34,45 @@ export function SignIn() {
         </div>
       </div>
       <form
-        onSubmit={(event) => {
+        onSubmit={async (event) => {
           event.preventDefault();
           setPending(true);
-          switchUser(code.trim());
+          if (!demo) return switchUser(code.trim());
+          setFailed(false);
+          try {
+            const res = await fetch("/api/demo/login", { method: "POST" });
+            const session = res.ok && (await res.json()).session;
+            if (!session) throw Error();
+            switchUser(session);
+          } catch {
+            setPending(false);
+            setFailed(true);
+          }
         }}
       >
         <Brand />
         <h1>Open workspace</h1>
-        <p>Your individual key selects your workspace and permissions.</p>
-        <label htmlFor="workspace-key">Workspace key</label>
-        <input
-          id="workspace-key"
-          type="password"
-          autoComplete="off"
-          required
-          value={code}
-          onChange={(event) => setCode(event.target.value)}
-        />
-        {key && (
-          <p role="alert">Key not recognised. Check your individual key.</p>
+        {demo ? (
+          failed && <p role="alert">Unable to log in. Refresh and try again.</p>
+        ) : (
+          <>
+            <p>Your individual key selects your workspace and permissions.</p>
+            <label htmlFor="workspace-key">Workspace key</label>
+            <input
+              id="workspace-key"
+              type="password"
+              autoComplete="off"
+              required
+              value={code}
+              onChange={(event) => setCode(event.target.value)}
+            />
+            {key && (
+              <p role="alert">Key not recognised. Check your individual key.</p>
+            )}
+          </>
         )}
-        <button disabled={!code.trim() || pending}>
-          {pending ? "Signing in…" : "Sign in"}
+        <button disabled={pending || (!demo && !code.trim())}>
+          {pending ? "Signing in…" : demo ? "Log in" : "Sign in"}
         </button>
       </form>
     </main>

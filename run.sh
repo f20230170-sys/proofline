@@ -152,12 +152,17 @@ if [ "$#" -eq 1 ]; then
     unset WORKSPACE_KEY MANAGER_KEY
     export PROOFLINE_ACCESS_FILE="$demo_dir/people.json"
     python demo_access.py "$PROOFLINE_ACCESS_FILE"
-    echo "Individual sign-in: open $PROOFLINE_ACCESS_FILE locally. Do not share its keys."
+    if [ "$1" = "--teams" ]; then
+      echo "Individual sign-in: open $PROOFLINE_ACCESS_FILE locally. Do not share its keys."
+    fi
   fi
   echo "Synthetic demo: fresh ledger at $demo_dir/proofline.db; external integrations disabled."
 fi
 if ! command -v tesseract >/dev/null; then echo "Tesseract missing. Install it to enable OCR."; fi
 if [ "${1:-}" = --demo ] && [ "${PROOFLINE_PORTFOLIO:-0}" = 1 ]; then
   python portfolio_demo.py
+fi
+if [ "${1:-}" = --lightweight ]; then
+  exec python -m uvicorn demo_access:walkthrough --factory --no-proxy-headers --no-access-log --host 127.0.0.1 --port 8000
 fi
 exec python -m uvicorn app:app --no-access-log --host 127.0.0.1 --port 8000

@@ -550,7 +550,7 @@ function App() {
     const group = crypto.getRandomValues(new Uint32Array(4)).join("-");
     void sendBatch(files, group);
   }
-  if (e instanceof SignInRequired) return <SignIn />;
+  if (e instanceof SignInRequired) return <SignIn demo={e.demo} />;
   if (!d) return <Loading error={e?.message} retry={refetch} />;
   const staff = d.access.role !== "demo";
   setWorkspace(staff);

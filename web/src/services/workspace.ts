@@ -1,6 +1,13 @@
 export const base = "/api/v1";
 export const key = sessionStorage.getItem("key") || "";
-export class SignInRequired extends Error {}
+export class SignInRequired extends Error {
+  constructor(
+    message: string,
+    readonly demo: boolean,
+  ) {
+    super(message);
+  }
+}
 export class ReviewConflict extends Error {}
 let namedWorkspace = false;
 export function setWorkspace(staff: boolean) {
@@ -35,7 +42,11 @@ export async function api(
       typeof failure?.detail === "string"
         ? failure.detail
         : "Request failed (" + res.status + ")";
-    if (res.status === 401) throw new SignInRequired(detail);
+    if (res.status === 401)
+      throw new SignInRequired(
+        detail,
+        res.headers.get("X-Proofline-Login") === "demo",
+      );
     if (
       res.status === 403 &&
       detail === "Manager permission required" &&

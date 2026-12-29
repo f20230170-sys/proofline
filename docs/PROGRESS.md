@@ -1,5 +1,9 @@
 # Engineering handoff
 
+## Native lightweight sign-in
+
+The local assignment walkthrough opens north / asha with **Log in** only. Teams and Compose retain individual keys. Chromium verified login, reload and re-entry on a disposable local ledger. The production frontend build passed. The new API test expected 404 on an unmounted POST; the static handler returned 405. Both are now accepted; no rerun by request.
+
 ## 2026-12-30 · Phase 6.5 · Deployment profiles
 
 [Operator runbook and limited resource observations](DEPLOYMENT.md). Run `bash run.sh --lightweight` on the Mac first. Three isolated synthetic layouts, mandatory named users in those profiles, worker-aware readiness, offline model inventory, local-only Ollama namespace, pgvector bootstrap with restricted app role. No posting rule, reviewer override, lease or email side effect added. Jev now requires `PROOFLINE_ENABLE_JEV=1` as well as a key outside profiles. LangGraph keeps state and review resumes. n8n remains an optional intake/delivery adapter.

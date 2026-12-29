@@ -107,7 +107,7 @@ T105,Updated balance,Recheck,Four units left vs five requested,Passed,tests/test
 T106,Same PO across organisations,Isolate,Same PDF and PO reference; tests/browser_teams.py switching; changed opening holds north only; south gets the sole receipt and remains balanced,Passed,tests/test_workspaces.py::test_identical_refs_proved_separately
 T107,Different company policies,Apply correct profile,PO-707 North 5% vs South 2%; reconcile actual invoice net and SQL line independently per workspace,Passed,tests/test_workspaces.py::test_company_policies
 T108,Reviewer authority exceeded,Escalate,Gross 5900 over reviewer 5000 INR; manager approval and one net posting,Passed,tests/test_workspaces.py::test_authority
-T109,Self approval,Block under maker-checker,Submitter and editor denied; independent reviewer rejects; no allocation,Passed,tests/test_workspaces.py::test_independent_reviewer
+T109,Self approval,Block under maker-checker,Submitter and editor denied; independent reviewer rejects; no allocation; local button keeps named identity (Chromium),Passed,tests/test_workspaces.py::test_independent_reviewer
 T110,Review deadline approaching,Prioritise,Same projected cutoff; parallel local ticks; one reminder and one escalation then no reminder after resolution,Passed,tests/test_workflow.py::test_local_schedule
 T111,Available discount,Show potential saving,Inclusive last day; gross basis; separate currencies and per-bill half-up rounding,Passed,tests/test_operations.py::test_active_terms
 T112,Expired discount,Mark expired,First second past local midnight; invalid terms; no closed or stale estimates in totals,Passed,tests/test_operations.py::test_discount_expiry
