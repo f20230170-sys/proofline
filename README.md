@@ -2,6 +2,8 @@
 
 [Operator guide, screenshots and synthetic workflow recording](docs/OPERATOR.md)
 
+[Local architecture comparison, measured outcomes and reproduction steps](docs/MARLIN.md)
+
 **Every decision backed by evidence.** A local accounts payable demonstration for Zamp PS-1. Start with the sample button on Overview. No external API credentials are needed for the included cases. The demo never makes a payment.
 
 ![Overview from the running app](docs/screens/overview.webp)

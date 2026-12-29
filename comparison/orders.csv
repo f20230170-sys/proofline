@@ -1,0 +1,10 @@
+vendor_id,vendor,status,po,po_status,currency,sku,description,quantity,price,prior_qty,prior_net
+V641,Marlin Works,Approved,PO-641,Open,INR,REEL,Cable reel,12,500,2,1000
+V641,Marlin Works,Approved,PO-642,Open,INR,HOOK,Wall hook,40,100,0,0
+V653,Silver Elm,Approved,PO-653,Open,INR,PAD,Writing pad,70,50,0,0
+V653,Silver Elm,Approved,PO-654,Open,INR,PAD,Writing pad,30,50,0,0
+V668,Tern Studio,Approved,PO-668,Open,INR,DESK,Office desk,10,2000,0,0
+V681,Melrose Tools,Approved,PO-681,Open,INR,SAW,Hand saw,20,300,0,0
+V681,Melrose Tools,Approved,PO-682,Open,INR,FILE,Flat file,80,100,0,0
+V692,Solar Paper,Approved,PO-692,Open,INR,CARD,Index card,100,10,0,0
+V692,Solar Paper,Approved,PO-693,Open,INR,CARD,Index card,80,10,0,0

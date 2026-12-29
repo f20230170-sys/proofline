@@ -1,0 +1,75 @@
+.comparison .arm-grid,
+.comparison .cohorts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(215px, 100%), 1fr));
+  gap: 12px;
+  margin: 19px 0;
+}
+.comparison .arm {
+  display: grid;
+  justify-content: stretch;
+  text-align: left;
+  padding: 15px;
+  background: var(--base);
+  border-color: var(--line);
+}
+.comparison .arm[aria-pressed="true"],
+.comparison .arm:hover {
+  border-color: #5489ec;
+  background: #192a49;
+}
+.comparison .arm strong {
+  font-size: 26px;
+  font-weight: 580;
+}
+.comparison .arm small {
+  font-weight: 450;
+  display: inline;
+}
+.comparison .arm progress {
+  appearance: none;
+  border: 0;
+  border-radius: 4px;
+  background: #273650;
+  overflow: hidden;
+}
+.comparison .arm progress::-webkit-progress-bar {
+  background: #273650;
+}
+.comparison .arm progress::-webkit-progress-value {
+  background: #6297f9;
+}
+.comparison tr[data-selected="true"] td {
+  background: #1b2b46;
+}
+.comparison td {
+  white-space: nowrap;
+}
+.comparison .scroll + .bar {
+  margin: 20px 0 8px;
+}
+.comparison .cohorts > div {
+  border-left: 2px solid var(--blue);
+  padding-left: 12px;
+}
+.comparison details {
+  border-top: 1px solid var(--line);
+  padding-top: 9px;
+}
+.comparison details small {
+  margin: 10px 0;
+}
+.comparison .arm small:last-child {
+  display: block;
+  font-size: 11px;
+}
+.comparison .scroll progress {
+  display: block;
+  width: 92px;
+  margin-top: 4px;
+}
+@media (min-width: 761px) and (max-width: 1229px) {
+  .comparison .arm-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

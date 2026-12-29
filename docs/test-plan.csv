@@ -112,6 +112,6 @@ T110,Review deadline approaching,Prioritise,Same projected cutoff; parallel loca
 T111,Available discount,Show potential saving,Inclusive last day; gross basis; separate currencies and per-bill half-up rounding,Passed,tests/test_operations.py::test_active_terms
 T112,Expired discount,Mark expired,First second past local midnight; invalid terms; no closed or stale estimates in totals,Passed,tests/test_operations.py::test_discount_expiry
 T113,Correction feedback,Keep original and corrected fields,07 original and corrected values; reviewer confirmation in tests/browser_teams.py,Passed,tests/test_intake.py::test_policy_and_correction
-T114,Model regression,Do not promote,quay-v12 14 labelled invoices; total removed before rules; cold and warm gate,Passed,tests/test_evaluation.py::test_reader_regression_blocks_promotion
+T114,Model regression,Do not promote,quay-v12 14 labelled invoices; Marlin v1 15 cases and paired cache replay in tests/test_comparison.py; total removed before rules; cold and warm gate,Passed,tests/test_evaluation.py::test_reader_regression_blocks_promotion
 T115,Read-only simulation,No ledger mutations,07 simulation with before/after state; replay UI in tests/browser.py,Passed,tests/test_evidence.py::test_simulation_preserves_store
 T116,Sensitive traces,Redact and constrain transport,Synthetic canaries; hosted projection with no pixels; loopback-only native text/image tests in tests/test_local_readers.py,Passed,tests/test_privacy.py::test_sensitive_trace_boundaries

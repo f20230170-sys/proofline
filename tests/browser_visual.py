@@ -105,6 +105,22 @@ with serve(), sync_playwright() as pw:
             if i == 0:
                 p.locator(".verdict .pill").wait_for()
             shot(i)
+            if i == 6:
+                bench = p.get_by_role("region", name="Architecture comparison")
+                expect(bench.locator(".arm")).to_have_count(4)
+                bench.get_by_label("Inspect architecture").select_option("direct")
+                expect(bench.locator("h3")).to_have_text("NuExtract every time")
+                bench.locator(".arm").filter(has_text="Hybrid · Tesseract").click()
+                expect(bench.locator("h3")).to_have_text("Hybrid · Tesseract")
+                bench.evaluate("el=>el.scrollIntoView()")
+                p.wait_for_timeout(300)
+                p.screenshot(path=out / f"{w}-comparison.png")
+                bench.locator("summary").first.click()
+                bench.get_by_label("Decision mismatches only").check()
+                expect(bench.locator("details tbody tr")).to_have_count(4)
+                assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
+                bench.locator("summary").first.click()
+                p.evaluate("window.scrollTo(0,0)")
             if w == 1440 and i == 0:
                 p.get_by_title("Collapse sidebar").click()
                 shot("compact")

@@ -1,5 +1,7 @@
 # Can we replace the invoice reader? (T114)
 
+See [Marlin v1](MARLIN.md) for the separate local architecture comparison.
+
 **Offline result:** keep the current local reader eligible. Block the reader that loses the printed total. Neither result is permission to deploy, release funds, merge a PR or approve a vendor. The financial rules, not the reader, decide the outcome.
 
 The 16 samples in `benchmark.py` exercise known demo behaviours. This exercise used **14 additional synthetic text invoices**, six new suppliers and eight purchase orders. Their wording, opening register, expected answers with business reasons, sequence and quality thresholds were [sealed before first inference](https://github.com/f20230170-sys/proofline/commit/3e190092c77fdb7b507b4d94e5bef9fe7aa9c512). Labels were written separately from the reader, not inferred from outputs or generated from the demo. There was no independent second reviewer. This split was held back for the first run. Now it is a public-to-the-team regression set: do not tune on it and then report it as new evidence. Reserve another blind set for a final evaluation.

@@ -1,3 +1,4 @@
+import { Comparison } from "../components/Comparison";
 import frozen from "../data/offline.json";
 import { useState } from "react";
 import { Gauge, Timer, BrainCircuit, Coins, Cpu, Database } from "lucide-react";
@@ -172,6 +173,7 @@ export function Performance({ jobs, open }: any) {
           foot={calls.length + " recorded calls"}
         />
       </div>
+      <Comparison />
       <div className="pair">
         <Distribution
           rows={executions}

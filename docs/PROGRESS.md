@@ -1,5 +1,15 @@
 # Engineering handoff
 
+## 2026-12-29 · Phase 7 local measurements
+
+[Marlin v1 results and reproduction](MARLIN.md) cover 15 synthetic invoices × four isolated architectures with real CPU inference. The first nine layouts were piloted. Six recognised-format cases were added before freezing the final run. Treat the suite as explored. The next independent evaluation needs a new blind set. The Quay reference, application and financial authority remain unchanged.
+
+- Rules-only and the Tesseract hybrid each got 11/15 decisions right. PP-OCR hybrid got 10/15. The direct path got 7/15 and held every invoice. Each had zero false approvals among nine negative cases. Hybrid Tesseract used 1,119 reported tokens vs 8,364 direct. There is no measured labour saving.
+- Run `python -m comparison` for the control or select explicit local arms. Run `python -m comparison.cache` for the separate paired control. All 15 decisions and extracted records matched with six cache hits. The dashboard shows a versioned snapshot and the fields where proposals disagreed.
+- Verified with `python -m pytest -q`, disposable `python tests/check_postgres.py`, JUnit mapping, Ruff, TypeScript, production build and `python tests/browser_visual.py`. SQLite and PostgreSQL 16.2 with vector each passed 485 tests and 116/116 mapped scenarios. Chromium captured 50 workspace images at four widths and exercised the new architecture selector and exception filter.
+- Next, preserve these measurements during Phase 8 package organisation. Track the literal supplier label, nonpayment footer confusion and extra line PO claims separately. No hosted calls, live Jev measurement, production data, external mail or merge. Native Mac timing and paired provider cold/warm repeats remain open.
+
+
 ## 2026-12-29 · Phase 6 operator workspace
 
 See the [design system, browser captures, scan recording and presentation guide](OPERATOR.md). The revised React workspace uses a shared shell, client services, evidence components and individual pages. The optional overview projection adds control, routing and event summaries. Decisions, posting and access checks stay server-side.
