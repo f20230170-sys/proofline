@@ -104,14 +104,14 @@ T102,Crash after approval,No second allocation,Replayed worker after commit,Pass
 T103,Failed notification,Retry delivery,Six simulated lost acknowledgements; preserve pending ID and require manager redrive,Passed,tests/test_workflow.py::test_delivery_budget_and_redrive
 T104,Extraction version changed,Miss incompatible cache,Template version plus OCR and all four reader arms in tests/test_local_readers.py,Passed,tests/test_intake.py::test_cache_version
 T105,Updated balance,Recheck,Four units left vs five requested,Passed,tests/test_controls.py::test_review_rechecks_changed_balance
-T106,Same PO across organisations,Isolate,Same PDF and PO reference; changed opening holds north only; south gets the sole receipt and remains balanced,Passed,tests/test_workspaces.py::test_identical_refs_proved_separately
+T106,Same PO across organisations,Isolate,Same PDF and PO reference; tests/browser_teams.py switching; changed opening holds north only; south gets the sole receipt and remains balanced,Passed,tests/test_workspaces.py::test_identical_refs_proved_separately
 T107,Different company policies,Apply correct profile,PO-707 North 5% vs South 2%; reconcile actual invoice net and SQL line independently per workspace,Passed,tests/test_workspaces.py::test_company_policies
 T108,Reviewer authority exceeded,Escalate,Gross 5900 over reviewer 5000 INR; manager approval and one net posting,Passed,tests/test_workspaces.py::test_authority
 T109,Self approval,Block under maker-checker,Submitter and editor denied; independent reviewer rejects; no allocation,Passed,tests/test_workspaces.py::test_independent_reviewer
 T110,Review deadline approaching,Prioritise,Same projected cutoff; parallel local ticks; one reminder and one escalation then no reminder after resolution,Passed,tests/test_workflow.py::test_local_schedule
 T111,Available discount,Show potential saving,Inclusive last day; gross basis; separate currencies and per-bill half-up rounding,Passed,tests/test_operations.py::test_active_terms
 T112,Expired discount,Mark expired,First second past local midnight; invalid terms; no closed or stale estimates in totals,Passed,tests/test_operations.py::test_discount_expiry
-T113,Correction feedback,Keep original and corrected fields,07 original and corrected values,Passed,tests/test_intake.py::test_policy_and_correction
-T114,Model regression,Do not promote,Quay-v1 14 labelled invoices; total removed before rules; cold and warm gate,Passed,tests/test_evaluation.py::test_reader_regression_blocks_promotion
-T115,Read-only simulation,No ledger mutations,07 simulation with before/after state,Passed,tests/test_evidence.py::test_simulation_preserves_store
+T113,Correction feedback,Keep original and corrected fields,07 original and corrected values; reviewer confirmation in tests/browser_teams.py,Passed,tests/test_intake.py::test_policy_and_correction
+T114,Model regression,Do not promote,quay-v12 14 labelled invoices; total removed before rules; cold and warm gate,Passed,tests/test_evaluation.py::test_reader_regression_blocks_promotion
+T115,Read-only simulation,No ledger mutations,07 simulation with before/after state; replay UI in tests/browser.py,Passed,tests/test_evidence.py::test_simulation_preserves_store
 T116,Sensitive traces,Redact and constrain transport,Synthetic canaries; hosted projection with no pixels; loopback-only native text/image tests in tests/test_local_readers.py,Passed,tests/test_privacy.py::test_sensitive_trace_boundaries

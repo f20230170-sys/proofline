@@ -1,0 +1,139 @@
+"""Screenshot audit against a disposable seeded local workspace."""
+
+import os
+import subprocess
+import sys
+import tempfile
+import time
+from contextlib import contextmanager
+from pathlib import Path
+from urllib.request import urlopen
+
+from playwright.sync_api import expect, sync_playwright
+
+
+@contextmanager
+def serve():
+    with tempfile.TemporaryDirectory() as directory:
+        env = {
+            k: os.environ[k]
+            for k in ("PATH", "LANG", "TESSDATA_PREFIX", "TMPDIR")
+            if k in os.environ
+        }
+        env.update(
+            DATABASE_URL="sqlite:///" + directory + "/demo.db",
+            OMP_THREAD_LIMIT="1",
+            NO_PROXY="127.0.0.1",
+        )
+        subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                """import app
+app.init()
+for n in range(1,17):
+ p=next(app.root.glob(f'{n:02}*.pdf'))
+ job=app.submit(p.read_bytes(),p.name,source='Sample')
+ app.process(app.claim())
+""",
+            ],
+            check=True,
+            env=env,
+        )
+        with subprocess.Popen(
+            [
+                sys.executable,
+                "-m",
+                "uvicorn",
+                "app:app",
+                "--host",
+                "127.0.0.1",
+                "--port",
+                "8302",
+                "--no-access-log",
+            ],
+            env=env,
+        ) as worker:
+            try:
+                for _ in range(100):
+                    if worker.poll() is not None:
+                        raise RuntimeError("Visual server exited")
+                    try:
+                        with urlopen(base, timeout=1):
+                            break
+                    except OSError:
+                        time.sleep(0.2)
+                else:
+                    raise RuntimeError("Visual server unavailable")
+                yield
+            finally:
+                worker.terminate()
+
+
+base = "http://127.0.0.1:8302"
+out = Path(os.environ.get("VISUAL_OUT", "/tmp/proofline-ui"))
+out.mkdir(exist_ok=True)
+with serve(), sync_playwright() as pw:
+    browser = pw.chromium.launch(
+        executable_path=os.getenv("CHROMIUM"), args=["--no-sandbox"]
+    )
+    p = browser.new_page()
+    p.set_default_timeout(4500)
+    errors = []
+    p.on("pageerror", lambda e: errors.append(str(e)))
+    p.goto(base)
+    for w in (1440, 1280, 1024, 390):
+        p.set_viewport_size({"width": w, "height": 920 if w > 600 else 844})
+
+        def shot(key):
+            p.evaluate("document.fonts.ready")
+            p.wait_for_timeout(380)
+            p.evaluate("window.scrollTo(0,0)")
+            p.screenshot(path=out / f"{w}-{key}.png")
+            overflow = p.evaluate("document.documentElement.scrollWidth - innerWidth")
+            print(w, key, overflow)
+            if overflow > 1:
+                errors.append((key, w, overflow))
+
+        for i in range(8):
+            if w < 760:
+                p.get_by_label("Show navigation").click()
+            item = p.locator("nav button").nth(i)
+            label = item.get_attribute("aria-label")
+            item.click()
+            expect(p.locator("h1")).to_have_text(label)
+            if i == 0:
+                p.locator(".verdict .pill").wait_for()
+            shot(i)
+            if w == 1440 and i == 0:
+                p.get_by_title("Collapse sidebar").click()
+                shot("compact")
+                p.get_by_title("Expand sidebar").click()
+                p.get_by_label("Choose workflow").select_option(index=15)
+                expect(p.locator(".verdict .pill")).to_have_text("approved")
+                shot("approved")
+                p.get_by_label("Choose workflow").select_option(index=0)
+                expect(p.locator(".verdict .pill")).to_have_text("Needs review")
+            if w == 390 and i == 1:
+                p.emulate_media(reduced_motion="reduce")
+                assert (
+                    p.locator(".top").evaluate(
+                        "el=>getComputedStyle(el.parentElement).animationName"
+                    )
+                    == "none"
+                )
+            if i == 0:
+                p.get_by_role("button", name="Inspect", exact=True).click()
+                p.locator(".node").first.wait_for()
+                shot("inspect")
+                p.get_by_role("button", name="Architecture", exact=True).click()
+                p.get_by_role("button", name="Replay events").click()
+                expect(p.get_by_text("Recorded replay", exact=False)).to_be_visible()
+                shot("replay")
+                p.get_by_role("button", name="Exit replay").click()
+                p.locator(".viewer img").first.wait_for()
+                p.locator(".work").scroll_into_view_if_needed()
+                p.evaluate("document.querySelector('.work').scrollIntoView()")
+                p.screenshot(path=out / f"{w}-evidence.png")
+    assert not errors, errors
+    browser.close()

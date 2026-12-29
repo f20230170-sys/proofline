@@ -37,7 +37,7 @@ import policy
 import reconciliation
 import workflow
 from access import LOCAL, authenticate, current, load_directory
-from evidence import check_candidate, stamp_checks
+from evidence import CATALOG, check_candidate, stamp_checks
 from extract import InvalidDocument, Invoice, cache_key, extract, reader_chain
 from generate import header, root
 from intelligence import fuse, insights, pool, promote, rank
@@ -1055,7 +1055,8 @@ def local_receipts(
 
 
 @api.get("/overview")
-def overview():
+def overview(insights: bool = False):
+    """Optional workspace projections avoid one full evidence fetch per row."""
     with db.begin() as c:
         items = []
         scoped = jobs(c)
@@ -1092,7 +1093,44 @@ def overview():
                     fails=[a["label"] for a in r["checks"] if not a["ok"]],
                 )
             )
+            if insights:
+                rows = r.get("validation") or []
+                route = e.get("routing") or {}
+                match = route.get("matching") or {}
+                items[-1]["insights"] = dict(
+                    reviewed=bool(r.get("reviews")),
+                    duplicate=any(
+                        x["rule"] in {"R07", "R08"} and x["outcome"] == "FAIL"
+                        for x in rows
+                    ),
+                    controls={x["rule"]: x["outcome"] for x in rows},
+                    match=match.get("outcome"),
+                    retrieval=match.get("backend"),
+                    route=route.get("outcome"),
+                    warnings=sum(
+                        len(p.get("warnings", [])) for p in e.get("pages", [])
+                    ),
+                    # Source word confidence is not model accuracy.
+                    confidence=[
+                        s["confidence"]
+                        for s in (e.get("sources") or {}).values()
+                        if isinstance(s.get("confidence"), (int, float))
+                    ],
+                    decision_ms=next(
+                        (
+                            round((event["time"] - r["created"]) * 1000)
+                            for event in r["events"]
+                            if event["label"].startswith("Checks completed")
+                        ),
+                        None,
+                    ),
+                )
         return dict(
+            **(
+                {"controls": {k: v._asdict() for k, v in CATALOG.items()}}
+                if insights
+                else {}
+            ),
             access=current.get().model_dump(),
             jobs=items,
             operations=summary,

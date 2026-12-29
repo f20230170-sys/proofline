@@ -183,3 +183,13 @@ local and drop-total workers before changing the reference manifest. All 56
 scored rows matched across both cache modes; labels, thresholds and reference
 predictions are unchanged. Local passed; drop-total stayed blocked. This is
 not a native macOS measurement. See [scan checks](LOCAL_READING.md#mac-scan-check).
+
+### Workspace evidence projection · quay-v12
+
+The optional overview projection changed the pinned app.py input. Compared
+quay-v11 and quay-v12 using the same 14 cases in cold and warm modes, local
+and drop-total. All 56 scored observations matched before moving the manifest
+to `be78047a27ecfd0461e3d4ba68d29f499d272f0d25deba068a91764082283a6e`.
+No label, reference prediction or limit changed. Local passed and the fault
+candidate was blocked. The operator table uses the exported ratios from both
+runs. These are offline measurements only.

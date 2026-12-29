@@ -1,5 +1,15 @@
 # Engineering handoff
 
+## 2026-12-29 · Phase 6 operator workspace
+
+See the [design system, browser captures, scan recording and presentation guide](OPERATOR.md). The revised React workspace uses a shared shell, client services, evidence components and individual pages. The optional overview projection adds control, routing and event summaries. Decisions, posting and access checks stay server-side.
+
+- SQLite and disposable PostgreSQL 16.2 with vector each passed 476 tests and mapped 116 of 116 original scenarios. Both browser suites passed against isolated demo and named workspaces.
+- Chromium 158 captured 46 workspace images plus sign-in. All four widths passed the visual script. Production JS was 111.70 kB gzip and CSS 6.27 kB gzip. The local font is 48.25 kB. The Vite build emitted dependency directive warnings.
+- The [quay-v12 gate](EVALUATION.md) retained all 56 paired observations. The fault candidate stayed blocked. All demo data is synthetic.
+- Next work includes independent provider benchmarking, native Mac verification, assistive technology testing, package organisation, deployment and interview preparation. No paid calls, mail delivery, payment, production traffic or merge. The recording demonstrates existing event granularity. A separate timestamp for every field or rule is unavailable.
+
+
 ## Delivery priorities — revised 2026-12-28
 
 This order supersedes earlier sequencing, not the original architecture or acceptance requirements. Optimize for Zamp AI Solution Analyst business value, explainability, reliability, cost efficiency and professional UX.

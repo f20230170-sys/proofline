@@ -23,6 +23,9 @@ with sync_playwright() as pw:
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.goto(base)
+    page.get_by_label("Workspace key").wait_for()
+    page.wait_for_timeout(300)
+    page.screenshot(path="/tmp/signin.png")
 
     def button(name):
         return page.get_by_role("button", name=name, exact=True)
@@ -55,6 +58,7 @@ with sync_playwright() as pw:
     # A confirmed PO is enough to exercise the correction path without rewriting a PDF.
     page.get_by_placeholder("Confirmed PO (optional)").fill("PO-707")
     button("Save correction").click()
+    page.get_by_role("button", name="Confirm correct", exact=True).click()
     expect(page.get_by_placeholder("Required justification")).to_have_value("")
     expect(page.get_by_text("Review history (1)")).to_be_visible()
     review("ravi")
@@ -66,6 +70,7 @@ with sync_playwright() as pw:
     review("asha")
     expect(button("Approve after checks")).to_be_enabled()
     button("Reject").click()
+    page.get_by_role("button", name="Confirm reject", exact=True).click()
     expect(
         page.get_by_text("Synthetic review evidence", exact=True).first
     ).to_be_visible()
@@ -76,6 +81,7 @@ with sync_playwright() as pw:
     page.locator('input[type="file"][accept=".pdf"]').set_input_files(
         {"name": "orders.pdf", "mimeType": "application/pdf", "buffer": split_invoice()}
     )
+    page.get_by_role("button", name="Submit invoice", exact=True).click()
     expect(page.get_by_text("Posted allocations", exact=True)).to_be_visible()
     for order in ("PO-101", "PO-102"):
         row = page.locator("p").filter(has_text=order).filter(has_text="Qty 1")

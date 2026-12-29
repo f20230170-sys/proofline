@@ -59,6 +59,7 @@ with sync_playwright() as pw:
     page.locator(".sample").filter(has_text="07-discrepancy").get_by_text("Run").click()
     page.get_by_placeholder("Required justification").fill("Issued amount is incorrect")
     page.get_by_role("button", name="Reject", exact=True).click()
+    page.get_by_role("button", name="Confirm reject", exact=True).click()
     page.get_by_text("Issued amount is incorrect", exact=True).first.wait_for()
     page.get_by_role("button", name="Process invoice").first.click()
     page.locator(".sample").filter(has_text="08-correction").get_by_text("Run").click()
@@ -92,6 +93,7 @@ with sync_playwright() as pw:
             "buffer": pdf(no="EXTRA-1", extra="Shipping: 99"),
         }
     )
+    page.get_by_role("button", name="Submit invoice", exact=True).click()
     page.get_by_text("R21 · Other charges", exact=True).wait_for()
     page.get_by_placeholder("Required justification").fill(
         "Checked against supplier invoice"
@@ -101,6 +103,7 @@ with sync_playwright() as pw:
         page.get_by_role("button", name="Record clarification request")
     ).to_be_enabled()
     page.get_by_role("button", name="Reject", exact=True).click()
+    page.get_by_role("button", name="Confirm reject", exact=True).click()
     page.get_by_text("Checked against supplier invoice", exact=True).first.wait_for()
     # Confirm the reviewer can inspect original pixels and see why a different
     # layout or damaged image was held. Do not confirm or spend on either one.
@@ -116,6 +119,7 @@ with sync_playwright() as pw:
                 "buffer": example,
             }
         )
+        page.get_by_role("button", name="Submit invoice", exact=True).click()
         page.get_by_text(label, exact=False).first.wait_for()
         page.get_by_placeholder("Required justification").wait_for()
         page.get_by_text(
@@ -139,6 +143,7 @@ with sync_playwright() as pw:
             "buffer": split_invoice(no="ORDER-CONFLICT", header_po="PO-101"),
         }
     )
+    page.get_by_role("button", name="Submit invoice", exact=True).click()
     page.get_by_placeholder("Required justification").fill(
         "Compare both order references"
     )
@@ -163,6 +168,7 @@ with sync_playwright() as pw:
     page.locator('input[type="file"][accept=".pdf"]').set_input_files(
         [doc, invalid, doc]
     )
+    page.get_by_role("button", name="Submit batch", exact=True).click()
     receipt = page.get_by_role("region", name="Batch results")
     receipt.get_by_role("button", name="Retry same batch").click()
     expect(receipt.get_by_text("Original job", exact=False)).to_have_count(2)
@@ -177,6 +183,7 @@ with sync_playwright() as pw:
     receipt.get_by_role("button", name="Inspect file 1: repeated.pdf").click()
     expect(page.get_by_role("heading", name="repeated.pdf")).to_be_visible()
     # Move a clock-relative synthetic invoice into review regardless of demo day.
+    page.get_by_label("Show navigation").click()
     page.get_by_role("button", name="Process invoice").first.click()
     today = datetime.now(timezone(timedelta(hours=5, minutes=30))).date()
     held = pdf(
@@ -191,11 +198,13 @@ with sync_playwright() as pw:
     page.locator('input[type="file"][accept=".pdf"]').set_input_files(
         {"name": "terms.pdf", "mimeType": "application/pdf", "buffer": held}
     )
+    page.get_by_role("button", name="Submit invoice", exact=True).click()
     expect(page.get_by_text("Potential saving: INR 10.62", exact=False)).to_be_visible()
     page.get_by_text("Supplier frequency", exact=False).first.click()
     expect(
         page.get_by_text("Need at least 8 prior invoices", exact=False)
     ).to_be_visible()
+    page.get_by_label("Show navigation").click()
     page.get_by_role("button", name="Review queue").first.click()
     expect(banner).to_contain_text("INR 10.62")
     expect(page.locator("tr").filter(has_text="TIMING-42")).to_contain_text(
