@@ -4,7 +4,7 @@ T002,Clean scan,Verify or hold for review,09 native 2x Otsu + grayscale blur; te
 T003,Multiple pages,Combine pages and review totals,01 + 04 combined,Passed,tests/test_intake.py::test_multiple_pages[4-PDF]
 T004,Mixed text and scans,Route each page separately,01 + 09 combined,Passed,tests/test_intake.py::test_multiple_pages[9-OCR]
 T005,Rotated scan,Correct or request review,Independent raster at 90 / 180 / 270 degrees; source boxes on original page,Passed,tests/test_unfamiliar.py::test_raster_turns[270]
-T006,Blurred scan,Escalate unreliable results,Independent raster with local blur on invoice number + gross; clean control and no allocation,Passed,tests/test_unfamiliar.py::test_scan_quality[6]
+T006,Blurred scan,Escalate unreliable results,43–47 and rescan 48 in tests/test_guided.py::test_damaged_scans; independent raster with local blur on invoice number + gross; clean control and no allocation,Passed,tests/test_unfamiliar.py::test_scan_quality[6]
 T007,Damaged file,Fail without allocating,Truncated PDF,Passed,tests/test_intake.py::test_damaged_file
 T008,Password-protected file,Request readable copy,01 with password,Passed,tests/test_intake.py::test_protected_file
 T009,Non-PDF,Refuse upload,Invalid bytes named bad.pdf,Passed,tests/test_document.py::test_upload

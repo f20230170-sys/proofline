@@ -1,5 +1,9 @@
 # Engineering handoff
 
+## 2026-12-29 · Damaged scans
+
+Workflow lab includes five fixed degraded PDFs plus a separately submitted clear copy. On Linux with Tesseract, 43–47 each recorded one local NuExtract3 HTTP 200 response and stayed in review. Case 47 had a scored policy citation. On a copy of the ledger with 47 under review, 48 reached local cosine search and GLiNER and was approved against PO-102. Targeted scan test, frontend build and browser preview checks only. See [demo notes](WORKFLOW_LAB.md#damaged-scans).
+
 ## 2026-12-29 · Workflow lab and manager reporting
 
 [Demo route, measurements and screenshots](WORKFLOW_LAB.md). Added 26 on-demand synthetic documents alongside the original 16. New manager view separates operational counts and adjustable assumptions. AI performance now distinguishes scored policy citations from PO retrieval and charts the frozen Marlin comparison. No financial decision logic changed.

@@ -1,6 +1,6 @@
 # Workflow lab and manager report
 
-The original 16 ledger examples are unchanged. Proofline renders another 26 fictional PDFs on demand from a fixed catalogue in `guided.py`. These are teaching cases, deliberately rich in exceptions. They do not estimate the mix of invoices at a real company and are excluded from the Quay and Marlin scores.
+The original 16 ledger examples are unchanged. Proofline renders 27 fictional PDFs on demand from a fixed catalogue in `guided.py` and serves five fixed synthetic scans from `samples/scans`. These are teaching cases, deliberately rich in exceptions. They do not estimate the mix of invoices at a real company and are excluded from the Quay and Marlin scores.
 
 ## Start a local demonstration
 
@@ -50,3 +50,9 @@ AI performance → Architecture comparison switches between six measures from [M
 ![Measured token comparison](screens/benchmark-chart.webp)
 
 For the demo use the built-in views. Leave remote tracing off. Optional safe LangSmith traces help diagnose individual AI runs. Retain the existing metrics endpoint for future monitoring. It is disabled in company mode. No new telemetry service or account is required.
+
+## Damaged scans
+
+Use Process invoice → Workflow lab → Damaged scans. Queue 43–47 with a local reader enabled. Their defects include defocus, a faded photocopy, heavy compression, skew and a blurred invoice identifier on a Dell bill without a printed PO. Rebuild the image-only originals with `python -m tools.make_scans`.
+
+Open 47 before running 48 separately. With unresolved extraction errors the order matcher must pause. The damaged scan can still show policy evidence. The clear rescan preserves the invoice details and missing PO so order retrieval and GLiNER can run when the supplier is verified. This is a second submission. It does not resolve or delete the first review. OCR, available balances and provider configuration can change the route.

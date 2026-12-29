@@ -1,6 +1,6 @@
 # Proofline
 
-[42-document workflow lab, manager KPIs and ROI calculator](docs/WORKFLOW_LAB.md)
+[48-document workflow lab, manager KPIs and ROI calculator](docs/WORKFLOW_LAB.md)
 
 [Operator guide, screenshots and synthetic workflow recording](docs/OPERATOR.md)
 

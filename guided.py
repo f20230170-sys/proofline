@@ -4,7 +4,7 @@ from functools import lru_cache
 
 import pymupdf
 
-from generate import pdf, split_invoice
+from generate import pdf, root, split_invoice
 
 CASES = {}
 
@@ -170,9 +170,52 @@ for slug, title, hint, opts in [
     add("Policy" if len(CASES) < 18 else "Safeguards", slug, title, hint, **opts)
 
 
+for slug, title, hint in [
+    (
+        "blur",
+        "Out of focus",
+        "The date is blurred. Compare the OCR text with the proposed date.",
+    ),
+    (
+        "faded",
+        "Faded photocopy",
+        "Inspect the washed-out invoice reference before accepting a suggestion.",
+    ),
+    (
+        "compressed",
+        "Low resolution",
+        "Check the damaged total against the printed subtotal and tax.",
+    ),
+    ("skew", "Crooked scan", "Compare the tilted date field with the OCR output."),
+    (
+        "blur-implied",
+        "Blurry scan · implied PO",
+        "The invoice number is obscured and no PO is printed. Inspect the source hold and policy evidence before opening 48.",
+    ),
+]:
+    add("Damaged scans", slug, title, hint, scanned_copy=True)
+
+
+add(
+    "Damaged scans",
+    "clear-rescan",
+    "Clear rescan · implied PO",
+    "Same Dell invoice as 47. Inspect the shortlist and model advice. The original review stays open until resolved.",
+    no="SCAN-47",
+    v="V001",
+    po="",
+    day="2026-12-17",
+    items=["? | Latitude 5430 Notebook | 1 | 50000 | 50000"],
+    net=50000,
+    scan=True,
+)
+
+
 @lru_cache(maxsize=len(CASES))
 def render(name):
     opts = CASES[name][1].copy()
+    if opts.get("scanned_copy"):
+        return (root / "scans" / name).read_bytes()
     no = "DEMO-" + name[:2]
     if opts.pop("split", False):
         return split_invoice(no=no, **opts)

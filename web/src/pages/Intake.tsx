@@ -107,6 +107,7 @@ export function Intake({
   const latest = (file: string) =>
     jobs.find((j: any) => j.source === "Sample" && j.file === file);
   const remaining = guides.filter((x) => !latest(x.file)).map((x) => x.file);
+  const batchNames = remaining.filter((name) => name !== "48-clear-rescan.pdf");
   const disabled = delivery?.busy || busy;
   function select(files: FileList | null) {
     const list = Array.from(files || []);
@@ -290,6 +291,7 @@ export function Intake({
             "Order search",
             "Policy",
             "Safeguards",
+            "Damaged scans",
             "Core sequences",
           ].map((g) => (
             <button
@@ -302,6 +304,14 @@ export function Intake({
             </button>
           ))}
         </div>
+        {group === "Damaged scans" && (
+          <p>
+            Queue the five damaged copies, then run 48 separately. When source
+            evidence is uncertain, order comparison pauses. The clearer copy
+            lets you inspect how a missing PO is resolved. Both submissions
+            remain in the ledger.
+          </p>
+        )}
         <div className="bar">
           <small>
             {guides.length - remaining.length} of {guides.length} submitted ·
@@ -310,10 +320,13 @@ export function Intake({
           {!staff && group !== "Core sequences" && (
             <button
               className="outline"
-              disabled={disabled || !remaining.length}
-              onClick={() => queueSet(remaining)}
+              disabled={disabled || !batchNames.length}
+              onClick={() => queueSet(batchNames)}
             >
-              Queue remaining ({remaining.length})
+              {group === "Damaged scans"
+                ? "Queue damaged scans"
+                : "Queue remaining"}{" "}
+              ({batchNames.length})
             </button>
           )}
         </div>
@@ -369,6 +382,24 @@ export function Intake({
                     {x.file}
                   </a>
                   <small>{x.hint}</small>
+                  {group === "Damaged scans" && job && (
+                    <small style={{ color: "var(--cyan)" }}>
+                      {[
+                        job.insights.ocr && !job.cached && "OCR",
+                        job.cached && "Cached extraction",
+                        ...job.calls.map(
+                          (c: any) => c.model + " · " + c.status,
+                        ),
+                        ["pgvector", "local-cosine"].includes(
+                          job.insights.retrieval,
+                        ) && "Semantic PO search",
+                        job.insights.semantic_citations > 0 &&
+                          "Scored policy evidence",
+                      ]
+                        .filter(Boolean)
+                        .join("  /  ")}
+                    </small>
+                  )}
                 </div>
                 {job && (
                   <>

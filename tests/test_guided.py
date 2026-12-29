@@ -8,14 +8,14 @@ import app
 
 def test_teaching_set(store):
     docs = app.overview(True)["guides"]
-    assert len(docs) == 26
-    assert len({app.guided_document(x["file"]).body for x in docs}) == 26
+    assert len(docs) == 32
+    assert len({app.guided_document(x["file"]).body for x in docs}) == 32
     for fn in (app.sample, app.guided_document):
         with pytest.raises(HTTPException) as error:
             fn("../AGENTS.md")
         assert error.value.status_code == 404
     jobs = {}
-    for d in docs:
+    for d in docs[:26]:
         name = d["file"]
         job = app.sample(name)["id"]
         app.process(app.claim())
@@ -46,3 +46,16 @@ def test_guide_cache_does_not_grant_payment(store):
         app.process(app.claim())
         assert app.detail(j)["status"] == expected
     assert next(x for x in app.overview(True)["jobs"] if x["id"] == j)["cached"]
+
+
+def test_damaged_scans(store):
+    for d in app.overview(True)["guides"][26:]:
+        name = d["file"]
+        job = app.sample(name)["id"]
+        app.process(app.claim())
+        result = app.detail(job)
+        assert result["ex"]["pages"][0]["method"] == "OCR"
+        if name.startswith("48-"):
+            assert result["ex"]["data"]["po"] == ""
+        else:
+            assert result["status"] == "REVIEW"
