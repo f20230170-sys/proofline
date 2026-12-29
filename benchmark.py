@@ -8,6 +8,7 @@ import tempfile
 import time
 
 for k in [
+    "PROOFLINE_DEPLOYMENT",
     "PROOFLINE_ACCESS_FILE",
     "PROOFLINE_READER",
     "PROOFLINE_OCR",

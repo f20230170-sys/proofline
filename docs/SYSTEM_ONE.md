@@ -11,7 +11,7 @@ orders, or spend a balance. Disconnecting every model leaves the rules intact.
 
 Start in the project root after the normal [setup](../README.md). Use a trusted,
 separate Python 3.12 environment **outside** the checkout. This keeps PyTorch
-out of the web app, demo installation, Docker image and CI test dependencies.
+out of the native base install, lightweight image and CI test dependencies. The optional [AI images](DEPLOYMENT.md) install a separate Linux runtime.
 Allow space for the runtime, cache, memory and ~1.95 GB of weights. The public
 download needs Internet access, not an API subscription. No invoice is used at
 installation. None of the files under the model environment belong in Git.
@@ -76,7 +76,7 @@ index first to avoid unneeded accelerator packages. A SOCKS proxy can require
    eligible register lines locally. GLiNER is the first configured adviser.
    Duplicate labels, unsupported input and explicit no-match stop escalation.
    The provisional floor is 0.85, **not** the probability of a valid invoice.
-3. **Optional fallback.** Only with `TYPESAFE_API_KEY` outside demo modes:
+3. **Optional fallback.** Only with `PROOFLINE_ENABLE_JEV=1` and `TYPESAFE_API_KEY` outside demo modes:
    if local is disabled, unavailable or below the floor, try one Jev request.
    [TypeSafe API](https://api.typesafe.ai/docs), POST /v1/systemone, model
    alias `jev-latest`, named choice criteria and per-request token aliases.

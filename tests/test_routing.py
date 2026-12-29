@@ -142,6 +142,7 @@ def test_matching_gate_precedes_advice(store, monkeypatch):
     # One exact SKU exists, but two advisory routes choose different candidates.
     from test_core import raw
 
+    monkeypatch.setenv("PROOFLINE_ENABLE_JEV", "1")
     monkeypatch.setenv("TYPESAFE_API_KEY", "offline-only")
 
     def advisory(*args, **kwargs):
@@ -305,6 +306,7 @@ def test_bounded_advice(store, monkeypatch, case):
 
     from generate import rows
 
+    monkeypatch.setenv("PROOFLINE_ENABLE_JEV", "1")
     monkeypatch.setenv("TYPESAFE_API_KEY", "test-only")
     if case == "tie":
         # Same product on two different, eligible, open orders.

@@ -80,9 +80,7 @@ reader sees sensitive data. `bash run.sh --demo` without those variables is the
 original offline path; unset both variables to return to it. Avoid a shared
 Ollama, request-body logging, proxying, tunnels or a cloud model alias. The fixed
 IPv4 loopback is the process host: a Compose container does **not** see the Mac
-daemon there. The provided image has neither Ollama weights nor the OCR sidecar
-venv. Use the native app for these probes. No Mac/GPU speed or wheel compatibility
-claim; if the optional install fails, keep Tesseract and off.
+daemon there. [Recommended and evaluation](DEPLOYMENT.md) instead share the worker's network namespace with a private Ollama service. Only evaluation adds the optional OCR environment. The native commands here still use the host service. No Mac/GPU speed or wheel compatibility claim. If an optional install fails, keep Tesseract and off.
 
 For reproducible service RSS on Linux, use a dedicated server with no other
 clients. Stop the first service, keep its model directory and start the probe

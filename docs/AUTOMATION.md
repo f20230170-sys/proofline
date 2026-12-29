@@ -1,5 +1,7 @@
 # Recovery and local accounts payable operations
 
+[Named local stacks](DEPLOYMENT.md) use /ready for all configured worker heartbeats. Use /health for database liveness only. The optional automation profile remains off. Do not supply a shared webhook to a named workspace.
+
 **Boundary:** the graph coordinates work. It cannot supply a reviewer identity, waive a failed control, edit a PO balance directly or make a payment. The scheduler can ask for an operational snapshot, not a financial decision. All examples use the synthetic register.
 
 ## Demo (no mail server, hosted model, mailbox or n8n required)

@@ -195,7 +195,7 @@ def compare(shortlist, data, rows, calls):
         if status not in {"unavailable", "low_confidence"}:
             return offered
 
-    if os.getenv("TYPESAFE_API_KEY"):
+    if os.getenv("TYPESAFE_API_KEY") and os.getenv("PROOFLINE_ENABLE_JEV") == "1":
 
         def fallback(query, options, trace):
             # Only this projection can cross the HTTP boundary. No second sort.

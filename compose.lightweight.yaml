@@ -1,0 +1,23 @@
+services:
+  api:
+    build: .
+    environment:
+      PROOFLINE_DEPLOYMENT: lightweight
+      PROOFLINE_ACCESS_FILE: /run/secrets/people
+      DATABASE_URL: sqlite:////data/proofline.db
+      EXTERNAL_WORKER: "0"
+      PROOFLINE_READER: "off"
+      EMBEDDINGS: "0"
+    secrets: [people]
+    volumes: [ledger:/data]
+    ports: ["127.0.0.1:8000:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import httpx; httpx.get('http://127.0.0.1:8000/ready', trust_env=False).raise_for_status()"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+secrets:
+  people:
+    file: ${PROOFLINE_PEOPLE:-./.demo/lightweight.people.json}
+volumes:
+  ledger: {}

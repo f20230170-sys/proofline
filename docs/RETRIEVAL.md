@@ -51,9 +51,7 @@ bash run.sh --demo
 
 The opt-in switches are per process. Restart without EMBEDDINGS to disable
 BGE. The demo still unsets hosted provider keys, tracing and notifications.
-Use the API and worker on the host for these CPU paths; the default Docker
-image deliberately does not include either model environment. Linux CPU was
-tested. Mac native installation and Compose rehearsal are separate checks.
+For native CPU use the API and worker on the host. The [local deployment profiles](DEPLOYMENT.md) isolate CPU packages in a separate venv in the two AI image builds and mount the verified folders read-only. No image build downloads weights. Verify Linux CPU, Apple silicon and Compose separately.
 
 **Operator checks.** The PO trace reports fuzzy, local-cosine or pgvector.
 Explicit orders bypass product advice. Search also reports the actual backend.

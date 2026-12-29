@@ -335,6 +335,7 @@ def test_advice_receives_only_local_aliases(store, monkeypatch):
             },
         )
 
+    monkeypatch.setenv("PROOFLINE_ENABLE_JEV", "1")
     monkeypatch.setenv("TYPESAFE_API_KEY", "fixture")
     monkeypatch.setattr(extract.httpx, "post", capture)
     original = app.extract(raw(3))
@@ -430,5 +431,6 @@ def test_aliases_cannot_displace_the_local_shortlist(monkeypatch):
         # A choice index is relative to the posted order, not the later local sort.
         return [dict(r, score=0) for r in reversed(options)]
 
+    monkeypatch.setenv("PROOFLINE_ENABLE_JEV", "1")
     monkeypatch.setenv("TYPESAFE_API_KEY", "offline-only")
     assert advisory(capture, data, rows, []) == expected[::-1]

@@ -1,5 +1,7 @@
 # Proofline
 
+[Local deployment profiles, individual sign-in and health checks](docs/DEPLOYMENT.md)
+
 [100-document workflow lab, manager KPIs and ROI calculator](docs/WORKFLOW_LAB.md)
 
 [Operator guide, screenshots and synthetic workflow recording](docs/OPERATOR.md)
@@ -213,7 +215,7 @@ debiting approvals again. Use a fresh demo if history is unnecessary.
 
 ## Alternative Docker path
 
-With Docker Desktop running, execute `docker compose up --build` from this directory. This builds the UI and starts PostgreSQL, FastAPI and an external worker. Open the same local URL. Run `docker compose down` to stop and retain data. For a new Docker ledger use a different Compose project name after stopping the old instance. The Compose definition was prepared but Docker was unavailable in the build environment.
+For a named, CPU-only local workspace run `bash run.sh --lightweight` or `bash deploy.sh lightweight up`. [Choose a deployment, check the worker and test four synthetic invoices](docs/DEPLOYMENT.md). The larger profiles add PostgreSQL, a separate worker and local advice. Stop one before starting another. Use only synthetic documents and keep the individual keys private. Raw Compose startup now requires prepared settings. Existing volumes are preserved separately.
 
 After editing web/src use Node 24 and `cd web && npm ci && npm run build && cd ..` before starting the server. Production assets are served by FastAPI. The Vite dev server alone does not run the API.
 
@@ -400,10 +402,10 @@ on hold even when a model has a favourite. Explicit orders skip the classifier.
 
 ## Integrations and limits
 
-Environment variables are optional. Compose reads .env. For run.sh export variables through your shell. Never commit keys or enable third-party providers on confidential documents. The local default is unauthenticated. WORKSPACE_KEY and MANAGER_KEY add shared-key checks on API and privileged operations. Shared keys alone do not distinguish reviewers. Use the optional isolated rehearsal above to test individual decisions. Use only on a trusted machine.
+For native runs, explicitly export only the options you intend to use. The local Compose launcher uses dedicated profile settings and does not pass through provider credentials. Never commit keys or enable external integrations without permission.
 
 - `PROOFLINE_READER` is off by default. Use the local arms below or, **only with cost and data approval**, choose the separate `nano` or `mini` benchmark arm plus OPENAI_API_KEY. Hosted readers never receive invoice text or pixels wholesale. A key by itself no longer activates a paid reader. No retries or second extraction provider within an attempt.
-- TYPESAFE_API_KEY enables optional external Jev advice when GLiNER is not configured, unavailable or below threshold. Explicit abstention does not escalate. Product descriptions use per-request token aliases. Local evidence retains the originals. Inspect recorded answers under decision evidence. The application uses deterministic matches for approval. [Phase 4](docs/RETRIEVAL.md) uses explicitly installed BGE for candidate retrieval and evidence. Enable the vector extension before migration 006 for the PostgreSQL index; otherwise use local cosine. No vendor cost or accuracy advantage is claimed.
+- PROOFLINE_ENABLE_JEV=1 plus TYPESAFE_API_KEY enables optional external Jev advice when GLiNER is not configured, unavailable or below threshold. Explicit abstention does not escalate. Product descriptions use per-request token aliases. Local evidence retains the originals. Inspect recorded answers under decision evidence. The application uses deterministic matches for approval. [Phase 4](docs/RETRIEVAL.md) uses explicitly installed BGE for candidate retrieval and evidence. Enable the vector extension before migration 006 for the PostgreSQL index; otherwise use local cosine. No vendor cost or accuracy advantage is claimed.
 - Optional NOTIFY_URL is for an approved local event receiver only. Keep it unset for the demo. Receivers must deduplicate event_id. Use [the local automation guide](docs/AUTOMATION.md) for bounded delivery, recovery and the two inactive n8n templates. No external mail or payments.
 - Tracing is off by default. PROOFLINE_SAFE_TRACING=1 and LANGSMITH_API_KEY together enable optional processing summaries. Never enable automatic graph tracing. Demo and teams startup discard these settings. No hosted service was tested.
 - /metrics exposes process metrics. When running the external worker the API process does not aggregate worker counters. The AI page shows recorded requests and approximate example pricing, not a provider bill. No live benchmark or data redaction guarantee is provided.

@@ -28,6 +28,7 @@ def local(monkeypatch, index=0, score=0.96):
 
 def remote(monkeypatch, index="0", confidence=0.93):
     seen = []
+    monkeypatch.setenv("PROOFLINE_ENABLE_JEV", "1")
     monkeypatch.setenv("TYPESAFE_API_KEY", "synthetic-only")
 
     def request(url, **kwargs):
@@ -116,6 +117,7 @@ def test_weak_local_uses_only_aliased_fallback(store, monkeypatch):
 
 def test_missing_local_and_jev_outage_do_not_break_tie(store, monkeypatch, tmp_path):
     monkeypatch.setenv("PROOFLINE_DECIDE_DIR", str(tmp_path / "absent"))
+    monkeypatch.setenv("PROOFLINE_ENABLE_JEV", "1")
     monkeypatch.setenv("TYPESAFE_API_KEY", "fixture")
 
     def fail(*args, **kwargs):

@@ -155,6 +155,7 @@ def test_advice_cannot_break_tie(store, monkeypatch, failure):
         monkeypatch.setenv("EMBEDDINGS", "1")
         monkeypatch.setattr(intelligence, "encoder", offline)
     else:
+        monkeypatch.setenv("PROOFLINE_ENABLE_JEV", "1")
         monkeypatch.setenv("TYPESAFE_API_KEY", "fixture")
 
         def wrong(*args, **kwargs):

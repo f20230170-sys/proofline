@@ -2,16 +2,17 @@
 set -eu
 cd "$(dirname "$0")"
 case "${1:-}" in
-  ""|--demo|--teams|--check|--check-models|--check-postgres) ;;
+  ""|--demo|--teams|--lightweight|--check|--check-models|--check-postgres) ;;
   *) echo "Unknown run.sh option: $1" >&2; exit 2 ;;
 esac
 if [ "$#" -gt 1 ] || { [ "$#" -eq 1 ] && [ -z "$1" ]; }; then
-  echo "Usage: bash run.sh [--demo|--teams|--check|--check-models|--check-postgres]" >&2
+  echo "Usage: bash run.sh [--demo|--teams|--lightweight|--check|--check-models|--check-postgres]" >&2
   exit 2
 fi
 case "${1:-}" in
   --check*)
     # Set isolation BEFORE importing app, pytest or any model adapter.
+    unset PROOFLINE_DEPLOYMENT PROOFLINE_ENABLE_JEV
     unset PROOFLINE_PROBE_PID WORKSPACE_KEY MANAGER_KEY
     unset TEST_DATABASE_URL DATABASE_URL OPENAI_API_KEY TYPESAFE_API_KEY NOTIFY_URL
     unset PROOFLINE_ACCESS_FILE EXTERNAL_WORKER
@@ -120,7 +121,7 @@ if [ "${1:-}" = --check ]; then
   exit 0
 fi
 python -m pip install -q -r requirements.txt
-if [ ! -f web/dist/index.html ] || [ web/src/main.tsx -nt web/dist/index.html ] || [ web/src/style.css -nt web/dist/index.html ] || [ web/src/PolicyEvidence.tsx -nt web/dist/index.html ]; then
+if [ ! -f web/dist/index.html ] || [ -n "$(find web/src web/public web/index.html web/package*.json web/tsconfig*.json -newer web/dist/index.html -print -quit)" ]; then
   if ! command -v npm >/dev/null || ! node --version >/dev/null || ! npm --version >/dev/null; then
     echo "This Git checkout needs Node.js and npm to build the UI. Use Node 24, then retry." >&2
     exit 1
@@ -134,6 +135,7 @@ if [ "$#" -eq 1 ]; then
     nuextract3|nuextract3-image) ;;
     *) unset PROOFLINE_READER ;;
   esac
+  unset PROOFLINE_DEPLOYMENT PROOFLINE_ENABLE_JEV
   unset PROOFLINE_ACCESS_FILE OPENAI_API_KEY TYPESAFE_API_KEY NOTIFY_URL EXTERNAL_WORKER
   unset PROOFLINE_SAFE_TRACING PROOFLINE_ORDER_LOOKUP
   unset LANGSMITH_TRACING LANGCHAIN_TRACING_V2 LANGSMITH_API_KEY LANGCHAIN_API_KEY
@@ -141,7 +143,12 @@ if [ "$#" -eq 1 ]; then
   mkdir -p .demo
   demo_dir=$(mktemp -d .demo/session.XXXXXXXX)
   export DATABASE_URL="sqlite:///$demo_dir/proofline.db"
-  if [ "$1" = "--teams" ]; then
+  if [ "$1" = "--lightweight" ]; then
+    unset PROOFLINE_DECIDE_DIR PROOFLINE_BGE_DIR
+    export PROOFLINE_DEPLOYMENT=lightweight PROOFLINE_OCR=tesseract
+    export EMBEDDINGS=0 PROOFLINE_READER=off PROOFLINE_READER_BUDGET=1
+  fi
+  if [ "$1" = "--teams" ] || [ "$1" = "--lightweight" ]; then
     unset WORKSPACE_KEY MANAGER_KEY
     export PROOFLINE_ACCESS_FILE="$demo_dir/people.json"
     python demo_access.py "$PROOFLINE_ACCESS_FILE"

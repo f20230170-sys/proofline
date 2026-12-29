@@ -25,9 +25,11 @@ from langsmith import tracing_context
 from openpyxl import load_workbook
 from prometheus_client import Counter, generate_latest
 from sqlalchemy import bindparam, create_engine, event, text
+from sqlalchemy.exc import SQLAlchemyError
 from starlette.exceptions import HTTPException as StarletteError
 
 import automation_local
+import deployment
 import diagnostics
 import guided
 import intake
@@ -249,6 +251,7 @@ def init():
     global directory
     order_lookup.mode()
     records = load_directory()
+    deployment.validate(records, db.dialect.name)
     if records and os.getenv("NOTIFY_URL"):
         raise RuntimeError("Shared notification URL disabled in named workspaces")
     with db.begin() as c:
@@ -1006,6 +1009,22 @@ def health():
     with db.begin() as c:
         sql(c, "select 1")
     return {"database": db.dialect.name, "status": "ok"}
+
+
+@app.get("/ready")
+def ready():
+    # Deliberately disclose no queue, workspace, host or provider information.
+    companies = {member.org for member in directory} or {LOCAL.org}
+    try:
+        with db.begin() as c:
+            available = automation_local.workers_ready(c, companies, time.time())
+    except SQLAlchemyError:
+        available = False
+    return JSONResponse(
+        {"status": "ready" if available else "unavailable"},
+        status_code=200 if available else 503,
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 @app.get("/metrics", dependencies=[Depends(auth)])

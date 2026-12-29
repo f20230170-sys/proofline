@@ -2,6 +2,10 @@
 .venv-ocr
 .git
 .env
+.env.*
+*.log
+*.safetensors
+*.gguf
 web/node_modules
 web/dist
 *.db*

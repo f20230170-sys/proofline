@@ -18,6 +18,15 @@ def heartbeat(c, org, stamp):
     )
 
 
+def fresh(observed, stamp):
+    return observed is not None and 0 <= stamp - observed <= 90
+
+
+def workers_ready(c, companies, stamp):
+    beats = dict(c.execute(text("select org, observed from worker_heartbeat")).all())
+    return bool(companies) and all(fresh(beats.get(org), stamp) for org in companies)
+
+
 def summary(c, org, stamp):
     row = c.execute(
         text("""select observed from worker_heartbeat where org=:org"""), dict(org=org)
@@ -40,7 +49,7 @@ def summary(c, org, stamp):
         dict(org=org, cut=stamp - 900),
     ).scalar_one()
     return dict(
-        worker="not_seen" if row is None else "stale" if stamp - row > 90 else "alive",
+        worker="not_seen" if row is None else "alive" if fresh(row, stamp) else "stale",
         exhausted_deliveries=exhausted,
         queued=counts.get("QUEUED", 0),
         running=counts.get("RUNNING", 0),

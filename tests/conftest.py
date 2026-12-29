@@ -17,6 +17,8 @@ def store(tmp_path, monkeypatch):
         "PROOFLINE_OCR",
         "OPENAI_API_KEY",
         "TYPESAFE_API_KEY",
+        "PROOFLINE_ENABLE_JEV",
+        "PROOFLINE_DEPLOYMENT",
         "PROOFLINE_DECIDE_DIR",
         "MANAGER_KEY",
         "NOTIFY_URL",

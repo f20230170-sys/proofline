@@ -1,5 +1,16 @@
 # Engineering handoff
 
+## 2026-12-30 · Phase 6.5 · Deployment profiles
+
+[Operator runbook and limited resource observations](DEPLOYMENT.md). Run `bash run.sh --lightweight` on the Mac first. Three isolated synthetic layouts, mandatory named users in those profiles, worker-aware readiness, offline model inventory, local-only Ollama namespace, pgvector bootstrap with restricted app role. No posting rule, reviewer override, lease or email side effect added. Jev now requires `PROOFLINE_ENABLE_JEV=1` as well as a key outside profiles. LangGraph keeps state and review resumes. n8n remains an optional intake/delivery adapter.
+
+Verification on Linux with synthetic inputs
+
+- SQLite and disposable PostgreSQL with vector each passed 494 tests including 116 mapped scenarios. T114 first blocked the changed fingerprint, then the paired replay matched the parent in all 56 observations. Only the reference fingerprint moved. See [quay-v14](EVALUATION.md).
+- Local-process API checks in three fresh ledgers, four submissions per ledger. Two approvals, one hold and one duplicate rejection per run. Anonymous and cross-company checks passed. Local PostgreSQL used the restricted bootstrap SQL. The native lightweight launcher served UI, SQL health and readiness and returned 401 on anonymous overview.
+- Real offline GLiNER, BGE, local tag, Tesseract and mobile runtime preflight. Real loopback text/image probes each returned review after one call. A clean PDF used zero generations. See [model notes](LOCAL_READING.md) for a separate synthetic OCR check. No paid services, mail, benchmark claims or public hosting.
+- Docker not installed here. Next verify actual Compose build, startup, model availability, smoke, restart and stats on the laptop, particularly ARM wheel support and Docker CPU/RAM. Keep all optional architecture paths and the native Mac gate. Verify CI separately on an eligible run. Do not merge.
+
 ## 2026-12-29 · Reviewer workspace
 
 Top navigation, responsive wordmark, all 17 workflow steps, consolidated PDF evidence, readable citations, decision notes, rules preview and AI outcome summaries. Production build, browser.py, browser_teams.py and browser_visual.py passed on local synthetic workspaces. No changes to financial authority. See [operator guide](OPERATOR.md).

@@ -1,5 +1,9 @@
 # Proofline — Every decision backed by evidence
 
+## Phase 6.5 · deployment boundary
+
+Preserve [three local profiles](docs/DEPLOYMENT.md) and named sign-in. Prefer the lightweight path for a local walkthrough, recommended for full local advice and evaluation for controlled comparisons. Keep the same 30 controls, transaction and review authority in each. LangGraph handles invoice recovery. n8n is an optional adapter, never a second posting path. Keep Ollama on loopback, never mount provider credentials or active workspaces into these synthetic stacks, and require explicit Jev opt-in plus approval for hosted comparisons. Verify readiness, model dependencies and actual inference separately. Distinguish native from Compose from Mac evidence.
+
 ## Delivery priorities — revised 2026-12-28
 
 This order supersedes earlier sequencing, not the original architecture or acceptance requirements. Optimize for Zamp AI Solution Analyst business value, explainability, reliability, cost efficiency and professional UX.

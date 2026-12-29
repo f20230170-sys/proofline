@@ -1,0 +1,13 @@
+x-evaluation: &evaluation
+  build:
+    args:
+      MOBILE_OCR: "1"
+  environment:
+    PROOFLINE_DEPLOYMENT: evaluation
+    PROOFLINE_OCR: mobile
+    PROOFLINE_READER: ${EVALUATION_READER:-nuextract3}
+services:
+  api:
+    <<: *evaluation
+  worker:
+    <<: *evaluation
