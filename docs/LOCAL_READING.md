@@ -168,46 +168,25 @@ comparison is claimed; reserve a fresh labelled split and explicit budget for Ph
 
 ## Mac scan check
 
-From the repo root, restart any running worker on the new code. No Ollama,
-PP-OCR, API key, vendor data or model download is required for this check.
+Stop older workers before starting the updated demo. At the checkout root run
+`bash run.sh --check`. No active server, API key or model is required. It uses
+a temporary SQLite ledger, not your .demo folder. It checks the built React
+assets, API, worker, scan 09, two low-confidence holds, blur and a posting race.
+If a scan fails, share just the printed versions, synthetic **09 vendor** and
+**09** status lines plus the failing test name. No .env, keys or real invoices.
 
-```sh
-source .venv/bin/activate
-tesseract --version | head -1
-python -m pytest -q tests/test_core.py::test_scan tests/test_unfamiliar.py::test_low_confidence_vendor_scan
-```
+A single full-page low-resolution raster without a text layer (108–150 DPI,
+axis aligned, at most nine million enlarged pixels) is doubled by exact linear
+interpolation. Sample 09 goes from 144 to 288 DPI. Apply one page-wide Otsu
+ink/paper split to this enlarged Tesseract input only. Measure local blur on
+the original grayscale raster in the same coordinate frame, never on binary
+edges. The 216 DPI fallback, mobile path and financial checks are unchanged.
+The new cache key is for new extractions; historical decisions are not rewritten.
+Thresholding may lose pale strokes and different native OCR builds can still
+disagree. Do not choose a render by its confidence, a known ID or the desired
+outcome. Low confidence or blur still requires source review.
 
-The first test reads synthetic scan 09 through the real Tesseract binary. It
-requires a clear vendor, zero generations, approval and one allocation. The
-second replays the weak Mac vendor word on the same invoice and requires a
-review with no ledger movement. If the first still fails, use this **synthetic
-sample only** diagnostic (no posting or provider call):
-
-```sh
-PROOFLINE_OCR=tesseract PROOFLINE_READER=off PROOFLINE_READER_BUDGET=0 python - <<'PY'
-from pathlib import Path
-import pymupdf
-import extract
-from page_reader import tesseract_raster
-
-raw = Path("samples/09-scan.pdf").read_bytes()
-with pymupdf.open(stream=raw, filetype="pdf") as doc:
-    print("PyMuPDF", pymupdf.__version__, "raster", tesseract_raster(doc[0]).shape)
-ex = extract.extract(raw)
-v = ex["sources"].get("vendor", {})
-print({k: v.get(k) for k in ("raw", "value", "confidence", "soft")})
-print(ex["pages"][0]["warnings"])
-PY
-```
-
-A full-page, axis-aligned single scan with no text layer and a native integer
-density of 108–150 DPI is rendered at source density and doubled with OpenCV
-exact linear interpolation (maximum 9 million output pixels). The 144 DPI
-sample becomes 3368 rows × 2380 columns. Other scans and the optional mobile
-reader retain 216 DPI. Word boxes remain page-relative. Blur checks still see
-grayscale, not sharpened or binarized pixels. There is no confidence-based
-retry. The cache version changed; existing job decisions are not rewritten.
-
-Different tessdata and builds can still disagree. Do not pick the highest
-score across resolutions or treat an O/0 correction as independent proof.
-If a word is weak or blurred, keep the hold and check the original.
+If the engine cannot start, confirm `tesseract --list-langs` includes eng.
+A working Tesseract binary is not enough if a stale TESSDATA_PREFIX points it
+at the wrong language folder. Try `(unset TESSDATA_PREFIX; bash run.sh --check)`
+only when that variable is stale. No permanent PATH or profile edits required.

@@ -97,7 +97,7 @@ def reader_chain():
     return ()
 
 
-PREPROCESS_VERSION = "cv-native2x-216-eng-tsv-v3"
+PREPROCESS_VERSION = "cv-native2x-otsu-216-eng-tsv-v4"
 TEMPLATE_VERSION = "supplier-po-lines-v8"
 
 

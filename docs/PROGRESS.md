@@ -21,6 +21,33 @@ Prefer real end-to-end integrations over additional mocks; continue independent 
 Use the current PR head, not the older commit links. Keep the full ten-part
 delivery order above. Later dated sections are a record, not a new work queue.
 
+## 2026-12-29 — Mac launcher and second scan correction (before Phase 6)
+
+- **Reopened.** Native 2× interpolation alone did **not** fix the Mac: normalized
+  V006 was 46.86. Raw word not reported. Apply a single Otsu threshold to the
+  enlarged Tesseract input only; check blur on the unthresholded grayscale crop.
+  No change to word floors, native scan bounds, policy, allocation or call cap.
+  New cache version. Scan 09 on Linux Tesseract 5.5.0: raw V006 65.50, approved
+  with one allocation and zero generations. Replayed both a weak O/0 read and a
+  correct-but-weak digit string: review only, no ledger change. Synthetic only.
+- **Launcher.** Read [Mac setup](../README.md#run-on-a-mac). Node 24 keg is
+  preferred on Darwin for the child only. No profile edits or venv deletion.
+  `bash run.sh --check` passed nine checks including the UI assets, live ASGI
+  worker and API on temporary SQLite. Repeated with broken first Node and a
+  simulated Homebrew prefix. Both demo and team flows passed in Chromium against
+  real loopback servers. These are Linux checks, not native macOS results.
+- **Opt-in probes.** `bash run.sh --check-models`: isolated mobile OCR, local
+  Ollama text and image routes, verified GLiNER/BGE hybrid (6/6 smoke queries).
+  Generative calls clean/text/image 0/1/1. Mobile and generated cases stayed
+  in review. No provider charges, external messages or automatic model downloads.
+- **Regression.** SQLite 475 passed, `bash run.sh --check-postgres` 475 passed
+  on disposable PostgreSQL + vector; 116/116 scenarios per engine. Ruff and web
+  build passed. 16/16 demo decisions (0/9 false approvals). Frozen local gate
+  passed, drop-total blocked; 56 scored observations unchanged. See EVALUATION.md.
+- **Next:** collect native Apple Silicon output before Phase 6. Verify optional
+  model and database paths separately. Compose, production integration, held-out
+  comparison and all later priorities remain in scope.
+
 ## 2026-12-29 — Pre-Phase 6: Mac Tesseract vendor regression
 
 - **Problem.** On the Mac, 09 returned `VO06` at 46.69 at 216 DPI. The correct

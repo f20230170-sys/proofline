@@ -175,3 +175,11 @@ Compared before/after worker outputs for local and drop-total, both cache modes:
 all 56 scored observations were identical. Only the manifest changed in the
 reference; no labels, predictions or limits changed. The held-out gate is
 not evidence of Mac OCR reliability. See the [scan check](LOCAL_READING.md#mac-scan-check).
+
+### Low-resolution OCR input: quay-v11
+
+Manifest `ef9f352574222e4915a128477292b8db5e87342d23dd7b691e690cde3fcfcb07` versions the one-pass OCR change. Compared v10 and v11
+local and drop-total workers before changing the reference manifest. All 56
+scored rows matched across both cache modes; labels, thresholds and reference
+predictions are unchanged. Local passed; drop-total stayed blocked. This is
+not a native macOS measurement. See [scan checks](LOCAL_READING.md#mac-scan-check).

@@ -57,8 +57,12 @@ def digital_rows(page):
             yield {"line": raw, "box": list(unit & fitz.Rect(0, 0, 1, 1))}
 
 
-def ocr_rows(image, rotation, remaining):
-    ok, png = cv2.imencode(".png", image)
+def ocr_rows(image, rotation, remaining, enlarged=False):
+    # A single page-wide split of ink and paper stops Tesseract reinterpreting
+    # the invented gray edges of a 2x scan. Never score blur on this binary
+    # rendering: thresholding could make even an illegible digit look sharp.
+    pixels = cv2.threshold(image, 0, 255, cv2.THRESH_OTSU)[1] if enlarged else image
+    ok, png = cv2.imencode(".png", pixels)
     if not ok:
         raise ValueError("OCR image encoding")
     output = subprocess.run(
@@ -122,7 +126,7 @@ def ocr_rows(image, rotation, remaining):
     return rows
 
 
-def tesseract_raster(page):
+def scan_dpi(page):
     """Use an integer scale for a single low-resolution page scan, not a logo.
 
     Rendering e.g. 144 dpi at 216 dpi resamples adjacent strokes differently
@@ -148,11 +152,18 @@ def tesseract_raster(page):
                 and abs(height - bounds.height * dpi / 72) < 1
                 and abs(width - bounds.width * dpi / 72) < 1
             ):
-                gray = grayscale(page, dpi)
-                return cv2.resize(
-                    gray, None, fx=2, fy=2, interpolation=cv2.INTER_LINEAR_EXACT
-                )
-    return grayscale(page, OCR_DPI)
+                return dpi
+    return None
+
+
+def tesseract_raster(page):
+    dpi = scan_dpi(page)
+    if dpi is None:
+        return grayscale(page, OCR_DPI), False
+    native = grayscale(page, dpi)
+    return cv2.resize(
+        native, None, fx=2, fy=2, interpolation=cv2.INTER_LINEAR_EXACT
+    ), True
 
 
 def grayscale(page, dpi):
@@ -168,7 +179,10 @@ def recognise(page, deadline):
     engine = readers.ocr_backend()
     if engine not in ("tesseract", "mobile"):
         return [], 0, [], ["Unknown OCR backend; verify against original"]
-    image = grayscale(page, OCR_DPI) if engine == "mobile" else tesseract_raster(page)
+    if engine == "mobile":
+        image = grayscale(page, OCR_DPI)
+    else:
+        image, enlarged = tesseract_raster(page)
     warnings = (
         ["PP-OCR mobile: verify regions against original"] if engine == "mobile" else []
     )
@@ -187,7 +201,7 @@ def recognise(page, deadline):
             if engine == "mobile":
                 rows = readers.mobile(raster, turn, remaining, original_box)
             else:
-                rows = ocr_rows(raster, turn, remaining)
+                rows = ocr_rows(raster, turn, remaining, enlarged)
         except (
             OSError,
             subprocess.SubprocessError,

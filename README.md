@@ -17,6 +17,36 @@ brew install python@3.12 tesseract node@24
 export PATH="$(brew --prefix node@24)/bin:$PATH"
 ```
 
+**Verify the local setup before starting the demo:**
+
+```bash
+bash run.sh --check
+```
+
+Use the existing checkout. The launcher prefers Homebrew Node 24 on macOS,
+including a fresh VS Code terminal with a broken older Node. It changes PATH for
+this command only. No activation, Docker, API keys or production database needed.
+It installs the development dependencies in .venv, checks English OCR, builds
+the UI and exercises the API, worker, clean scan and review/ledger controls.
+Package installation may use the package registries. No model pull or hosted
+inference. Expect **9 passed**. If 09 is held, keep the hold and see the
+[scan diagnostics](docs/LOCAL_READING.md#mac-scan-check). Do not reset a ledger.
+
+Optional checks, run **one at a time** after the core check:
+
+- `bash run.sh --check-models`: opt in to real synthetic PP-OCR in .venv-ocr,
+  then the already-installed Ollama [text and image reader](docs/LOCAL_READING.md)
+  on loopback. Start the trusted local Ollama service first. Also tests installed
+  [GLiNER](docs/SYSTEM_ONE.md) and [BGE](docs/RETRIEVAL.md) checkpoints in the
+  documented locations, or the directories explicitly exported there. Read
+  “Not checked” as missing verification, not a pass. No model installation.
+- `bash run.sh --check-postgres`: optional full regression with locally installed
+  PostgreSQL tools and matching pgvector. Put their pg_config on PATH first.
+  The helper starts a temporary cluster on a random loopback port, checks its
+  data directory, creates a test database and extension there and checks all
+  planned scenarios. Never pass an existing database URL. No running service
+  required. The demo uses SQLite even if this optional check is unavailable.
+
 **First run or clean demo** (starts a new, synthetic local SQLite ledger):
 
 ```bash
@@ -68,8 +98,7 @@ uv venv --python 3.12 --managed-python --seed .venv &&
   .venv/bin/python -m pip --version
 ```
 
-After switching branches, rebuild the UI even if an older web/dist exists:
-`(cd web && npm ci && npm run build)`. Then run `bash run.sh --demo`.
+After switching branches, run `bash run.sh --check` to rebuild and verify the UI. Then run `bash run.sh --demo`.
 No database reset is required. Keep the newly printed path for this session.
 
 ## Multiple invoices and offline email intake

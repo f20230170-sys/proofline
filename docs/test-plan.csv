@@ -1,6 +1,6 @@
 ID,Scenario,Expected behaviour,Fixture,Status,Pytest node
 T001,Digital PDF,Parse all fields,01 digital invoice,Passed,tests/test_evidence.py::test_proof[T001]
-T002,Clean scan,Verify or hold for review,09 native 2x Tesseract; exact hold and no allocation at 46.69 in tests/test_unfamiliar.py::test_low_confidence_vendor_scan; optional PP-OCRv4 mobile review-only probe tests/live_readers.py and offline region geometry,Passed,tests/test_core.py::test_scan
+T002,Clean scan,Verify or hold for review,09 native 2x Otsu + grayscale blur; tests/check_mac.py isolated UI/API worker; exact hold and no allocation at 46.69 and 46.86 in tests/test_unfamiliar.py::test_low_confidence_vendor_scan; optional PP-OCRv4 mobile review-only probe tests/live_readers.py and offline region geometry,Passed,tests/test_core.py::test_scan
 T003,Multiple pages,Combine pages and review totals,01 + 04 combined,Passed,tests/test_intake.py::test_multiple_pages[4-PDF]
 T004,Mixed text and scans,Route each page separately,01 + 09 combined,Passed,tests/test_intake.py::test_multiple_pages[9-OCR]
 T005,Rotated scan,Correct or request review,Independent raster at 90 / 180 / 270 degrees; source boxes on original page,Passed,tests/test_unfamiliar.py::test_raster_turns[270]

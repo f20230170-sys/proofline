@@ -114,13 +114,35 @@ def test_scan_scale(dpi, rotation, coverage, expected):
             stream=cv2.imencode(".png", raster)[1].tobytes(),
         )
         page.set_rotation(rotation)
-        img = page_reader.tesseract_raster(page)
+        img, enlarged = page_reader.tesseract_raster(page)
+        assert enlarged == (expected == 288)
         dims = (expected * 3, expected * 2)
         assert img.shape == (dims[::-1] if rotation else dims)
         assert img.dtype == np.uint8 and img.min() == 0
 
 
-def test_low_confidence_vendor_scan(store, monkeypatch):
+def test_scan_binary_does_not_hide_blur(monkeypatch):
+    # A local blur must still hold even when the thresholded glyph looks sharp.
+    img = np.full((96, 96), 255, dtype=np.uint8)
+    img[24:72, 36:60] = 35
+    gray = cv2.GaussianBlur(img, (0, 0), 5)
+    saved = gray.copy()
+
+    def confident(*args, **kw):
+        sent = cv2.imdecode(np.frombuffer(kw["input"], np.uint8), cv2.IMREAD_GRAYSCALE)
+        assert set(np.unique(sent)) == {0, 255}
+        return subprocess.CompletedProcess(
+            args, 0, b"5\t1\t1\t1\t1\t1\t14\t14\t68\t68\t99.9\t1234\n"
+        )
+
+    monkeypatch.setattr(page_reader.subprocess, "run", confident)
+    [row] = page_reader.ocr_rows(gray, 0, 3, True)
+    assert np.array_equal(gray, saved)
+    assert row["words"][0][-1] is True
+
+
+@pytest.mark.parametrize(("word", "score"), [("VO06", 46.69), ("V006", 46.86)])
+def test_low_confidence_vendor_scan(store, monkeypatch, word, score):
     # Replay the Mac word observation, not a mocked financial decision.
     # A plausible O/0 correction and an exact PO must not release this hold.
     from test_core import raw
@@ -131,8 +153,8 @@ def test_low_confidence_vendor_scan(store, monkeypatch):
         if row["line"].startswith("Vendor ID:"):
             start, end, box, _, _ = row["words"][-1]
             assert end - start == 4
-            row["line"] = row["line"][:start] + "VO06"
-            row["words"][-1] = (start, end, box, 46.69, False)
+            row["line"] = row["line"][:start] + word
+            row["words"][-1] = (start, end, box, score, False)
             break
     else:
         pytest.fail("missing vendor evidence")
@@ -141,7 +163,7 @@ def test_low_confidence_vendor_scan(store, monkeypatch):
     job = send(body)
     unchanged(store, before, job)
     src = job["ex"]["sources"]["vendor"]
-    assert (src["raw"], src["value"], src["confidence"]) == ("VO06", "V006", 46.69)
+    assert (src["raw"], src["value"], src["confidence"]) == (word, "V006", score)
     assert "Vendor ID" in job["reason"] and "low word confidence" in job["reason"]
     assert not job["ex"]["calls"]
 
