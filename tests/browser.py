@@ -6,9 +6,8 @@ from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from ledger_factory import pdf  # noqa: E402
 from test_unfamiliar import form, scan  # noqa: E402
-
-from generate import pdf, split_invoice  # noqa: E402
 
 with sync_playwright() as pw:
     browser = pw.chromium.launch(
@@ -57,7 +56,7 @@ with sync_playwright() as pw:
     page.locator("section .pill").first.wait_for()
     page.get_by_role("button", name="Process invoice").first.click()
     page.get_by_role("button", name="Core sequences", exact=True).click()
-    page.locator(".guideRows > .bar").filter(has_text="07-discrepancy").get_by_role(
+    page.locator(".guideRows > .bar").filter(has_text="07-price-variance").get_by_role(
         "button", name="Run", exact=True
     ).click()
     page.get_by_placeholder("Required justification").fill("Issued amount is incorrect")
@@ -66,10 +65,9 @@ with sync_playwright() as pw:
     page.get_by_text("Issued amount is incorrect", exact=True).first.wait_for()
     page.get_by_role("button", name="Process invoice").first.click()
     page.get_by_role("button", name="Core sequences", exact=True).click()
-    page.locator(".guideRows > .bar").filter(has_text="08-correction").get_by_role(
-        "button", name="Run", exact=True
-    ).click()
-    page.get_by_text("Prior rejected version linked", exact=True).wait_for()
+    page.locator(".guideRows > .bar").filter(
+        has_text="08-separate-receipt"
+    ).get_by_role("button", name="Run", exact=True).click()
     page.get_by_text("All checks passed.", exact=False).first.wait_for()
     page.get_by_role("button", name="Process invoice").first.click()
     page.get_by_role("button", name="Core sequences", exact=True).click()
@@ -82,13 +80,13 @@ with sync_playwright() as pw:
     source.get_by_text("View source edition").first.click()
     expect(source.locator(".quoted").first).to_contain_text("Confirm an open order")
     page.get_by_role("button", name="Review queue").first.click()
-    page.get_by_text("INV-506", exact=True).wait_for()
+    page.get_by_text("OS-114", exact=True).wait_for()
     banner = page.get_by_role("region", name="Review deadlines")
     expect(banner).to_contain_text("due within 24h")
     expect(banner).to_contain_text("No active discounts in open reviews")
     expect(page.get_by_role("columnheader", name="Review by · IST")).to_be_visible()
-    expect(page.locator("tr").filter(has_text="INV-506")).to_contain_text(
-        "48h review target"
+    expect(page.locator("tr").filter(has_text="OS-114")).to_contain_text(
+        "Net due date"
     )
     page.get_by_text("Overview", exact=True).first.click()
     page.wait_for_timeout(600)
@@ -99,7 +97,15 @@ with sync_playwright() as pw:
         {
             "name": "extra.pdf",
             "mimeType": "application/pdf",
-            "buffer": pdf(no="EXTRA-1", extra="Shipping: 99"),
+            "buffer": pdf(
+                no="EXTRA-1",
+                v="V026",
+                vendor_name="Sora Ceramics",
+                po="PO-8601",
+                items=["MUG | Stoneware mug | 1 | 360 | 360"],
+                net=360,
+                extra="Shipping: 99",
+            ),
         }
     )
     page.get_by_role("button", name="Submit invoice", exact=True).click()
@@ -149,7 +155,18 @@ with sync_playwright() as pw:
         {
             "name": "conflict.pdf",
             "mimeType": "application/pdf",
-            "buffer": split_invoice(no="ORDER-CONFLICT", header_po="PO-101"),
+            "buffer": pdf(
+                no="ORDER-CONFLICT",
+                v="V048",
+                vendor_name="Clearwave IT",
+                line_orders=True,
+                po="PO-7901",
+                items=[
+                    "PO-7901 | RTR | Edge router | 1 | 8200 | 8200",
+                    "PO-7902 | SWT | Network switch | 2 | 4200 | 8400",
+                ],
+                net=16600,
+            ),
         }
     )
     page.get_by_role("button", name="Submit invoice", exact=True).click()
@@ -170,7 +187,7 @@ with sync_playwright() as pw:
 
     page.route("**/api/v1/invoices/batch", lose_response, times=1)
     part = (
-        Path(__file__).resolve().parents[1] / "samples" / "12-partial.pdf"
+        Path(__file__).resolve().parents[1] / "samples" / "12-first-delivery.pdf"
     ).read_bytes()
     doc = {"name": "repeated.pdf", "mimeType": "application/pdf", "buffer": part}
     invalid = {**doc, "name": "wrong.pdf", "buffer": b"not a document"}
@@ -196,11 +213,12 @@ with sync_playwright() as pw:
     page.get_by_role("button", name="Process invoice").first.click()
     today = datetime.now(timezone(timedelta(hours=5, minutes=30))).date()
     held = pdf(
-        v="V006",
+        v="V026",
+        vendor_name="Sora Ceramics",
         no="TIMING-42",
-        po="PO-606",
-        items=["BOX | Shipping box | 5 | 120 | 600"],
-        net=600,
+        po="PO-8601",
+        items=["MUG | Stoneware mug | 2 | 350 | 700"],
+        net=700,
         day=str(today),
         terms="1.5%/10, Net 30",
     )
@@ -208,16 +226,16 @@ with sync_playwright() as pw:
         {"name": "terms.pdf", "mimeType": "application/pdf", "buffer": held}
     )
     page.get_by_role("button", name="Submit invoice", exact=True).click()
-    expect(page.get_by_text("Potential saving: INR 10.62", exact=False)).to_be_visible()
+    expect(page.get_by_text("Potential saving: INR 12.39", exact=False)).to_be_visible()
     page.get_by_text("Supplier frequency", exact=False).first.click()
     expect(
         page.get_by_text("Need at least 8 prior invoices", exact=False)
     ).to_be_visible()
     page.get_by_label("Show navigation").click()
     page.get_by_role("button", name="Review queue").first.click()
-    expect(banner).to_contain_text("INR 10.62")
+    expect(banner).to_contain_text("INR 12.39")
     expect(page.locator("tr").filter(has_text="TIMING-42")).to_contain_text(
-        "1.5% of gross INR 708.00"
+        "1.5% of gross INR 826.00"
     )
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
     browser.close()

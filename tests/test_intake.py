@@ -157,7 +157,7 @@ def test_order_status(store, state):
 
 
 def test_zero_price_register(store):
-    from generate import header, rows
+    from ledger_factory import header, rows
 
     book = [row.copy() for row in rows]
     book[0][header.index("price")] = 0

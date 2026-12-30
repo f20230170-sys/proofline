@@ -1,8 +1,12 @@
 # Proofline — Every decision backed by evidence
 
+## Dock 60 · active synthetic set
+
+The active invoices and register now use [Dock 60](docs/WORKFLOW_LAB.md). Preserve the pinned register, PDFs and intended decisions together. Earlier examples below and previous comparison suites are historical regression evidence, not active demonstration data.
+
 ## Phase 7 · evidence boundaries
 
-Keep [Inlet](docs/INLET.md) and Marlin snapshots separate from the mutable 100-submission demo and the release gate. Never retune a measured label or remove failed providers to improve a chart. Use a new version and new source digest for new labels, preserve both ledgers for replay, and measure again before publishing. Always report holds alongside false approvals, actual provider responses separately from calls and local resource use separately from hosted fees. No hosted comparison without explicit permission.
+Keep [Inlet](docs/INLET.md) and Marlin snapshots separate from the mutable 60-document demo and the release gate. Never retune a measured label or remove failed providers to improve a chart. Use a new version and new source digest for new labels, preserve both ledgers for replay, and measure again before publishing. Always report holds alongside false approvals, actual provider responses separately from calls and local resource use separately from hosted fees. No hosted comparison without explicit permission.
 
 ## Phase 6.5 · deployment boundary
 

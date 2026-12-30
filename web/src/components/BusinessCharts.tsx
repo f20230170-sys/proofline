@@ -1,3 +1,4 @@
+import dock from "../data/dock.json";
 import { useState } from "react";
 import inlet from "../data/inlet.json";
 import inletCache from "../data/inlet-cache.json";
@@ -122,7 +123,7 @@ export function BusinessCharts({ rows }: { rows: any[] }) {
   );
 }
 export function HybridEvidence() {
-  const [selected, choose] = useState("inlet");
+  const [selected, choose] = useState("dock");
   const snapshot = selected === "inlet" ? inlet : original;
   const cache = selected === "inlet" ? inletCache : originalCache;
   const get = (arm: string) => snapshot.runs.find((r) => r.arm === arm)!;
@@ -133,70 +134,210 @@ export function HybridEvidence() {
   const delta = hybrid.fields - control.fields;
   return (
     <>
-      <section className="hybridStory">
+      <section
+        className="hybridStory"
+        aria-label={selected === "dock" ? "Architecture comparison" : undefined}
+      >
         <div className="bar">
-          <h2>When does hybrid extraction help?</h2>
+          <h2>Where does hybrid processing help?</h2>
           <select
             aria-label="Benchmark dataset"
             value={selected}
             onChange={(e) => choose(e.target.value)}
           >
+            <option value="dock">Dock · 60 invoices</option>
             <option value="inlet">
-              {inlet.suite} · {inlet.runs[0].n} invoices
+              Archive · {inlet.suite} · {inlet.runs[0].n} invoices
             </option>
             <option value="marlin">
-              {original.suite} · {original.runs[0].n} invoices
+              Archive · {original.suite} · {original.runs[0].n} invoices
             </option>
           </select>
         </div>
-        <p>
-          {selected === "inlet"
-            ? "New supplier layouts, scans and reissues. Labels were fixed before the first run."
-            : "Earlier development set."}{" "}
-          The hybrid reader calls NuExtract only for incomplete evidence. The
-          same financial rules decide in all four runs.
-        </p>
-        {incomplete ? (
-          <p role="alert">
-            Incomplete provider evidence. See individual runs before comparing.
-          </p>
+        {selected === "dock" ? (
+          <DockResults />
         ) : (
           <>
-            <div className="forecast">
-              <div>
-                <small>Calls avoided vs direct</small>
-                <b>
-                  {direct.calls - hybrid.calls} of {direct.calls}
-                </b>
-              </div>
-              <div>
-                <small>Fewer tokens vs direct</small>
-                <b>{pct(direct.tokens - hybrid.tokens, direct.tokens)}</b>
-              </div>
-              <div>
-                <small>Hybrid vs direct · in review</small>
-                <b>
-                  {hybrid.review} vs {direct.review}
-                </b>
-              </div>
-            </div>
+            {" "}
             <p>
-              Rules alone got {control.correct}/{control.n} decisions right in{" "}
-              {duration(control.totalMs)}. Hybrid got {hybrid.correct}/
-              {hybrid.n} right in {duration(hybrid.totalMs)} with{" "}
-              {delta === 0
-                ? "the same number of correct fields"
-                : `${Math.abs(delta)} ${delta > 0 ? "more" : "fewer"} correct ${Math.abs(delta) === 1 ? "field" : "fields"}`}
-              . Calling the model every time took {duration(direct.totalMs)}.
+              {selected === "inlet"
+                ? "New supplier layouts, scans and reissues. Labels were fixed before the first run."
+                : "Earlier development set."}{" "}
+              The hybrid reader calls NuExtract only for incomplete evidence.
+              The same financial rules decide in all four runs.
             </p>
+            {incomplete ? (
+              <p role="alert">
+                Incomplete provider evidence. See individual runs before
+                comparing.
+              </p>
+            ) : (
+              <>
+                <div className="forecast">
+                  <div>
+                    <small>Calls avoided vs direct</small>
+                    <b>
+                      {direct.calls - hybrid.calls} of {direct.calls}
+                    </b>
+                  </div>
+                  <div>
+                    <small>Fewer tokens vs direct</small>
+                    <b>{pct(direct.tokens - hybrid.tokens, direct.tokens)}</b>
+                  </div>
+                  <div>
+                    <small>Hybrid vs direct · in review</small>
+                    <b>
+                      {hybrid.review} vs {direct.review}
+                    </b>
+                  </div>
+                </div>
+                <p>
+                  Rules alone got {control.correct}/{control.n} decisions right
+                  in {duration(control.totalMs)}. Hybrid got {hybrid.correct}/
+                  {hybrid.n} right in {duration(hybrid.totalMs)} with{" "}
+                  {delta === 0
+                    ? "the same number of correct fields"
+                    : `${Math.abs(delta)} ${delta > 0 ? "more" : "fewer"} correct ${Math.abs(delta) === 1 ? "field" : "fields"}`}
+                  . Calling the model every time took {duration(direct.totalMs)}
+                  .
+                </p>
+              </>
+            )}
+            <small>
+              Fixed synthetic comparison, independent of workspace filters.
+              Fewer tokens do not establish cash savings.
+            </small>
+            <Comparison
+              key={snapshot.manifest}
+              snapshot={snapshot}
+              cache={cache}
+            />
           </>
-        )}
-        <small>
-          Fixed synthetic comparison, independent of workspace filters. Fewer
-          tokens do not establish cash savings.
-        </small>
+        )}{" "}
       </section>
-      <Comparison key={snapshot.manifest} snapshot={snapshot} cache={cache} />
     </>
+  );
+}
+
+function DockResults() {
+  const [base, local] = dock.runs;
+  const titles = ["Rules + Tesseract", "Hybrid · local AI"];
+  return (
+    <div className="dockResults">
+      <div className="bar">
+        <span>Dock 60 · Recorded synthetic run</span>
+        <span>Linux CPU · SQLite</span>
+      </div>
+      <div className="kgrid">
+        <Bars
+          label="Invoice decisions · both runs"
+          base={base.n}
+          items={[
+            [base.approved + " approved", base.approved, "var(--green)"],
+            [base.review + " in review", base.review, "var(--amber)"],
+            [base.rejected + " rejected", base.rejected, "var(--red)"],
+          ]}
+        />
+        <Bars
+          label="Correct first suggestion · implied orders"
+          base={base.hits.length}
+          items={dock.runs.map((r, i) => [
+            titles[i] + " · " + r.top + " of " + r.hits.length,
+            r.top,
+            i ? "var(--blue)" : "var(--violet)",
+          ])}
+        />
+      </div>
+      <p>
+        <b>Better shortlist, same decision.</b> On invoice 19, the hybrid search
+        put the office cleaning order first for “Janitorial work for the
+        workplace”. Both systems held it for verification. Neither found the
+        correct first choice for 20, 21 or 22.
+      </p>
+      <div className="dockScroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Measure</th>
+              {titles.map((t) => (
+                <th key={t}>{t}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {(
+              [
+                ["Decisions matching labels", (r) => r.correct + " / " + r.n],
+                [
+                  "False approvals",
+                  (r) => r.falseApprovals + " / " + r.negative,
+                ],
+                [
+                  "Fields matching labels",
+                  (r) => r.fields + " / " + r.possible,
+                ],
+                [
+                  "Correct in first three",
+                  (r) =>
+                    r.hits.filter((x) => x.rank && x.rank <= 3).length +
+                    " / " +
+                    r.hits.length,
+                ],
+                ["Generative reads", (r) => r.calls + " / " + r.n],
+                ["Reader tokens", (r) => String(r.tokens)],
+                ["Median per invoice", (r) => duration(r.medianMs)],
+                ["95th percentile", (r) => duration(r.p95Ms)],
+                ["External API charges", (r) => "$" + r.apiUsd.toFixed(2)],
+              ] as [string, (r: typeof base) => string][]
+            ).map(([label, value]) => (
+              <tr key={label}>
+                <th scope="row">{label}</th>
+                {dock.runs.map((r) => (
+                  <td key={r.arm}>{value(r)}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <details>
+        <summary>Compare purchase order suggestions</summary>
+        <p>
+          Searches with a single intended order, excluding reissues, ambiguous
+          requests and unrelated orders. A suggestion cannot authorise posting.
+        </p>
+        <div className="dockScroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Invoice</th>
+                <th>Target</th>
+                <th>Fuzzy first</th>
+                <th>Hybrid first</th>
+              </tr>
+            </thead>
+            <tbody>
+              {base.hits.map((x, i) => (
+                <tr key={x.id}>
+                  <th scope="row">{x.id}</th>
+                  <td>{x.target}</td>
+                  {[x, local.hits[i]].map((hit, j) => (
+                    <td key={j}>
+                      {hit.first || "None"} ·{" "}
+                      {hit.rank === 1 ? "Match" : "Miss"}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
+      <small>
+        One synthetic development run, not a forecast. Local reading ran on{" "}
+        {local.routes.join(", ")} without improving the final field score. API
+        charges exclude hardware and electricity.
+      </small>
+    </div>
   );
 }

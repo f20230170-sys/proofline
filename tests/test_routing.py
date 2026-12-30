@@ -302,9 +302,8 @@ def test_single_proposal_conflicts_with_printed_support(store, monkeypatch):
 
 @pytest.mark.parametrize("case", ["wrong_sku", "tie", "invalid_choice"])
 def test_bounded_advice(store, monkeypatch, case):
+    from ledger_factory import rows
     from test_core import raw
-
-    from generate import rows
 
     monkeypatch.setenv("PROOFLINE_ENABLE_JEV", "1")
     monkeypatch.setenv("TYPESAFE_API_KEY", "test-only")
@@ -457,9 +456,8 @@ def test_unresolved_signal_is_not_corroborated(store, monkeypatch):
 
 
 def test_final_match_rechecks_register_after_ranking(store):
+    from ledger_factory import rows
     from test_core import raw
-
-    from generate import rows
 
     before = ledger(store)
     proposal = extract.extract(raw(3))

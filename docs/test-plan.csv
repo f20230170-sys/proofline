@@ -4,7 +4,7 @@ T002,Clean scan,Verify or hold for review,09 native 2x Otsu + grayscale blur; te
 T003,Multiple pages,Combine pages and review totals,01 + 04 combined,Passed,tests/test_intake.py::test_multiple_pages[4-PDF]
 T004,Mixed text and scans,Route each page separately,01 + 09 combined,Passed,tests/test_intake.py::test_multiple_pages[9-OCR]
 T005,Rotated scan,Correct or request review,Independent raster at 90 / 180 / 270 degrees; source boxes on original page,Passed,tests/test_unfamiliar.py::test_raster_turns[270]
-T006,Blurred scan,Escalate unreliable results,Soft-focus 49 and identical copy 92 in portfolio_demo.py; 43–47 and rescan 48 in tests/test_guided.py::test_damaged_scans; independent raster with local blur on invoice number + gross; clean control and no allocation,Passed,tests/test_unfamiliar.py::test_scan_quality[6]
+T006,Blurred scan,Escalate unreliable results,Dock 43 and 47 in tests/test_guided.py::test_dock; independent raster with local blur on invoice number + gross; clean control and no allocation,Passed,tests/test_unfamiliar.py::test_scan_quality[6]
 T007,Damaged file,Fail without allocating,Truncated PDF,Passed,tests/test_intake.py::test_damaged_file
 T008,Password-protected file,Request readable copy,01 with password,Passed,tests/test_intake.py::test_protected_file
 T009,Non-PDF,Refuse upload,Invalid bytes named bad.pdf,Passed,tests/test_document.py::test_upload
@@ -82,7 +82,7 @@ T080,Jev offline,No probabilistic approval,02 missing local checkpoint plus simu
 T081,Embedding model offline,Fallback,02 with local BGE directory absent; fuzzy shortlist and lexical quote; no allocation or invented effective date,Passed,tests/test_retrieval.py::test_missing_bge_and_empty_date
 T082,Low confidence,At most one reading then review,14 labelled proposals on independent form plus zero-call control and text/image budget in tests/test_local_readers.py,Passed,tests/test_routing.py::test_labelled_threshold_sweep
 T083,Readings disagree,Preserve original and hold,Source versus vendor PO or SKU conflicts plus conflicting bounded order advice; ledger unchanged,Passed,tests/test_routing.py::test_disagreement_preserves_source
-T084,Incorrect semantic suggestion,Exact checks dominate,23–28 guided order search plus 03 local double suggests a conflicting order at 0.999; automation and reviewer cannot post,Passed,tests/test_system_one.py::test_local_wrong_order_blocks_exact_match
+T084,Incorrect semantic suggestion,Exact checks dominate,17–24 Dock order search plus 03 local double suggests a conflicting order at 0.999; automation and reviewer cannot post,Passed,tests/test_system_one.py::test_local_wrong_order_blocks_exact_match
 T085,Database offline,No committed approval,"Private PostgreSQL stopped before and after commit; retry confirms split comparison and both orders in register, SQL, journal and outbox",Passed,tests/test_outage.py::test_postgres_outage
 T086,Worker stopped,Reclaim stale job,Third stale lease parks the job; explicit retry keeps its ID; tests/test_deployment.py checks missing and stale company heartbeats; two transient connection failures recover,Passed,tests/test_workflow.py::test_lease_limit_and_retry
 T087,Repeated email,Stable request key,Lost HTTP receipt; replay reversed slots; changed bytes conflict; one ledger effect,Passed,tests/test_batch.py::test_email_lost_response
@@ -102,7 +102,7 @@ T100,Template variation,Route to model or review,Independent PDF: reordered item
 T101,Same key submitted twice,Return existing job,Retry and conflicting digest,Passed,tests/test_core.py::test_idempotency
 T102,Crash after approval,No second allocation,Replayed worker after commit,Passed,tests/test_evidence.py::test_replay_after_commit
 T103,Failed notification,Retry delivery,Six simulated lost acknowledgements; preserve pending ID and require manager redrive,Passed,tests/test_workflow.py::test_delivery_budget_and_redrive
-T104,Extraction version changed,Miss incompatible cache,42 repeat and duplicate check in tests/test_guided.py; template version plus OCR and all four reader arms in tests/test_local_readers.py,Passed,tests/test_intake.py::test_cache_version
+T104,Extraction version changed,Miss incompatible cache,01 repeat and duplicate check in tests/test_guided.py; template version plus OCR and all four reader arms in tests/test_local_readers.py,Passed,tests/test_intake.py::test_cache_version
 T105,Updated balance,Recheck,Four units left vs five requested,Passed,tests/test_controls.py::test_review_rechecks_changed_balance
 T106,Same PO across organisations,Isolate,Same PDF and PO reference; tests/browser_teams.py switching; changed opening holds north only; south gets the sole receipt and remains balanced,Passed,tests/test_workspaces.py::test_identical_refs_proved_separately
 T107,Different company policies,Apply correct profile,PO-707 North 5% vs South 2%; reconcile actual invoice net and SQL line independently per workspace,Passed,tests/test_workspaces.py::test_company_policies
@@ -112,6 +112,6 @@ T110,Review deadline approaching,Prioritise,Same projected cutoff; parallel loca
 T111,Available discount,Show potential saving,Inclusive last day; gross basis; separate currencies and per-bill half-up rounding,Passed,tests/test_operations.py::test_active_terms
 T112,Expired discount,Mark expired,First second past local midnight; invalid terms; no closed or stale estimates in totals,Passed,tests/test_operations.py::test_discount_expiry
 T113,Correction feedback,Keep original and corrected fields,07 original and corrected values via Core sequences; PDF location in tests/browser.py; reviewer confirmation in tests/browser_teams.py,Passed,tests/test_intake.py::test_policy_and_correction
-T114,Model regression,Do not promote,quay-v14 14 labelled invoices; chart and ROI assertions in tests/browser_visual.py; separate 26-document lab in tests/test_guided.py; Marlin v1 15 and Inlet v2 16 labelled cases with paired cache replays in tests/test_comparison.py; total removed before rules; cold and warm gate,Passed,tests/test_evaluation.py::test_reader_regression_blocks_promotion
+T114,Model regression,Do not promote,quay-v14 14 labelled invoices; chart and ROI assertions in tests/browser_visual.py; Dock 60 replay and snapshot in tests/test_guided.py; Marlin v1 15 and Inlet v2 16 labelled cases with paired cache replays in tests/test_comparison.py; total removed before rules; cold and warm gate,Passed,tests/test_evaluation.py::test_reader_regression_blocks_promotion
 T115,Read-only simulation,No ledger mutations,07 simulation with before/after state; replay UI in tests/browser.py,Passed,tests/test_evidence.py::test_simulation_preserves_store
 T116,Sensitive traces,Redact and constrain transport,Synthetic canaries; hosted projection with no pixels; loopback-only native text/image tests in tests/test_local_readers.py,Passed,tests/test_privacy.py::test_sensitive_trace_boundaries

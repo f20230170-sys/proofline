@@ -2,7 +2,7 @@
 
 [Local deployment profiles, individual sign-in and health checks](docs/DEPLOYMENT.md)
 
-[100-document workflow lab, manager KPIs and ROI calculator](docs/WORKFLOW_LAB.md)
+[60-document workflow lab, manager KPIs and ROI calculator](docs/WORKFLOW_LAB.md)
 
 [Operator guide, screenshots and synthetic workflow recording](docs/OPERATOR.md)
 
@@ -81,9 +81,9 @@ curl -fsS http://127.0.0.1:8000/health
 
 Expect `{"database":"sqlite","status":"ok"}`. Open [Overview](http://127.0.0.1:8000)
 or [API docs](http://127.0.0.1:8000/docs). Processing 01 consumes the last six
-units of PO-101. Try 06 for a duplicate rejection, then 11 for a distinct invoice
+units of PO-8101. Try 06 for a duplicate rejection, then 11 for a distinct invoice
 held for insufficient balance. The purchase register is in `samples/procurement.xlsx`
-and `samples/procurement.csv`; the 16 PDFs live alongside it. The app seeds
+and `samples/procurement.csv`; 16 core PDFs live alongside it, with 44 more in samples/lab. The app seeds
 the register itself. Do not regenerate or import it to start the demo.
 
 ### Mac setup troubleshooting
@@ -113,7 +113,7 @@ No database reset is required. Keep the newly printed path for this session.
 ## Multiple invoices and offline email intake
 
 In **Process invoice**, choose or drop multiple files at once. For a fresh demo,
-copy `samples/12-partial.pdf` to a second name **outside** the samples folder,
+copy `samples/12-first-delivery.pdf` to a second name **outside** the samples folder,
 then upload both copies and a short text file renamed `bad.pdf`. Expect one approval,
 one duplicate rejection and one file not accepted. You can inspect both jobs.
 **Retry same batch** resends the original selection and key if the response is
@@ -167,19 +167,7 @@ independently. Never repurpose a batch ID for a different selection.
 
 ## Two purchase orders on one invoice (optional, offline)
 
-Use a **fresh demo** without processing sample 01: it consumes the last units on one of the orders.
-In a second terminal at the repository root:
-
-~~~bash
-.venv/bin/python -c 'from generate import procurement_demo; print(procurement_demo())'
-open .demo/procurement
-~~~
-
-1. In **Procurement**, import **register.csv** before the first approval. It adds a synthetic tax identifier. Standard CSV and XLSX files still work.
-2. Upload **conflict.pdf** through **Process invoice**. The short name and vendor code suggest one supplier but the tax ID disagrees. Compare R06 with the original. Expect **Review**, no change to either balance. Editing the ID cannot clear the source conflict.
-3. Upload **split.pdf**. The supplier identifiers agree and each item references a different purchase order. Expect **Approved** with two posted allocations of ₹50,000 net each (₹1,00,000 net, ₹18,000 tax, ₹1,18,000 gross). PO-101 goes from 6 units to 5 and PO-102 from 10 to 9. Upload it again: no second debit.
-
-The generator replaces only these three files in the ignored demo directory. It does not import them, contact a service or change the 16 benchmark inputs. Approval never sends a payment.
+Run 42 in Workflow lab. Compare PO-7901 and PO-7902 in Procurement: one router and two switches allocate INR 8,200 and INR 8,400 net respectively. See tests/test_procurement.py for tax-identity conflicts.
 
 ### Supported register and invoice fields
 
@@ -192,7 +180,7 @@ The generator replaces only these three files in the ignored demo directory. It 
 In **Procurement**, select **Check balances** (manager in named workspaces).
 Open **Balance breakdown**. Each row compares the recorded units and net with the
 order minus prior use and actual postings, not tax-inclusive invoice totals.
-In a fresh demo, sample 01 takes PO-101 from six units and INR 300,000 net
+In a fresh demo, sample 01 takes PO-8101 from six units and INR 27,600 net
 to zero. The duplicate and the excess claim must not use the order again.
 Old lines without original quantities or spend show **Opening evidence needed**.
 
@@ -235,16 +223,9 @@ Use the matching person's key in the sign-in form. Switch user signs out of this
 The file is created with owner-only permissions and excluded from Git and Docker.
 Do not share it or put keys in a command line, screenshot, issue or chat.
 
-1. In **north**, sign in as **maya** (maker) and process sample 07. It needs review.
-   Select **Switch user**. Sign in as **ravi** (reviewer) and open the task from
-   Review queue. His ₹5,000 limit applies to the tax-inclusive amount. He cannot
-   approve the discrepancy, but may reject it with a reason. The PO remains untouched.
-2. Return as **maya** and run sample 08 once. The clean linked revision qualifies
-   under automated rules. Five units and ₹5,000 net remain on PO-707. Run it
-   again as a new request: rejected, same remaining balance.
-3. Sign in as **maya** in **south**. There are no jobs; PO-707 has all ten units.
-   Run 07 here to create a pending invoice. Save a correction separately; an
-   independent person must decide it. **asha** is the manager, with a ₹1,000,000 gross ceiling.
+1. In **north**, sign in as **maya** and run 17 under Order search. Record PO-8901 as a correction with a reason. Switch to **ravi**. The gross exceeds his ₹5,000 approval ceiling. An independent manager must check the evidence.
+2. As **asha**, inspect the review and reject with a reason in the synthetic demo.
+3. In **south**, run 42 on the untouched ledger. Inspect both allocations and check procurement balances as the manager.
    Only managers can import registers, change tolerance or retry a failed job.
    A clean automatic match and a human decision are different paths.
 
@@ -275,15 +256,14 @@ Use a fresh ledger. All named samples appear under Process invoice. Clicking the
 
 | Time | Action | What to point out |
 | --- | --- | --- |
-| 0:00–0:45 | Overview → Process sample (01) | Six laptops consume the remaining six units on PO-101. Show the PDF, evidence, timeline and gross versus net amounts. |
-| 0:45–1:25 | Run 02, then 03 | Missing PO plus an unspecified model goes to review. The explicit 5430 product identifies PO-102. The candidate score is advisory. |
-| 1:25–2:05 | Run 05 before 04 | Both show 73,160 gross. The opaque bundle lacks proof. The three explicit component identifiers and tax calculation support 62,000 net. |
-| 2:05–2:55 | Run 12, 13 and 14 in order | Two 40,000 allocations leave 20,000. The third request for 30,000 stays in review. Show Procurement. The concurrent version uses the automated race test. |
-| 2:55–4:05 | Run 06, then 07. Reject 07 with a reason before running 08. | A changed layout is a duplicate of invoice 01. The price exception on 07 requires investigation. A new linked correction can proceed once the first version is rejected. |
-| 4:05–4:50 | Run 09, then show AI performance and policy replay | Image-only OCR, actual recorded routes and a read-only simulation. Use another fresh 07 without rejection to show a change at 5%. |
-| 4:50–5:00 | Close | Summarise the controls and mention that live model performance remains unmeasured. |
+| 0:00–0:45 | Run 01 | Verify six drums, then inspect PO-8101. |
+| 0:45–1:30 | Run 02 and 03 | Ambiguous gloves versus a unique face shield. |
+| 1:30–2:15 | Compare 04 and 05 | Only the itemised kit supports allocation. |
+| 2:15–3:10 | Run 12–14 in order | Six, eight and four units exhaust PO-8701. |
+| 3:10–4:00 | Run 06 and 11 | A duplicate and an overrun must not consume further balance. |
+| 4:00–5:00 | Compare 19 and 47, then Metrics | Look at suggestions, OCR, holds and measured latency. |
 
-If 08 is submitted while 07 is pending, it stays in review. Reject 07 and recheck 08 with evidence. The demo is stateful. Replaying approved invoices will trigger duplicate protection.
+Use [Dock 60](docs/WORKFLOW_LAB.md) for all cases. Re-running against a used ledger changes outcomes.
 
 ### Which review should I open first?
 
@@ -425,7 +405,7 @@ python benchmark.py
 python -m evaluation
 ```
 
-benchmark.py uses a fresh temporary ledger and disables external calls. It measures offline scenarios only. docs/local-run.json records the observed run. To exercise PostgreSQL supply TEST_DATABASE_URL with a dedicated disposable database ending in _test. The test suite truncates that database's Proofline tables between tests. Never target a working ledger. Run the browser test with a fresh ledger on port 8301, using `python -m playwright install chromium` then `python tests/browser.py` in another terminal. CHROMIUM can point to an existing compatible binary.
+benchmark.py runs the 60 active PDFs on a disposable local ledger without paid calls. Older recorded comparisons are historical.
 
 **Would a worse invoice reader pass?** [Run the offline gate](docs/EVALUATION.md) with `python -m evaluation`. On 14 additional synthetic invoices, the local reader got all 14 decisions right but missed one printed date. Try `python -m evaluation --candidate drop-total` to see why zero false approvals is not enough: all six eligible invoices go to review. Exit 1 is expected for that negative control. No provider keys, Node, running server or business ledger needed. These are not live-model results.
 
@@ -435,4 +415,4 @@ evidence. To validate its test references, run the full suite with
 `python tests/check_plan.py /tmp/proofline-sqlite.xml`. Pass a second XML file from
 a disposable PostgreSQL run to require matching evidence there too.
 See the [audit](docs/AUDIT.md) and [handoff](docs/PROGRESS.md) before extending the demo.
-Run `python generate.py` only if you intend to regenerate the samples and procurement workbooks.
+Use the committed PDFs; see [authoring notes](docs/WORKFLOW_LAB.md) before regenerating.

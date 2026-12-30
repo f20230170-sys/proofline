@@ -11,12 +11,12 @@ const lanes: [string, number[]][] = [
   ["Check duplicates & risk", [8, 9]],
 ];
 const preview = {
-  name: "Dell Technologies",
-  number: "INV-505",
-  po: "PO-101",
-  date: "2026-12-12",
-  tax: 54000,
-  total: 354000,
+  name: "Kaveri Fibre",
+  number: "KF-840",
+  po: "PO-8101",
+  date: "2026-10-01",
+  tax: 4968,
+  total: 32568,
   currency: "INR",
 };
 export function RunPanel({ job, picked, events, inspect }: any) {

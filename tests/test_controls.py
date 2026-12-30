@@ -1,11 +1,11 @@
 """AP exceptions must remain visible even after a reviewer confirms OCR facts."""
 
 import pytest
+from ledger_factory import pdf
 from test_core import process
 from test_ledger import ledger, run
 
 import app
-from generate import pdf
 
 
 @pytest.mark.parametrize(
@@ -183,9 +183,8 @@ def test_advice_cannot_break_tie(store, monkeypatch, failure):
 
 def test_unusual_amount_requires_review(store):
     # Five distinct prior small approvals leave exactly enough for the next order.
+    from ledger_factory import header, rows
     from test_ledger import boxes
-
-    from generate import header, rows
 
     book = [row.copy() for row in rows]
     for row in book:

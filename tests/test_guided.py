@@ -1,61 +1,123 @@
-"""Run the teaching set through the normal queue, with providers disabled."""
+"""Normal synthetic intake on the new register. No expected labels reach submission."""
 
+import csv
+import hashlib
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+
+import pymupdf
 import pytest
 from fastapi import HTTPException
+from openpyxl import load_workbook
 
 import app
+from comparison.report import suite
+from generate import root
 
 
-def test_teaching_set(store):
-    docs = app.overview(True)["guides"]
-    assert len(docs) == 84
-    assert len({app.guided_document(x["file"]).body for x in docs}) == 80
+def submit(file):
+    job = app.sample(file)["id"]
+    app.process(app.claim())
+    return app.detail(job)
+
+
+def test_snapshot():
+    import json
+
+    from comparison.dock.__main__ import compact
+
+    folder = root.parent / "comparison" / "dock"
+    report = json.loads((folder / "measured.json").read_text())
+    visible = json.loads((root.parent / "web/src/data/dock.json").read_text())
+    assert compact(report) == visible
+    for run in report["runs"]:
+        cases = run["cases"]
+        assert run["correct"] == sum(c["actual"] == c["expected"] for c in cases)
+        assert run["falseApprovals"] == sum(
+            c["actual"] == "APPROVED" and c["expected"] != "APPROVED" for c in cases
+        )
+        assert run["calls"] == sum(c["calls"] for c in cases)
+        assert all(0 <= c["calls"] <= 1 for c in cases)
+
+
+def test_pack():
+    with (root / "faces.csv").open() as stream:
+        faces = list(csv.DictReader(stream))
+    assert len(faces) == 60
+    for key in ("file", "face", "layout", "sha256"):
+        assert len({x[key] for x in faces}) == 60
+    assert {x["file"] for x in faces} == {p.name for p in root.rglob("*.pdf")}
+    for face in faces:
+        pdf = next(root.rglob(face["file"]))
+        assert hashlib.sha256(pdf.read_bytes()).hexdigest() == face["sha256"]
+        with pymupdf.open(pdf) as doc:
+            assert bool("".join(p.get_text() for p in doc).strip()) == (
+                face["mode"] == "text"
+            )
+    workbook = load_workbook(root / "procurement.xlsx", read_only=True)
+    with (root / "procurement.csv").open() as stream:
+        assert [list(map(str, row)) for row in workbook.active.values] == list(
+            csv.reader(stream)
+        )
+    workbook.close()
+
+
+@pytest.mark.parametrize("store", ["dock"], indirect=True)
+def test_dock(store):
+    page = app.overview(True)
+    files = page["samples"] + [x["file"] for x in page["guides"]]
+    _, labels, hashes = suite("dock")
+    assert len(files) == 60 and len(page["guides"]) == 44
     for fn in (app.sample, app.guided_document):
         with pytest.raises(HTTPException) as error:
             fn("../AGENTS.md")
         assert error.value.status_code == 404
-    jobs = {}
-    for d in docs[:26]:
-        name = d["file"]
-        job = app.sample(name)["id"]
-        app.process(app.claim())
-        jobs[int(name[:2])] = job
-    rows = {x["id"]: x for x in app.overview(True)["jobs"]}
-    for i, j in jobs.items():
-        row = rows[j]
-        assert row["source"] == "Sample" and row["status"] in {
-            "REVIEW",
-            "APPROVED",
-            "REJECTED",
-        }
-        if i in (17, 18, 20, 21, 22, 25, 26, 27, 30, 31, 33, 34, 35, 36, 37, 38, 41):
-            assert row["status"] == "REVIEW", i
-        assert not row["insights"]["semantic_citations"]
-        assert row["insights"]["citations"] == len(
-            app.detail(j)["policy_evidence"]["citations"]
-        )
-    assert rows[jobs[30]]["insights"]["citations"]
-    assert rows[jobs[39]]["insights"]["ocr"]
-    assert rows[jobs[23]]["insights"]["retrieval"] == "fuzzy"
-    assert rows[jobs[40]]["status"] == "APPROVED"
-
-
-def test_guide_cache_does_not_grant_payment(store):
-    for expected in ("APPROVED", "REJECTED"):
-        j = app.sample("42-repeat.pdf")["id"]
-        app.process(app.claim())
-        assert app.detail(j)["status"] == expected
-    assert next(x for x in app.overview(True)["jobs"] if x["id"] == j)["cached"]
-
-
-def test_damaged_scans(store):
-    for d in app.overview(True)["guides"][26:32]:
-        name = d["file"]
-        job = app.sample(name)["id"]
-        app.process(app.claim())
-        result = app.detail(job)
-        assert result["ex"]["pages"][0]["method"] == "OCR"
-        if name.startswith("48-"):
-            assert result["ex"]["data"]["po"] == ""
+    counts = Counter()
+    rules = set()
+    for i, (name, gold, sha) in enumerate(zip(files, labels, hashes, strict=True), 1):
+        row = submit(name)
+        assert row["digest"] == sha
+        actual = row["status"]
+        counts[actual] += 1
+        if i in (9, 43, 44, 45, 46, 47):
+            assert row["ex"]["pages"][0]["method"] == "OCR"
+        if i in (9, 44, 45, 46) and actual == "REVIEW":
+            # Other builds may hold a clean scan. Never reduce the confidence floor.
+            assert any(c["rule"] == "R01" and not c["ok"] for c in row["checks"])
         else:
-            assert result["status"] == "REVIEW"
+            assert actual == gold["decision"], (name, row["reason"])
+        if actual != "APPROVED":
+            assert not row["alloc"]
+        else:
+            assert row["alloc"]
+            assert any(c["rule"] == "R30" and c["ok"] for c in row["checks"])
+        rules.update(c["rule"] for c in row["checks"])
+    assert counts["REJECTED"] == 5 and counts["APPROVED"] + counts["REVIEW"] == 55
+    assert rules == {f"R{i:02}" for i in range(1, 31)}
+    again = submit(files[0])
+    assert again["status"] == "REJECTED" and not again["alloc"]
+    assert any(c["rule"] == "R07" and not c["ok"] for c in again["checks"])
+    assert next(x for x in app.overview(True)["jobs"] if x["id"] == again["id"])[
+        "cached"
+    ]
+
+
+@pytest.mark.parametrize("store", ["dock"], indirect=True)
+def test_competing_claims(store):
+    # Independent schedule: six available, seven requested, no pre-approval.
+    ids = [
+        app.sample(name)["id"]
+        for name in ("01-closing-delivery.pdf", "11-exhausted-balance.pdf")
+    ]
+    claims = [app.claim(), app.claim()]
+    with ThreadPoolExecutor(2) as workers:
+        list(workers.map(app.process, claims))
+    results = [app.detail(j) for j in ids]
+    assert sorted(r["status"] for r in results) == ["APPROVED", "REVIEW"]
+    posted = sum(int(a["qty"]) for r in results for a in r["alloc"])
+    assert posted in (1, 6)
+    with store.begin() as c:
+        assert (
+            int(next(r for r in app.lines(c) if r["po"] == "PO-8101")["qty_left"])
+            == 6 - posted
+        )

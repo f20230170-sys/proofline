@@ -6,8 +6,19 @@ from sqlalchemy import create_engine, event
 import app as a
 
 
+@pytest.fixture(scope="session")
+def reference_ledger(tmp_path_factory):
+    from ledger_factory import regression_fixtures
+
+    path = tmp_path_factory.mktemp("reference")
+    regression_fixtures(path)
+    return path
+
+
 @pytest.fixture
-def store(tmp_path, monkeypatch):
+def store(tmp_path, monkeypatch, reference_ledger, request):
+    if getattr(request, "param", None) != "dock":
+        monkeypatch.setattr(a, "root", reference_ledger)
     for key in (
         "PROOFLINE_ORDER_LOOKUP",
         "LANGSMITH_API_KEY",

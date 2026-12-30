@@ -27,10 +27,10 @@ def run(client, people):
             "Smoke requires an empty synthetic ledger. Use another project, never reset it."
         )
     for sample, expected in [
-        ["01-clean.pdf", "APPROVED"],
-        ["02-ambiguous.pdf", "REVIEW"],
-        ["03-implied.pdf", "APPROVED"],
-        ["06-regenerated.pdf", "REJECTED"],
+        ["01-closing-delivery.pdf", "APPROVED"],
+        ["02-ambiguous-delivery.pdf", "REVIEW"],
+        ["03-implied-order.pdf", "APPROVED"],
+        ["06-reissued-bill.pdf", "REJECTED"],
     ]:
         start = time.monotonic()
         res = client.post(api + "samples/" + sample, headers=headers).raise_for_status()

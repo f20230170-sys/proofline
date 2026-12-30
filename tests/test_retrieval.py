@@ -2,6 +2,7 @@
 
 import numpy as np
 import pytest
+from ledger_factory import header, rows
 from pydantic import ValidationError
 from sqlalchemy import text
 from test_core import process
@@ -13,7 +14,6 @@ import app
 import intelligence
 import policy
 import semantic
-from generate import header, rows
 from rules import suggest
 
 

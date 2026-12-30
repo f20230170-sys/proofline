@@ -6,11 +6,11 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 from fastapi import HTTPException, UploadFile
+from ledger_factory import header, pdf, rows, split_invoice
 from openpyxl import Workbook
 from test_ledger import ledger, run
 
 import app
-from generate import header, pdf, rows, split_invoice
 
 TAX = "SYN-IN-1010"
 
@@ -380,11 +380,10 @@ def test_unconfirmed_ocr_code_cannot_support_abbreviation(store):
         assert not resolve(ex, app.lines(c)).valid
 
 
-def test_procurement_demo_files(store, monkeypatch, tmp_path):
-    import generate
+def test_procurement_demo_files(store, tmp_path):
+    from ledger_factory import procurement_demo
 
-    monkeypatch.setattr(generate, "root", tmp_path / "samples")
-    folder = generate.procurement_demo()
+    folder = procurement_demo(tmp_path / "samples")
     with (folder / "register.csv").open(newline="") as f:
         columns, *entries = list(csv.reader(f))
     assert upload(entries, columns=columns) == len(rows)

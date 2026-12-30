@@ -7,12 +7,12 @@ from statistics import median
 from time import perf_counter_ns
 
 import pytest
+from ledger_factory import header, pdf, rows
 from test_core import raw
 from test_ledger import run
 
 import app
 import reconciliation
-from generate import header, pdf, rows
 
 
 @pytest.mark.parametrize(("lines", "prior"), [(10, 0), (500, 0), (10, 20), (10, 80)])

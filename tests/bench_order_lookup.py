@@ -4,10 +4,10 @@ from statistics import median
 from time import perf_counter_ns
 
 import pytest
+from ledger_factory import header, rows
 from test_core import raw
 
 import app
-from generate import header, rows
 
 
 @pytest.mark.parametrize("size", [10, 500])

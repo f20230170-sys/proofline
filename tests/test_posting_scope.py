@@ -5,6 +5,7 @@ from collections import Counter
 from decimal import Decimal, localcontext
 
 import pytest
+from ledger_factory import rows, split_invoice
 from sqlalchemy import event, text
 from test_core import process
 from test_ledger import ledger, run, shadow
@@ -12,7 +13,6 @@ from test_reconciliation import change, report
 
 import app
 import reconciliation
-from generate import rows, split_invoice
 
 
 def test_recompute_only_the_split_after_writes(store, monkeypatch):

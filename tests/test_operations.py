@@ -4,12 +4,12 @@ from copy import deepcopy
 from datetime import datetime, timedelta, timezone
 
 import pytest
+from ledger_factory import pdf
 from test_core import raw
 from test_ledger import ledger, run
 
 import app
 import operations as ops
-from generate import pdf
 
 NOW = datetime(2026, 12, 22, 18, 29, 59, tzinfo=timezone.utc)
 DAY = 86400

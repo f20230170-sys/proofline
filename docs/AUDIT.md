@@ -10,7 +10,7 @@ The original brief, if supplied later, supersedes the demo's assumptions.
 
 | Business question | Evidence to show | Scope boundary |
 | --- | --- | --- |
-| Can we bill the last six units once? | 01: INR 300,000 net, 54,000 tax, 354,000 payable. 06 changes the layout but not the business key. 11 asks for another unit. See test_happy, test_duplicate_allocations, test_replay_after_commit and the trace. | Duplicate keys, retries and business duplicates are different cases. A pending review is not an allocation. |
+| Can we bill the last six units once? | 01: INR 27,600 net, 54,000 tax, 354,000 payable. 06 changes the layout but not the business key. 11 asks for another unit. See test_happy, test_duplicate_allocations, test_replay_after_commit and the trace. | Duplicate keys, retries and business duplicates are different cases. A pending review is not an allocation. |
 | Can two confident readers be wrong? | See Extraction evidence on a degraded scan, then tests/test_routing.py. Even two identical guesses about an unprinted invoice date cannot clear a hold. Independent order checks are repeated at posting. | The count measures document support, not statistical accuracy. The development examples are not the held-out evaluation. |
 | Can we infer a missing order? | 02 has competing models. 03 identifies the other model. See test_match and test_advice_cannot_break_tie. | Suggestions are advisory. No inference about quality on new suppliers or a live model. |
 | Can we split a kit using its total alone? | 04 reconciles 50,000 + 10,000 + 2,000 net to 73,160 gross. 05 lacks component evidence. See T061. | Explicit SKU components only; not arbitrary bundles or service milestones. See T043 for explicit line references. |
@@ -112,7 +112,7 @@ when the reviewer note is omitted.
 
 ```bash
 api=http://127.0.0.1:8000/api/v1
-curl -fsS -H 'Idempotency-Key: synthetic:1' -F "file=@samples/01-clean.pdf" "$api/invoices"
+curl -fsS -H 'Idempotency-Key: synthetic:1' -F "file=@samples/01-closing-delivery.pdf" "$api/invoices"
 # 202 {"id":"..."}; use the returned ID, not the filename.
 id=REPLACE_WITH_ID
 curl -fsS "$api/invoices/$id"

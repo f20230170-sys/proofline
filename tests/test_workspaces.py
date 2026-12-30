@@ -4,6 +4,7 @@ import json
 
 import pytest
 from fastapi.testclient import TestClient
+from ledger_factory import rows
 from sqlalchemy import text
 from test_core import raw
 from test_posting_guard import register_file
@@ -13,7 +14,6 @@ import demo_access
 import reconciliation
 import storage
 from access import load_directory
-from generate import rows
 
 
 @pytest.fixture
@@ -477,7 +477,7 @@ def test_identical_refs_proved_separately(team, store):
 
 
 def test_split_uses_only_own_register(team, store):
-    from generate import split_invoice
+    from ledger_factory import split_invoice
 
     with store.begin() as c:
         c.execute(
@@ -531,7 +531,7 @@ def test_email_scope(team):
 def test_frequency_scope(team, store, monkeypatch):
     from types import SimpleNamespace
 
-    from generate import pdf
+    from ledger_factory import pdf
 
     def add(number, days, org="north"):
         when = 1_800_000_000 - days * 86400

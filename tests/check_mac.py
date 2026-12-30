@@ -6,18 +6,22 @@ import time
 
 import cv2
 import pymupdf
+import pytest
 from fastapi.testclient import TestClient
-from test_core import raw
 
 import app
+from generate import root
 from page_reader import tesseract_raster
 
 
+@pytest.mark.parametrize("store", ["dock"], indirect=True)
 def test_local_stack(store):
     print(f"Free disk: {shutil.disk_usage('.').free / 2**30:.1f} GiB")
     assert store.dialect.name == "sqlite"
     assert not app.reader_chain()
-    with pymupdf.open(stream=raw(9), filetype="pdf") as doc:
+    with pymupdf.open(
+        stream=(root / "09-flatbed-scan.pdf").read_bytes(), filetype="pdf"
+    ) as doc:
         image, doubled = tesseract_raster(doc[0])
         print(
             f"PyMuPDF {pymupdf.__version__}, OpenCV {cv2.__version__}, "
@@ -34,7 +38,7 @@ def test_local_stack(store):
         for path in scripts:
             client.get(path).raise_for_status()
         print("UI assets, API and temporary SQLite ledger: OK")
-        ticket = client.post("/api/v1/samples/09-scan.pdf")
+        ticket = client.post("/api/v1/samples/09-flatbed-scan.pdf")
         ticket.raise_for_status()
         url = "/api/v1/invoices/" + ticket.json()["id"]
         end = time.monotonic() + 70

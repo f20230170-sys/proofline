@@ -186,7 +186,7 @@ def test_duplicates_and_bundles_are_not_classification_labels(store, monkeypatch
     seen = local(monkeypatch)
     remote_calls = remote(monkeypatch)
     with store.begin() as c:
-        from generate import rows
+        from ledger_factory import rows
 
         app.register(c, [*rows, [*rows[1][:3], "PO-NEW", *rows[1][4:]]])
     job = process(3)

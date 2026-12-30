@@ -4,15 +4,16 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
+from ledger_factory import cases, pdf
 
 import app as a
 from extract import extract
-from generate import pdf, root
+from generate import root
 from rules import decide
 
 
 def raw(n):
-    return next(root.glob(f"{n:02}-*.pdf")).read_bytes()
+    return pdf(**next(v for k, v in cases.items() if k.startswith(f"{n:02}-")))
 
 
 def process(n):

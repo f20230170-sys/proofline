@@ -16,7 +16,7 @@ const scenarios = [
   [
     "Clean match",
     1,
-    "Compare six units against the last six on PO-101.",
+    "Compare six units against the last six on PO-8101.",
     ScanLine,
   ],
   [
@@ -38,9 +38,9 @@ const scenarios = [
     Layers3,
   ],
   [
-    "Reviewer correction",
+    "Price exception",
     7,
-    "Review and reject 07 if warranted, then run 08.",
+    "Compare the billed price with the agreed rate.",
     ClipboardPen,
   ],
   [
@@ -66,26 +66,22 @@ export function Intake({
   const [chosen, pick] = useState<File[]>([]),
     [drag, hover] = useState(false),
     [fail, error] = useState("");
-  const [group, pickGroup] = useState("Reader");
+  const [group, pickGroup] = useState("Order search");
   const extra = [
     [
       3,
       "Implied order",
-      "Check why the exact laptop description supports a unique match.",
+      "Check why the face shield description supports a unique match.",
     ],
-    [4, "Itemised bundle", "Trace the kit to its three order lines."],
+    [4, "Itemised bundle", "Trace the kit to its two order lines."],
     [5, "Opaque bundle", "Inspect missing component evidence."],
     [
       8,
-      "Replacement",
-      "Reject 07 with a reason first. Check the revision link.",
+      "Separate receipt",
+      "Compare this shipment at the agreed rate with 07.",
     ],
     [9, "Scanned page", "Check the OCR source and word confidence."],
-    [
-      10,
-      "Missing field",
-      "Compare missing date evidence with the reader response.",
-    ],
+    [10, "Missing field", "Check the missing number, date and total."],
     [13, "Second partial", "After 12, check remaining quantity and net."],
     [14, "Third partial", "After 12 and 13, verify the remaining limit."],
     [15, "Competing claims", "Submit 15 and 16 against the same order."],
@@ -111,7 +107,8 @@ export function Intake({
   const latest = (file: string) =>
     jobs.find((j: any) => j.source === "Sample" && j.file === file);
   const remaining = guides.filter((x) => !latest(x.file)).map((x) => x.file);
-  const batchNames = remaining.filter((name) => name !== "48-clear-rescan.pdf");
+  const batchNames = remaining;
+  const allFiles = [...more, ...d.guides].map((x) => x.file as string).sort();
   const disabled = delivery?.busy || busy;
   function select(files: FileList | null) {
     const list = Array.from(files || []);
@@ -284,16 +281,8 @@ export function Intake({
         <p>Select a group to preview files and inspect previous submissions.</p>
         <div className="guidePicker">
           {[
-            "Reader",
-            "Order search",
-            "Policy",
-            "Safeguards",
-            "Damaged scans",
             "Core sequences",
-            "Routine orders",
-            "Partial deliveries",
-            "Amounts and terms",
-            "Duplicate controls",
+            ...new Set<string>(d.guides.map((x: any) => x.group)),
           ].map((g) => (
             <button
               key={g}
@@ -305,19 +294,22 @@ export function Intake({
             </button>
           ))}
         </div>
-        {group === "Duplicate controls" && (
+        {group === "Order search" && (
           <p>
-            Run 49–91 first. Exact copies test file hashes. Reissued bills test
-            supplier, invoice number, date and amount across different layouts.
-            Reusing a PO alone is valid up to its remaining balance.
+            Compare similar products, typos and alternative wording. A suggested
+            order still needs a verified match.
           </p>
         )}
-        {group === "Damaged scans" && (
+        {group === "Risk and revisions" && (
           <p>
-            Queue the five damaged copies, then run 48 separately. When source
-            evidence is uncertain, order comparison pauses. The clearer copy
-            lets you inspect how a missing PO is resolved. Both submissions
-            remain in the ledger.
+            Run 03, 12, 25 and 34 before their reissues. Compare the invoice
+            identity across layouts.
+          </p>
+        )}
+        {group === "Scans" && (
+          <p>
+            Compare the scan with the extracted values. The reader may ask for
+            confirmation.
           </p>
         )}
         <div className="bar">
@@ -325,16 +317,23 @@ export function Intake({
             {guides.length - remaining.length} of {guides.length} submitted ·
             select a filename to preview
           </small>
-          {!staff && group !== "Core sequences" && (
+          {!staff && ![...more, ...d.guides].some((x) => latest(x.file)) && (
+            <button
+              type="button"
+              className="outline"
+              disabled={disabled || allFiles.length !== 60}
+              onClick={() => queueSet(allFiles)}
+            >
+              Queue all {allFiles.length}
+            </button>
+          )}
+          {!staff && (
             <button
               className="outline"
               disabled={disabled || !batchNames.length}
               onClick={() => queueSet(batchNames)}
             >
-              {group === "Damaged scans"
-                ? "Queue damaged scans"
-                : "Queue remaining"}{" "}
-              ({batchNames.length})
+              Queue remaining ({batchNames.length})
             </button>
           )}
         </div>
@@ -358,7 +357,7 @@ export function Intake({
                     {x.file}
                   </a>
                   <small>{x.hint}</small>
-                  {group === "Damaged scans" && job && (
+                  {group === "Scans" && job && (
                     <small style={{ color: "var(--cyan)" }}>
                       {[
                         job.insights.ocr && !job.cached && "OCR",

@@ -2,9 +2,9 @@
 
 import pytest
 from fastapi.testclient import TestClient
+from ledger_factory import pdf
 
 import app as a
-from generate import pdf
 
 
 @pytest.fixture

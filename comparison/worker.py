@@ -17,6 +17,7 @@ ARMS = ("control", "direct", "mobile", "optimised")
 
 
 SUITES = {
+    "dock": ("Dock 60 v1", "D", 60, (9, 43, 44, 45, 46, 47)),
     "marlin": ("Marlin v1", "M", 15, (7, 15)),
     "inlet": ("Inlet v2", "I", 16, (6, 14)),
 }
@@ -30,6 +31,13 @@ def folder(dataset):
 
 def inputs(dataset="marlin"):
     root = folder(dataset)
+    if dataset == "dock":
+        samples = ROOT.parent / "samples"
+        docs = sorted(samples.rglob("*.pdf"))
+        if [int(p.name[:2]) for p in docs] != list(range(1, 61)):
+            raise ValueError("Dock requires 60 PDFs in sequence")
+        with (samples / "procurement.csv").open() as stream:
+            return [p.read_bytes() for p in docs], list(csv.reader(stream))
     import pymupdf
 
     pages = (root / "invoices.txt").read_text().strip().split("\n---\n")
@@ -157,6 +165,14 @@ def run(arm, tmp, dataset="marlin"):
             match=ex.get("routing", {}).get("matching", {}).get("backend"),
             failed=any(s.get("failed") for s in ex.get("routing", {}).get("steps", [])),
         )
+        if dataset == "dock":
+            info = ex.get("routing", {}).get("matching", {})
+            result["search"] = dict(
+                outcome=info.get("outcome"),
+                pool=info.get("eligible", 0),
+                offered=[x["po"] for x in info.get("shortlist", [])],
+                shown=[x["po"] for x in ex.get("candidates", [])],
+            )
         observations.append(result)
         print(
             arm,

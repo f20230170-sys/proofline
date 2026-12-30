@@ -21,8 +21,8 @@ def main():
     from comparison.portfolio import coverage
 
     app.init()
-    names = app.overview()["samples"] + list(guided.CASES)
-    assert [int(x.partition("-")[0]) for x in names] == list(range(1, 101))
+    names = sorted(app.overview()["samples"]) + [x["file"] for x in guided.catalogue()]
+    assert [int(x.partition("-")[0]) for x in names] == list(range(1, 61))
     outcomes = Counter()
     for i, name in enumerate(names, 1):
         if i == 16:

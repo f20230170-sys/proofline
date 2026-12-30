@@ -1,5 +1,11 @@
 # Engineering handoff
 
+## Dock 60 · active synthetic set
+
+The active invoices and register now use [Dock 60](WORKFLOW_LAB.md). Preserve the pinned register, PDFs and intended decisions together. Earlier examples below and previous comparison suites are historical regression evidence, not active demonstration data.
+
+Synthetic Linux SQLite replay: both control and local hybrid 35 approvals / 20 reviews / 5 rejections. One more correct first PO suggestion, no field or decision uplift. Web build, Chromium and team checks; SQLite 498 passed, PostgreSQL 497 passed with one SQLite-only skip, then additional snapshot check separately. Native Mac OCR remains to verify. No hosted runs.
+
 ## Phase 7 · selective versus always-on reading
 
 [Inlet v2](INLET.md) adds 16 newly authored labelled synthetic cases outside the lab and release gate. Metrics defaults to this set and preserves Marlin, including separate cache, per-arm field, decision and supplier-order evidence, denominator-aware false approvals and review tradeoffs. No change to extraction, controls, thresholds, authority or deployment defaults. One pass each on Linux CPU SQLite, local models only. No hosted providers, email or payments.

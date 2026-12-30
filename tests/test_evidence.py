@@ -3,11 +3,11 @@
 from decimal import Decimal
 
 import pytest
+from ledger_factory import header, rows
 from test_core import process, raw
 
 import app
 from extract import extract
-from generate import header, rows
 from rules import cash, decide
 
 

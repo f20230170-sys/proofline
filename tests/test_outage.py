@@ -5,6 +5,7 @@ import os
 from decimal import Decimal
 
 import pytest
+from ledger_factory import split_invoice
 from prometheus_client import CollectorRegistry, Counter
 from sqlalchemy import event
 from sqlalchemy.exc import OperationalError
@@ -15,7 +16,6 @@ from test_procurement import allocations
 from test_recovery import expire
 
 import app
-from generate import split_invoice
 
 
 @pytest.fixture
@@ -82,7 +82,8 @@ def state(cluster, job):
         return jobs[0], ledger(observer), allocations(observer), pending
 
 
-def test_postgres_outage(monkeypatch, outcomes):
+def test_postgres_outage(monkeypatch, outcomes, reference_ledger):
+    monkeypatch.setattr(app, "root", reference_ledger)
     # This test must not depend on a SQLite fixture, a developer's URL or a
     # CI service. initdb refuses root. Never try to stop a provisioned server.
     tools = binaries() if os.name == "posix" and os.geteuid() != 0 else None

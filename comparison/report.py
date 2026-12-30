@@ -12,6 +12,19 @@ from .worker import ARMS, SUITES, folder, inputs
 
 
 def source_digest(dataset="marlin"):
+    if dataset == "dock":
+        pdfs, _ = inputs(dataset)
+        return digest(
+            b"\0".join(
+                [
+                    (folder(dataset) / "gold.csv").read_bytes(),
+                    (
+                        folder(dataset).parent.parent / "samples" / "procurement.csv"
+                    ).read_bytes(),
+                    *pdfs,
+                ]
+            )
+        )
     return digest(
         b"\0".join(
             (folder(dataset) / p).read_bytes()
@@ -21,6 +34,7 @@ def source_digest(dataset="marlin"):
 
 
 SOURCES = {
+    "dock": "93acde56547e7825814a3b5f7dff98f49c6e66780fbaf08b3e6392f475b7edc0",
     "marlin": "cb8ba69f492abb12ccd704673fbac5336db8c381df948094d607bafe0c5f11b4",
     "inlet": "574595cc9fb782683dc2f4a0fb76508d63f70d49ee0b87431d102dcc57a1ee1f",
 }
@@ -123,6 +137,7 @@ def score(run, gold, hashes, dataset="marlin"):
                 case=label["case"],
                 expected=label["decision"],
                 actual=decision,
+                **({"search": row["search"]} if dataset == "dock" else {}),
                 correct=decision == label["decision"],
                 falseApproval=decision == "APPROVED"
                 and label["decision"] != "APPROVED",

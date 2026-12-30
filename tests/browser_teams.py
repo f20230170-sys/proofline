@@ -8,7 +8,7 @@ from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from generate import split_invoice  # noqa: E402
+from generate import root  # noqa: E402
 
 directory = json.loads(Path(os.environ["PROOFLINE_ACCESS_FILE"]).read_text())
 base = os.environ.get("BASE_URL", "http://127.0.0.1:8000")
@@ -42,24 +42,24 @@ with sync_playwright() as pw:
         button("Switch user").click()
         login(name)
         page.get_by_role("button", name="Review queue").first.click()
-        page.get_by_text("OW-88", exact=True).click()
+        page.get_by_text("FL-084", exact=True).click()
         page.get_by_placeholder("Required justification").fill(
             "Synthetic review evidence"
         )
 
     login("maya")
     button("Process invoice").first.click()
-    page.get_by_role("button", name="Core sequences", exact=True).click()
-    page.locator(".guideRows > .bar").filter(has_text="07-discrepancy").get_by_role(
+    page.get_by_role("button", name="Order search", exact=True).click()
+    page.locator(".guideRows > .bar").filter(has_text="17-transposed-letters").get_by_role(
         "button", name="Run", exact=True
     ).click()
     page.get_by_placeholder("Required justification").fill(
-        "Ask vendor to confirm unit price"
+        "Ask supplier to confirm the order"
     )
     expect(button("Reject")).to_be_disabled()
     expect(button("Approve after checks")).to_be_disabled()
     # A confirmed PO is enough to exercise the correction path without rewriting a PDF.
-    page.get_by_placeholder("Confirmed PO (optional)").fill("PO-707")
+    page.get_by_placeholder("Confirmed PO (optional)").fill("PO-8901")
     button("Save correction").click()
     page.get_by_role("button", name="Confirm correct", exact=True).click()
     expect(page.get_by_placeholder("Required justification")).to_have_value("")
@@ -82,14 +82,22 @@ with sync_playwright() as pw:
     expect(page.get_by_text("No invoices here yet.", exact=True)).to_be_visible()
     button("Process invoice").first.click()
     page.locator('input[type="file"][accept=".pdf"]').set_input_files(
-        {"name": "orders.pdf", "mimeType": "application/pdf", "buffer": split_invoice()}
+        {
+            "name": "orders.pdf",
+            "mimeType": "application/pdf",
+            "buffer": next((root / "lab").glob("42-*.pdf")).read_bytes(),
+        }
     )
     page.get_by_role("button", name="Submit invoice", exact=True).click()
     expect(page.get_by_text("Posted allocations", exact=True)).to_be_visible()
-    for order in ("PO-101", "PO-102"):
-        row = page.locator("p").filter(has_text=order).filter(has_text="Qty 1")
+    for order in ("PO-7901", "PO-7902"):
+        row = (
+            page.locator("p")
+            .filter(has_text=order)
+            .filter(has_text="Qty 1" if order.endswith("1") else "Qty 2")
+        )
         expect(row).to_have_count(1)
-        expect(row).to_contain_text("50,000")
+        expect(row).to_contain_text("8,200" if order.endswith("1") else "8,400")
 
     button("Procurement").first.click()
     expect(button("Check balances")).to_have_count(0)
@@ -100,12 +108,12 @@ with sync_playwright() as pw:
     expect(page.get_by_text("Balances match", exact=True)).to_be_visible()
     page.get_by_text("Balance breakdown", exact=True).click()
     table = page.get_by_role("table", name="Balance breakdown")
-    expect(table.get_by_role("row").filter(has_text="PO-101")).to_contain_text("250000")
-    expect(table.get_by_role("row").filter(has_text="PO-102")).to_contain_text("450000")
+    expect(table.get_by_role("row").filter(has_text="PO-7901")).to_contain_text("32800")
+    expect(table.get_by_role("row").filter(has_text="PO-7902")).to_contain_text("25200")
     expect(table.get_by_role("columnheader", name="SQL line left")).to_be_visible()
     expect(
-        table.get_by_role("row").filter(has_text="PO-101").get_by_role("cell").nth(6)
-    ).to_contain_text("250000")
+        table.get_by_role("row").filter(has_text="PO-7901").get_by_role("cell").nth(6)
+    ).to_contain_text("32800")
     page.set_viewport_size({"width": 390, "height": 844})
     expect(button("Check balances")).to_be_visible()
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")

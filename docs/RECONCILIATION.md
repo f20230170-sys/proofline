@@ -67,11 +67,11 @@ Do not supply an export of current balances or a later order revision.
 ## Demo in under a minute
 
 1. Start a fresh local demo and open Procurement. Run the check. Expand
-   **Balance breakdown**. PO-101 starts with 10 units × INR 50,000 = INR 500,000
-   before tax. Four units and INR 200,000 were already used before onboarding.
-   The expected remainder is six units and INR 300,000.
+   **Balance breakdown**. PO-8101 starts with 10 units × INR 4,600 = INR 46,000
+   before tax. Four units and INR 18,400 were already used before onboarding.
+   The expected remainder is six units and INR 27,600.
 2. Process 01 once. Run the check again. One posting consumes those six units and
-   INR 300,000. Nothing remains. The INR 54,000 tax is not PO spend.
+   INR 27,600. Nothing remains. The INR 4,968 tax is not PO spend.
 3. Process 06 and 11. The duplicate and the excess claim do not spend more.
    The report still counts one posting and shows zero left. A balance match
    is **not** an invoice decision.
@@ -146,8 +146,8 @@ or model prompts are included in the response.
 
 ## Parallel order lines (004)
 
-**Example.** PO-101 starts with ten notebooks and four already used. Approving
-one more leaves five and INR 250,000 net. On upgrade, the new line starts at
+**Example.** PO-8101 starts with ten drums and four already used. Approving
+one more leaves five and INR 23,000 net. On upgrade, the new line starts at
 **five**, not ten and not four. We check history against the opening without
 debiting again. A copy that matches is not independent proof of what was ordered.
 

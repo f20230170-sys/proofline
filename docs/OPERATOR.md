@@ -10,11 +10,11 @@ Intelligent invoice automation. Evidence behind every decision.
 
 Start an isolated demonstration with a fresh database and no external provider or notification credentials. The samples change the demo ledger. A second submission can legitimately produce a different outcome.
 
-1. **0–1 minute.** Open Process invoice and choose Clean match. Follow the six units on PO-101. For a clean first submission the remaining six units are allocated. Approval means eligible for accounts payable processing. No money moves.
-2. **1–2 minutes.** Open Amount to locate the printed total. Select Amounts & tax to see the checks. Use the Order search row to explain how a suggestion differs from a recorded control. Replay events steps through the recorded event log. The rest of the invoice remains current.
-3. **2–3 minutes.** In Process invoice, open Workflow lab and select Core sequences. Run 06 after 01. Compare the regenerated document with the original. Show the duplicate evidence and verify the order balance did not change. Run 02 to show ambiguity.
-4. **3–4 minutes.** Run 07. Explain the discrepancy and inspect the cited policy. In a disposable demo, reject the incorrect bill with a reason, then run 08 and inspect PO-707. In team mode use separate authorised identities. The server enforces the separation.
-5. **4–5 minutes.** Show review deadlines, read-only policy replay and AI performance. Explain which documents avoided model calls and which needed attention. Use the measured denominators. Do not extrapolate the demo to production savings.
+1. Open Process invoice → 01, inspect the six drums on PO-8101, then run 06 to show duplicate rejection.
+2. Compare the missing order in 02 to the unique reference-free match in 03.
+3. Inspect 07 in the review queue. Compare its rate to the agreed price before acting.
+4. Run 17 and 19 under Order search. Confirm that a suggestion alone cannot post.
+5. Open Metrics → Dock. Compare purchase order ranking, false approvals and time. Screens below predate the new pack.
 
 ![Synthetic scenarios](screens/intake.webp)
 ![Exception and workflow](screens/inspection.webp)

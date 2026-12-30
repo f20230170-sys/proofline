@@ -7,11 +7,11 @@ import pytest
 import requests
 from fastapi.testclient import TestClient
 from langsmith import tracing_context
+from ledger_factory import pdf
 
 import app
 import diagnostics
 import extract
-from generate import pdf
 
 MARK = "SYNTHETIC-CANARY-830"
 PREFIX = "/api/v1"

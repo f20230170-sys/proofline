@@ -20,16 +20,16 @@ export function SignIn({ demo }: { demo: boolean }) {
         </p>
         <div className="paper">
           <small>Synthetic example · Not payable</small>
-          <b>Invoice · PO-101</b>
+          <b>Invoice · PO-8101</b>
           <div className="scanline" />
           <p>
-            6 × ₹50,000 <strong>₹3,00,000</strong>
+            6 × ₹4,600 <strong>₹27,600</strong>
           </p>
           <p>
-            Tax · 18% <strong>₹54,000</strong>
+            Tax · 18% <strong>₹4,968</strong>
           </p>
           <p>
-            Total <strong>₹3,54,000</strong>
+            Total <strong>₹32,568</strong>
           </p>
         </div>
       </div>

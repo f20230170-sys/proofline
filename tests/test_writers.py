@@ -5,12 +5,12 @@ from datetime import date, datetime, timedelta, timezone
 from threading import Barrier
 
 import pytest
+from ledger_factory import pdf
 from test_core import raw
 from test_ledger import ledger, run, shadow
 from test_procurement import split
 
 import app
-from generate import pdf
 from reconciliation import reconcile
 
 
