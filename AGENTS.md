@@ -1,5 +1,9 @@
 # Proofline — Every decision backed by evidence
 
+## Phase 7 · evidence boundaries
+
+Keep [Inlet](docs/INLET.md) and Marlin snapshots separate from the mutable 100-submission demo and the release gate. Never retune a measured label or remove failed providers to improve a chart. Use a new version and new source digest for new labels, preserve both ledgers for replay, and measure again before publishing. Always report holds alongside false approvals, actual provider responses separately from calls and local resource use separately from hosted fees. No hosted comparison without explicit permission.
+
 ## Phase 6.5 · deployment boundary
 
 Preserve [three local profiles](docs/DEPLOYMENT.md) and named sign-in. Prefer the lightweight path for a local walkthrough, recommended for full local advice and evaluation for controlled comparisons. Keep the same 30 controls, transaction and review authority in each. LangGraph handles invoice recovery. n8n is an optional adapter, never a second posting path. Keep Ollama on loopback, never mount provider credentials or active workspaces into these synthetic stacks, and require explicit Jev opt-in plus approval for hosted comparisons. Verify readiness, model dependencies and actual inference separately. Distinguish native from Compose from Mac evidence.

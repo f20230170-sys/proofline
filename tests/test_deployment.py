@@ -167,4 +167,5 @@ def test_one_click_only_for_native_lightweight(store, tmp_path, monkeypatch):
         )
         assert client.get(route).status_code == 401
         with TestClient(demo, base_url=origin, client=("192.0.2.1", 51002)) as remote:
+            assert remote.post(login, headers={"origin": origin}).status_code == 403
             assert remote.get(route, headers=headers).status_code == 401

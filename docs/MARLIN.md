@@ -1,5 +1,7 @@
 # Marlin v1 · Local architecture comparison
 
+For the later, separately labelled comparison see [Inlet v2](INLET.md). Select Marlin v1 in Metrics to reproduce the table below.
+
 These synthetic supplier invoices are independent of the demo generator and the Quay regression suite. They exercise extraction, advisory retrieval and deterministic authorisation together. They are a small development comparison. They are unsuitable for estimating production risk, workforce savings or the performance of a hosted service.
 
 ## What changed and what to do next

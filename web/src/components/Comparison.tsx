@@ -1,7 +1,7 @@
-import cache from "../data/cache.json";
+import type replay from "../data/cache.json";
 import { useState } from "react";
 import { FlaskConical } from "lucide-react";
-import snapshot from "../data/comparison.json";
+import type benchmark from "../data/comparison.json";
 import { duration } from "../utils/format";
 
 import "./comparison.css";
@@ -14,9 +14,23 @@ const names: Record<string, string> = {
 function percent(n: number, d: number) {
   return ((100 * n) / d).toFixed(1) + "%";
 }
-export function Comparison() {
+export function Comparison({
+  snapshot,
+  cache,
+}: {
+  snapshot: typeof benchmark;
+  cache: typeof replay;
+}) {
   const [plot, setPlot] = useState<
-    "correct" | "review" | "tokens" | "p95Ms" | "fields" | "falseApprovals"
+    | "medianMs"
+    | "orders"
+    | "calls"
+    | "correct"
+    | "review"
+    | "tokens"
+    | "p95Ms"
+    | "fields"
+    | "falseApprovals"
   >("correct");
   const maximum = Math.max(
     1,
@@ -25,7 +39,7 @@ export function Comparison() {
         ? r.possible
         : plot === "falseApprovals"
           ? r.negative
-          : plot === "correct" || plot === "review"
+          : ["correct", "review", "orders", "calls"].includes(plot)
             ? r.n
             : r[plot],
     ),
@@ -35,6 +49,12 @@ export function Comparison() {
   const [misses, filter] = useState(false);
   const row = snapshot.runs.find((r) => r.arm === selected) ?? snapshot.runs[0];
   const direct = snapshot.runs.find((r) => r.arm === "direct");
+  const eligible = row.cases.filter((c) => c.expected === "APPROVED");
+  const blocked = row.cases.filter((c) => c.expected !== "APPROVED");
+  const cohorts: [string, (typeof row.cases)[number][], string][] = [
+    ["Eligible for approval", eligible, "approved"],
+    ["Should be held or rejected", blocked, "false approvals"],
+  ];
   const visible = row.cases.filter((c) => !misses || !c.correct);
   return (
     <section className="comparison" aria-label="Architecture comparison">
@@ -46,8 +66,9 @@ export function Comparison() {
         <span className="env">{snapshot.suite} · Synthetic</span>
       </div>
       <p>
-        One local run per architecture on the same {row.n} documents. Workspace
-        filters do not change these results.
+        One local run per architecture on the same {row.n} documents. A correct
+        decision matches the expected status, including holds and rejections. A
+        system that holds everything can still have zero false approvals.
       </p>
       <div className="arm-grid">
         {snapshot.runs.map((r) => (
@@ -85,6 +106,9 @@ export function Comparison() {
             <option value="fields">Correct fields</option>
             <option value="review">Held for review</option>
             <option value="falseApprovals">False approvals</option>
+            <option value="orders">Correct PO sets</option>
+            <option value="calls">Reader calls</option>
+            <option value="medianMs">Median latency</option>
             <option value="tokens">Reported tokens</option>
             <option value="p95Ms">P95 latency</option>
           </select>
@@ -102,7 +126,7 @@ export function Comparison() {
               aria-label={names[r.arm] + " " + plot}
             />
             <b>
-              {plot === "p95Ms"
+              {plot === "p95Ms" || plot === "medianMs"
                 ? duration(r[plot])
                 : plot === "tokens"
                   ? r.tokens.toLocaleString("en-IN")
@@ -110,15 +134,19 @@ export function Comparison() {
             </b>
           </div>
         ))}
-        {direct && hybrid && direct.tokens > 0 && (
-          <small>
-            Hybrid Tesseract used{" "}
-            {percent(direct.tokens - hybrid.tokens, direct.tokens)} fewer tokens
-            than always calling NuExtract. P95 latency was{" "}
-            {duration(hybrid.p95Ms)} versus {duration(direct.p95Ms)}. This small
-            synthetic set cannot establish production accuracy.
-          </small>
-        )}
+        {direct &&
+          hybrid &&
+          !direct.issues.length &&
+          !hybrid.issues.length &&
+          direct.tokens > 0 && (
+            <small>
+              Hybrid Tesseract used{" "}
+              {percent(direct.tokens - hybrid.tokens, direct.tokens)} fewer
+              tokens than always calling NuExtract. P95 latency was{" "}
+              {duration(hybrid.p95Ms)} versus {duration(direct.p95Ms)}. This
+              small synthetic set cannot establish production accuracy.
+            </small>
+          )}
       </div>
       <div className="scroll" tabIndex={0} aria-label="Benchmark metrics">
         <table>
@@ -237,21 +265,17 @@ export function Comparison() {
         </p>
       )}
       <div className="cohorts">
-        {[
-          ["Unfamiliar layouts", row.cases.slice(0, 9)],
-          ["Recognised layouts", row.cases.slice(9)],
-        ].map(([label, group]) => {
-          const subset = group as typeof row.cases;
-          return (
-            <div key={String(label)}>
-              <b>{String(label)}</b>
-              <small>
-                {subset.filter((c) => c.correct).length}/{subset.length} correct
-                · {subset.filter((c) => c.actual === "REVIEW").length} in review
-              </small>
-            </div>
-          );
-        })}
+        {cohorts.map(([label, group, outcome]) => (
+          <div key={label}>
+            <b>{label}</b>
+            <small>
+              {group.filter((c) => c.actual === "APPROVED").length}/
+              {group.length} {outcome}
+              {" · "}
+              {group.filter((c) => c.actual === "REVIEW").length} in review
+            </small>
+          </div>
+        ))}
       </div>
       <details>
         <summary>Inspect {row.n} outcomes and exceptions</summary>

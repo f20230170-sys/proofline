@@ -55,17 +55,18 @@ def walkthrough():
             and request.client.host == "127.0.0.1"
             and host in ("127.0.0.1:8000", "localhost:8000")
         )
-        if not local:
-            return await call_next(request)
         if request.url.path == "/api/demo/login":
             if (
-                request.method != "POST"
+                not local
+                or request.method != "POST"
                 or request.headers.get("origin") != "http://" + host
             ):
                 return JSONResponse({}, status_code=403)
             return JSONResponse(
                 {"session": session}, headers={"Cache-Control": "no-store"}
             )
+        if not local:
+            return await call_next(request)
         # Only this process's temporary token maps to the fixed, synthetic user.
         # Pass through the normal role, company and maker-checker controls.
         if secrets.compare_digest(

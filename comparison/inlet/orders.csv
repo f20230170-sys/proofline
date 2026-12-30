@@ -1,0 +1,9 @@
+vendor_id,vendor,status,po,po_status,currency,sku,description,quantity,price,prior_qty,prior_net
+V711,Inlet Mill,Approved,PO-711,Open,INR,BOLT,Anchor bolt,30,50,5,250
+V711,Inlet Mill,Approved,PO-712,Open,INR,RING,Steel ring,12,100,0,0
+V723,Ridge Paper,Approved,PO-723,Open,INR,ROLL,Paper roll,30,200,0,0
+V723,Ridge Paper,Approved,PO-724,Open,INR,ROLL,Paper roll,30,200,0,0
+V731,Dune Lab,Approved,PO-731,Open,INR,RACK,Tube rack,20,500,0,0
+V744,Pearl Depot,Approved,PO-744,Open,INR,TRAY,Desk tray,40,150,0,0
+V744,Pearl Depot,Approved,PO-745,Open,INR,BOX,Storage box,40,250,0,0
+V758,Port Textile,Approved,PO-758,Open,INR,MAT,Floor mat,30,400,0,0

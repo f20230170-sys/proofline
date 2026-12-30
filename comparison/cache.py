@@ -1,5 +1,6 @@
 """Isolate extraction cache effects from ledger state and optional provider loading."""
 
+import argparse
 import json
 import os
 import sys
@@ -11,10 +12,10 @@ from sqlalchemy import create_engine, event
 from evaluation.worker import replay
 
 from .report import suite
-from .worker import inputs
+from .worker import SUITES, inputs
 
 
-def paired():
+def paired(dataset="marlin"):
     if "app" in sys.modules:
         raise RuntimeError("Use a fresh process")
     for name in list(os.environ):
@@ -35,8 +36,8 @@ def paired():
         )
         import app
 
-        key, labels, hashes = suite()
-        pdfs, orders = inputs()
+        key, labels, hashes = suite(dataset)
+        pdfs, orders = inputs(dataset)
         cold, seed = replay(app, pdfs, orders, [])
         app.db.dispose()
         app.db = create_engine("sqlite:///" + tmp + "/second.db")
@@ -72,4 +73,6 @@ def paired():
 
 
 if __name__ == "__main__":
-    print(json.dumps(paired(), indent=2, allow_nan=False))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--suite", choices=SUITES, default="marlin")
+    print(json.dumps(paired(parser.parse_args().suite), indent=2, allow_nan=False))

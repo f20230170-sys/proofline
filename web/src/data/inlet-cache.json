@@ -1,0 +1,25 @@
+{
+  "manifest": "497f221cb3495ddc6fd344c7f96b90f9e56bd03eb8eecb8f8cfd43bd622ed929",
+  "n": 16,
+  "hits": [
+    "I2",
+    "I3",
+    "I6",
+    "I8",
+    "I9",
+    "I10",
+    "I11",
+    "I12",
+    "I14",
+    "I16"
+  ],
+  "empty": {
+    "medianMs": 25.03,
+    "p95Ms": 353.03
+  },
+  "seeded": {
+    "medianMs": 24.33,
+    "p95Ms": 29.29
+  },
+  "sameDecisions": true
+}

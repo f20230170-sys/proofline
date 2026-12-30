@@ -8,12 +8,13 @@ import sys
 from pathlib import Path
 
 from .report import report
-from .worker import ARMS, ROOT
+from .worker import ARMS, ROOT, SUITES
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--arms", choices=ARMS, nargs="+", default=["control"])
+    parser.add_argument("--suite", choices=SUITES, default="marlin")
     args = parser.parse_args()
     if len(set(args.arms)) != len(args.arms):
         parser.error("Duplicate arm")
@@ -58,7 +59,7 @@ def main():
     runs = []
     for arm in args.arms:
         job = subprocess.run(
-            [sys.executable, "-m", "comparison.worker", arm],
+            [sys.executable, "-m", "comparison.worker", arm, args.suite],
             cwd=ROOT.parent,
             env=env,
             stdout=subprocess.PIPE,
@@ -66,7 +67,7 @@ def main():
             timeout=3600,
         )
         runs.append(json.loads(job.stdout))
-    data = report(runs)
+    data = report(runs, args.suite)
     print(json.dumps(data, indent=2, allow_nan=False))
     return int(any(r["issues"] or r["falseApprovals"] for r in data["runs"]))
 

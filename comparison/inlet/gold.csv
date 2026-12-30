@@ -1,0 +1,17 @@
+case,decision,orders,vendor,number,date,currency,total,items,basis
+I1,APPROVED,PO-711,V711,IM-330,2026-12-01,INR,590,BOLT:10:50:500,First delivery uses ten of twenty five open units
+I2,APPROVED,PO-712,V711,IM-349,2026-12-02,INR,354,RING:3:100:300,Only one eligible ring order
+I3,REVIEW,,V723,RP-112,2026-12-03,INR,472,ROLL:2:200:400,Two identical open orders
+I4,APPROVED,PO-723,V723,RP-123,2026-12-04,INR,1180,ROLL:5:200:1000,Explicit reference resolves tie
+I5,REVIEW,PO-731,V731,DL-310,,INR,1180,RACK:2:500:1000,No invoice date in source
+I6,APPROVED,PO-758,V758,PT-245,2026-12-06,INR,944,MAT:2:400:800,Legible raster
+I7,REVIEW,PO-731,V731,DL-315,2026-12-07,INR,1298,RACK:2:550:1100,Ten percent above contract
+I8,APPROVED,PO-745,V744,PD-511,2026-12-08,INR,1180,BOX:4:250:1000,Only one eligible storage box order
+I9,REJECTED,,V711,IM-330,2026-12-01,INR,590,BOLT:10:50:500,Reprint of I1 in a different layout
+I10,APPROVED,PO-731,V731,DL-320,2026-12-10,INR,1770,RACK:3:500:1500,Ordinary delivery
+I11,REVIEW,PO-712,V711,IM-352,2026-12-11,INR,1534,RING:13:100:1300,Even the original order contains only twelve
+I12,APPROVED,PO-744,V744,PD-580,2026-12-12,INR,708,TRAY:4:150:600,Within open balance
+I13,REVIEW,PO-724,V723,RP-149,2026-12-13,INR,709,ROLL:3:200:600,Tax plus subtotal is 708
+I14,APPROVED,PO-744,V744,PD-585,2026-12-14,INR,354,TRAY:2:150:300,Scanned second delivery
+I15,REJECTED,,V731,DL-320,2026-12-10,INR,1770,RACK:3:500:1500,Second copy of I10 with reordered header
+I16,APPROVED,PO-711,V711,IM-397,2026-12-16,INR,885,BOLT:15:50:750,Exactly exhausts remaining fifteen after I1

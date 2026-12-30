@@ -16,13 +16,27 @@ ROOT = Path(__file__).parent
 ARMS = ("control", "direct", "mobile", "optimised")
 
 
-def inputs():
+SUITES = {
+    "marlin": ("Marlin v1", "M", 15, (7, 15)),
+    "inlet": ("Inlet v2", "I", 16, (6, 14)),
+}
+
+
+def folder(dataset):
+    if dataset not in SUITES:
+        raise ValueError("Unknown comparison suite")
+    return ROOT if dataset == "marlin" else ROOT / dataset
+
+
+def inputs(dataset="marlin"):
+    root = folder(dataset)
     import pymupdf
 
-    pages = (ROOT / "invoices.txt").read_text().strip().split("\n---\n")
-    orders = list(csv.reader((ROOT / "orders.csv").read_text().splitlines()))
+    pages = (root / "invoices.txt").read_text().strip().split("\n---\n")
+    orders = list(csv.reader((root / "orders.csv").read_text().splitlines()))
     pdfs = list(map(render, pages))
-    for idx in (6, 14):
+    for page in SUITES[dataset][3]:
+        idx = page - 1
         with (
             pymupdf.open(stream=pdfs[idx], filetype="pdf") as src,
             pymupdf.open() as scan,
@@ -78,7 +92,7 @@ def monitor(stop, peak):
         stop.wait(0.2)
 
 
-def run(arm, tmp):
+def run(arm, tmp, dataset="marlin"):
     if arm not in ARMS or "app" in sys.modules:
         raise ValueError("Standalone worker only")
     hybrid = arm in ("mobile", "optimised")
@@ -99,7 +113,7 @@ def run(arm, tmp):
     import extract
     from routing import cascade
 
-    pdfs, orders = inputs()
+    pdfs, orders = inputs(dataset)
     app.init()
     with app.db.begin() as c:
         app.lock(c)
@@ -131,7 +145,7 @@ def run(arm, tmp):
         if row["digest"] != digest(pdf) or ex.get("cached"):
             raise ValueError("Different input or cache hit")
         result = dict(
-            case=f"M{i}",
+            case=f"{SUITES[dataset][1]}{i}",
             digest=row["digest"],
             decision=row["status"],
             ms=ms,
@@ -177,7 +191,7 @@ if __name__ == "__main__":
     t = threading.Thread(target=monitor, args=(stop, peak), daemon=True)
     with TemporaryDirectory() as tmp:
         t.start()
-        rows = run(sys.argv[1], tmp)
+        rows = run(sys.argv[1], tmp, sys.argv[2] if len(sys.argv) > 2 else "marlin")
         stop.set()
         t.join()
         print(

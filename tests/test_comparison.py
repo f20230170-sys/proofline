@@ -109,12 +109,27 @@ def test_control_end_to_end(tmp_path):
     assert "synthetic-canary" not in output and not (tmp_path / "existing.db").exists()
 
 
-def test_snapshot_consistency():
+@pytest.mark.parametrize(
+    ("dataset", "filename", "count", "prefix"),
+    [("marlin", "comparison", 15, "M"), ("inlet", "inlet", 16, "I")],
+)
+def test_snapshot_consistency(dataset, filename, count, prefix):
     from comparison.report import source_digest
     from comparison.worker import ROOT
 
-    data = json.loads((ROOT.parent / "web/src/data/comparison.json").read_text())
-    assert data["source"] == source_digest()
+    key, labels, _ = suite(dataset)
+    directory = ROOT.parent / "web/src/data"
+    data = json.loads((directory / f"{filename}.json").read_text())
+    cache = json.loads(
+        (
+            directory / ("cache.json" if dataset == "marlin" else "inlet-cache.json")
+        ).read_text()
+    )
+    assert data["source"] == source_digest(dataset)
+    assert data["manifest"] == key == cache["manifest"]
+    assert cache["sameDecisions"] and cache["n"] == count
+    assert set(cache["hits"]) <= {c["case"] for c in labels}
+    assert len(data["runs"]) == 4
     assert {r["arm"] for r in data["runs"]} == {
         "control",
         "mobile",
@@ -124,8 +139,10 @@ def test_snapshot_consistency():
     for run in data["runs"]:
         assert not run["issues"]
         cases = run["cases"]
-        assert len(cases) == run["n"] == 15
-        assert [c["case"] for c in cases] == [f"M{i}" for i in range(1, 16)]
+        assert len(cases) == run["n"] == count
+        assert [c["case"] for c in cases] == [
+            f"{prefix}{i}" for i in range(1, count + 1)
+        ]
         assert run["correct"] == sum(c["expected"] == c["actual"] for c in cases)
         assert run["falseApprovals"] == sum(
             c["actual"] == "APPROVED" and c["expected"] != "APPROVED" for c in cases
@@ -137,9 +154,13 @@ def test_snapshot_consistency():
         assert run["tokens"] == sum(c["tokens"] for c in cases)
         assert run["orders"] == sum(c["order"] for c in cases)
         assert run["review"] == sum(c["actual"] == "REVIEW" for c in cases)
-        assert run["possible"] == 135
+        assert run["possible"] == count * 9
+        assert [c["expected"] for c in cases] == [c["decision"] for c in labels]
+        assert run["negative"] == sum(c["decision"] != "APPROVED" for c in labels)
+        assert run["p95Ms"] == max(c["ms"] for c in cases)  # 15 or 16 samples
+        assert run["totalMs"] == round(sum(c["ms"] for c in cases), 2)
         if run["arm"] == "direct":
-            assert run["calls"] == 15
+            assert run["calls"] == count
         if run["arm"] == "control":
             assert run["calls"] == 0
         if run["arm"] in ("optimised", "mobile"):
@@ -164,3 +185,64 @@ def test_disagreement_paths_hide_values():
     b = dict(currency="INR", total="100", items=[])
     assert differences(a, b) == ["terms"]
     assert differences(None, b) == []
+
+
+def test_inlet_separate_inputs_and_replay():
+    import pymupdf
+
+    from evaluation.corpus import corpus
+
+    key, gold, hashes = suite("inlet")
+    assert not set(hashes).intersection(suite()[2])
+    assert not set(hashes).intersection(map(digest, corpus()[3]))
+    assert sum(r["decision"] == "APPROVED" for r in gold) == 9
+    for i, pdf in enumerate(inputs("inlet")[0], 1):
+        with pymupdf.open(stream=pdf, filetype="pdf") as doc:
+            assert bool(doc[0].get_text().strip()) == (i not in (6, 14))
+    with pytest.raises(ValueError):
+        inputs("../")
+    comparison = json.loads(
+        subprocess.check_output(
+            [sys.executable, "-m", "comparison", "--suite", "inlet"], timeout=120
+        )
+    )
+    assert comparison["manifest"] == key
+    assert not comparison["runs"][0]["issues"]
+    paired = json.loads(
+        subprocess.check_output(
+            [sys.executable, "-m", "comparison.cache", "--suite", "inlet"], timeout=120
+        )
+    )
+    assert paired["manifest"] == key and paired["sameDecisions"]
+    assert paired["hits"] and "I5" not in paired["hits"]
+
+
+def test_coverage_counts_invoices_separately_from_requests():
+    from comparison.portfolio import coverage
+
+    source = {
+        "status": "REVIEW",
+        "cached": False,
+        "insights": {"ocr": True, "semantic_citations": 1, "retrieval": "local-cosine"},
+        "calls": [
+            {"model": "nuextract3", "status": 200},
+            {"model": "GLiNER2.5-Decide", "status": "ambiguous"},
+        ],
+    }
+    cached = {**source, "cached": True, "calls": []}
+    failed = {
+        **source,
+        "calls": [{"model": "nuextract3-image", "status": "unavailable"}],
+    }
+    assert coverage([source, cached, failed]) == dict(
+        invoices=3,
+        decisions={"REVIEW": 3},
+        cacheHits=1,
+        ocr=2,
+        readerAttempts=2,
+        readerResponses=1,
+        semanticOrders=3,
+        orderAdviceAttempts=1,
+        readerAndAdvice=1,
+        semanticPolicy=3,
+    )

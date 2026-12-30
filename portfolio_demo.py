@@ -1,5 +1,6 @@
 """Run the complete teaching portfolio before starting the local demo server."""
 
+import json
 import os
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
@@ -17,6 +18,7 @@ def main():
         )
     import app
     import guided
+    from comparison.portfolio import coverage
 
     app.init()
     names = app.overview()["samples"] + list(guided.CASES)
@@ -37,7 +39,11 @@ def main():
             status = app.detail(job)["status"]
             outcomes[status] += 1
             print(file, status, flush=True)
+    report = coverage(app.overview(True)["jobs"])
+    if report["invoices"] != len(names) or report["decisions"] != dict(outcomes):
+        raise RuntimeError("Portfolio summary does not match processed invoices")
     print("Synthetic portfolio", dict(outcomes))
+    print("Route coverage", json.dumps(report, sort_keys=True))
 
 
 if __name__ == "__main__":

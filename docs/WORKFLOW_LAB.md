@@ -45,7 +45,7 @@ Metrics is visible in the demo or to a team manager. Its scope is all time in th
 
 Enter handling minutes, labour cost per hour and total system cost for the same volume. Default minutes and wage are illustrative. Cost starts blank. Estimated hours equal manual minutes for every decision less exception minutes for every case except approvals without reviewer action, divided by 60. Multiply by the hourly rate to obtain break-even spend. Deduct system cost for net value and divide net value by positive system cost for ROI. Negative returns remain visible. The scenario excludes unmeasured risk avoidance and discounts. Charges and labour are not inferred from tokens.
 
-AI performance → Architecture comparison switches between six measures from [Marlin](MARLIN.md). The chart uses the same stored results as the table and remains separate from the workflow lab. Its four arms use the same 15 explored examples. No new blind accuracy claim is implied.
+AI performance → Architecture comparison switches between decision, field, order, review, safety, usage and latency measures from [Inlet](INLET.md) or [Marlin](MARLIN.md). The chart uses the same stored results as the table and remains separate from the workflow lab. Its four arms use the same 15 explored examples. No new blind accuracy claim is implied.
 
 ![Measured token comparison](screens/benchmark-chart.webp)
 
@@ -69,6 +69,14 @@ The local Linux SQLite exercise with Tesseract and optional models off produced 
 
 ![Metrics from 100 synthetic submissions](screens/metrics100.webp)
 
-Metrics includes the separate frozen Marlin chart. Hybrid reduced generations from 15 to 2 versus direct and recovered one additional correct field versus rules alone. It tied the rules-only decision count, with higher latency. No new held-out scoring was performed.
+### Local portfolio with optional readers
+
+On Linux SQLite with Tesseract, NuExtract3 Q4_K_M on loopback, GLiNER and local BGE, the 100 submissions produced **58 approved, 32 review, 10 rejected**. The 15/16 competing pair split approval and review. A fresh demo finishes by printing Route coverage derived from stored jobs. Use the model settings above with `PROOFLINE_PORTFOLIO=1` on a new demo ledger. Do not combine this with a preloaded session.
+
+- The repeat run counted four extraction hits, ten uncached OCR invoices, 11 Ollama attempts and **nine HTTP 200s**. The local model process was killed twice during concurrent regression work; 18 and 45 recorded unavailable. All eleven went to review, including both unavailable cases. An HTTP response is not evidence that the suggested fields were accepted. Do not use this run to estimate model latency.
+- Nine invoices recorded local cosine PO retrieval and nine requested GLiNER advice (eight suggestions and one low-confidence result). 31 had a scored policy citation. These are overlapping paths, not exclusive percentages. None recorded both GLiNER and NuExtract on the same submission. The five damaged scans (43–47) all went to review in this run. A blurred implied order does not guarantee that supplier identification and PO shortlist prerequisites are satisfied. Do not force extra calls or approval for a presentation.
+- A separate run without model availability failures and a fresh withheld set are required before claiming model lift. Coverage is not accuracy. The dashboard uses the current ledger, not the counts above.
+
+Metrics defaults to the [Inlet comparison](INLET.md). The following screenshot and figures are for the separate frozen Marlin chart. Hybrid reduced generations from 15 to 2 versus direct and recovered one additional correct field versus rules alone. It tied the rules-only decision count, with higher latency. No new held-out scoring was performed.
 
 ![Hybrid tradeoffs](screens/hybrid100.webp)

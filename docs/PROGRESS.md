@@ -1,8 +1,17 @@
 # Engineering handoff
 
+## Phase 7 · selective versus always-on reading
+
+[Inlet v2](INLET.md) adds 16 newly authored labelled synthetic cases outside the lab and release gate. Metrics defaults to this set and preserves Marlin, including separate cache, per-arm field, decision and supplier-order evidence, denominator-aware false approvals and review tradeoffs. No change to extraction, controls, thresholds, authority or deployment defaults. One pass each on Linux CPU SQLite, local models only. No hosted providers, email or payments.
+
+- Rules and Tesseract hybrid each matched 13/16 decisions and 144/144 source cells. Direct matched 5/16 decisions and held all 16. Hybrid made 1 generation versus 16 but did not beat rules alone. The mobile path held both scans. All four arms recorded 0/7 false approvals with no missing-provider flags. Do not promote. Investigate source holds and OCR on separate fixtures, then use a new sealed version. Preserve I1 → I9 history and the immutable comparison snapshots.
+- [100-document run and limitations](WORKFLOW_LAB.md#local-portfolio-with-optional-readers): 58/32/10. The repeat recorded nine HTTP successes from 11 local reader attempts and two unavailable; inspect actual outcomes and fallback separately. This is not a labelled accuracy estimate. Prioritize a resource-isolated repeat and new examples that exercise both order advice and missing-field extraction, without forcing a model route.
+- The initial SQLite regression exposed an existing disallowed-host login response mismatch (405 vs 403). The synthetic native wrapper now rejects nonlocal login requests explicitly before delegation. A nonlocal client test was added. Normal sign-in, keys, membership and financial decisions are unchanged.
+- Final Linux regression: SQLite 498 passed; PostgreSQL 16.2 + vector 497 passed, one native SQLite-only skip. One pytest plugin deprecation warning each. The strict scenario checker accepted all 116 on the complete SQLite XML. It correctly refuses the PostgreSQL report because it contains a skip. Ruff on changed Python, web production build and Chromium visual walkthrough (1440, 1280, 1024 and 390 px, both datasets, filters and reset) passed. Mac, hosted providers and Compose not rerun. CLI and snapshot checks in tests/test_comparison.py.
+
 ## Native lightweight sign-in
 
-The local assignment walkthrough opens north / asha with **Log in** only. Teams and Compose retain individual keys. Chromium verified login, reload and re-entry on a disposable local ledger. The production frontend build passed. The new API test expected 404 on an unmounted POST; the static handler returned 405. Both are now accepted; no rerun by request.
+The local assignment walkthrough opens north / asha with **Log in** only. Teams and Compose retain individual keys. Chromium verified login, reload and re-entry on a disposable local ledger. The production frontend build passed. The new API test expected 404 on an unmounted POST; the static handler returned 405. Both are accepted for the unmounted route. The later complete run separately fixed rejection by the mounted wrapper; see Phase 7 above.
 
 ## 2026-12-30 · Phase 6.5 · Deployment profiles
 

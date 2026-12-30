@@ -8,32 +8,38 @@ from statistics import median
 from evaluation.corpus import digest
 from evaluation.score import fields, linked_orders, missed_fields
 
-from .worker import ARMS, ROOT, inputs
+from .worker import ARMS, SUITES, folder, inputs
 
 
-def source_digest():
+def source_digest(dataset="marlin"):
     return digest(
         b"\0".join(
-            (ROOT / p).read_bytes() for p in ("gold.csv", "orders.csv", "invoices.txt")
+            (folder(dataset) / p).read_bytes()
+            for p in ("gold.csv", "orders.csv", "invoices.txt")
         )
     )
 
 
-def suite():
-    if (
-        source_digest()
-        != "cb8ba69f492abb12ccd704673fbac5336db8c381df948094d607bafe0c5f11b4"
-    ):
-        raise ValueError("Version the Marlin inputs before changing them")
-    gold = list(csv.DictReader((ROOT / "gold.csv").read_text().splitlines()))
-    pdfs, orders = inputs()
+SOURCES = {
+    "marlin": "cb8ba69f492abb12ccd704673fbac5336db8c381df948094d607bafe0c5f11b4",
+    "inlet": "574595cc9fb782683dc2f4a0fb76508d63f70d49ee0b87431d102dcc57a1ee1f",
+}
+
+
+def suite(dataset="marlin"):
+    root = folder(dataset)
+    title, prefix, n, _ = SUITES[dataset]
+    if source_digest(dataset) != SOURCES[dataset]:
+        raise ValueError(f"Version the {title} inputs before changing them")
+    gold = list(csv.DictReader((root / "gold.csv").read_text().splitlines()))
+    pdfs, orders = inputs(dataset)
     hashes = list(map(digest, pdfs))
     if (
-        len(set(hashes)) != 15
-        or len(hashes) != 15
-        or [r["case"] for r in gold] != [f"M{i}" for i in range(1, 16)]
+        len(set(hashes)) != n
+        or len(hashes) != n
+        or [r["case"] for r in gold] != [f"{prefix}{i}" for i in range(1, n + 1)]
     ):
-        raise ValueError("Incomplete Marlin set")
+        raise ValueError(f"Incomplete {title} set")
     key = digest(json.dumps([gold, orders, hashes], sort_keys=True).encode())
     return key, gold, hashes
 
@@ -55,14 +61,14 @@ def differences(proposal, retained):
     return sorted(k for k in a.keys() | b.keys() if a.get(k) != b.get(k))
 
 
-def score(run, gold, hashes):
+def score(run, gold, hashes, dataset="marlin"):
     arm = run["arm"]
     rows = run["rows"]
     if arm not in ARMS or [r["digest"] for r in rows] != hashes:
         raise ValueError("Arm or PDF sequence mismatch")
     cases = []
     problems = set()
-    for row, label in zip(rows, gold, strict=True):
+    for number, (row, label) in enumerate(zip(rows, gold, strict=True), 1):
         if (
             row["case"] != label["case"]
             or not math.isfinite(row["ms"])
@@ -85,7 +91,7 @@ def score(run, gold, hashes):
             problems.add("Provider unavailable or invalid response")
         if (
             arm == "mobile"
-            and label["case"] in ("M7", "M15")
+            and number in SUITES[dataset][3]
             and row["routes"] != ["pp-ocrv4-mobile"]
         ):
             problems.add("Missing mobile OCR")
@@ -187,13 +193,13 @@ def score(run, gold, hashes):
     )
 
 
-def report(runs):
-    key, gold, hashes = suite()
+def report(runs, dataset="marlin"):
+    key, gold, hashes = suite(dataset)
     if not runs or len({r["arm"] for r in runs}) != len(runs):
         raise ValueError("Missing or repeated arm")
     return dict(
-        suite="Marlin v1",
+        suite=SUITES[dataset][0],
         manifest=key,
-        source=source_digest(),
-        runs=[score(r, gold, hashes) for r in runs],
+        source=source_digest(dataset),
+        runs=[score(r, gold, hashes, dataset) for r in runs],
     )

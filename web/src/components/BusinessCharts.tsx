@@ -1,4 +1,8 @@
-import snapshot from "../data/comparison.json";
+import { useState } from "react";
+import inlet from "../data/inlet.json";
+import inletCache from "../data/inlet-cache.json";
+import originalCache from "../data/cache.json";
+import original from "../data/comparison.json";
 import { duration } from "../utils/format";
 import { Comparison } from "./Comparison";
 const pct = (n: number, d: number) =>
@@ -118,54 +122,81 @@ export function BusinessCharts({ rows }: { rows: any[] }) {
   );
 }
 export function HybridEvidence() {
+  const [selected, choose] = useState("inlet");
+  const snapshot = selected === "inlet" ? inlet : original;
+  const cache = selected === "inlet" ? inletCache : originalCache;
   const get = (arm: string) => snapshot.runs.find((r) => r.arm === arm)!;
   const control = get("control"),
     hybrid = get("optimised"),
     direct = get("direct");
+  const incomplete = snapshot.runs.some((r) => r.issues.length > 0);
+  const delta = hybrid.fields - control.fields;
   return (
     <>
       <section className="hybridStory">
         <div className="bar">
-          <h2>Why use hybrid extraction?</h2>
-          <span className="env">
-            {snapshot.suite} · {hybrid.n} fixed invoices
-          </span>
+          <h2>When does hybrid extraction help?</h2>
+          <select
+            aria-label="Benchmark dataset"
+            value={selected}
+            onChange={(e) => choose(e.target.value)}
+          >
+            <option value="inlet">
+              {inlet.suite} · {inlet.runs[0].n} invoices
+            </option>
+            <option value="marlin">
+              {original.suite} · {original.runs[0].n} invoices
+            </option>
+          </select>
         </div>
         <p>
-          Read supported fields locally. Ask NuExtract only when evidence is
-          incomplete. Financial rules still decide.
+          {selected === "inlet"
+            ? "New supplier layouts, scans and reissues. Labels were fixed before the first run."
+            : "Earlier development set."}{" "}
+          The hybrid reader calls NuExtract only for incomplete evidence. The
+          same financial rules decide in all four runs.
         </p>
-        <div className="forecast">
-          <div>
-            <small>Calls avoided vs direct</small>
-            <b>
-              {direct.calls - hybrid.calls} of {direct.calls}
-            </b>
-          </div>
-          <div>
-            <small>Fewer tokens vs direct</small>
-            <b>{pct(direct.tokens - hybrid.tokens, direct.tokens)}</b>
-          </div>
-          <div>
-            <small>Correct decisions</small>
-            <b>
-              {hybrid.correct} vs {direct.correct} direct
-            </b>
-          </div>
-        </div>
-        <p>
-          Hybrid recovered {hybrid.fields - control.fields} more correct field
-          than rules alone. Both got {control.correct}/{control.n} decisions
-          right. Rules alone were faster. Hybrid reduced total processing time
-          versus direct extraction from {duration(direct.totalMs)} to{" "}
-          {duration(hybrid.totalMs)}, with a slower P95.
-        </p>
+        {incomplete ? (
+          <p role="alert">
+            Incomplete provider evidence. See individual runs before comparing.
+          </p>
+        ) : (
+          <>
+            <div className="forecast">
+              <div>
+                <small>Calls avoided vs direct</small>
+                <b>
+                  {direct.calls - hybrid.calls} of {direct.calls}
+                </b>
+              </div>
+              <div>
+                <small>Fewer tokens vs direct</small>
+                <b>{pct(direct.tokens - hybrid.tokens, direct.tokens)}</b>
+              </div>
+              <div>
+                <small>Hybrid vs direct · in review</small>
+                <b>
+                  {hybrid.review} vs {direct.review}
+                </b>
+              </div>
+            </div>
+            <p>
+              Rules alone got {control.correct}/{control.n} decisions right in{" "}
+              {duration(control.totalMs)}. Hybrid got {hybrid.correct}/
+              {hybrid.n} right in {duration(hybrid.totalMs)} with{" "}
+              {delta === 0
+                ? "the same number of correct fields"
+                : `${Math.abs(delta)} ${delta > 0 ? "more" : "fewer"} correct ${Math.abs(delta) === 1 ? "field" : "fields"}`}
+              . Calling the model every time took {duration(direct.totalMs)}.
+            </p>
+          </>
+        )}
         <small>
-          Measured on a separate synthetic set. Workspace filters apply only
-          above. Token reduction is not measured cash savings.
+          Fixed synthetic comparison, independent of workspace filters. Fewer
+          tokens do not establish cash savings.
         </small>
       </section>
-      <Comparison />
+      <Comparison key={snapshot.manifest} snapshot={snapshot} cache={cache} />
     </>
   );
 }
