@@ -1,5 +1,9 @@
 # Proofline — Every decision backed by evidence
 
+## [Harbor 48](docs/HARBOR.md) · missing PO numbers
+
+Keep this synthetic search challenge separate from Dock 60, operational metrics and the release gate. Preserve misses, model responses, review decisions and latency. Do not tune to the recorded outcomes or promote suggestions into approvals.
+
 ## Dock 60 · active synthetic set
 
 The active invoices and register now use [Dock 60](docs/WORKFLOW_LAB.md). Preserve the pinned register, PDFs and intended decisions together. Earlier examples below and previous comparison suites are historical regression evidence, not active demonstration data.

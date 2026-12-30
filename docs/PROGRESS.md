@@ -1,5 +1,9 @@
 # Engineering handoff
 
+## [Harbor 48](HARBOR.md) · missing PO numbers
+
+Linux CPU, SQLite, local models: 35 vs 14 correct first orders and 48 vs 31 in five. Both approved the same 8 and held 40. Median time rose from 235 ms to 4.48 s. This new targeted suite is not a recovery of a prior result. Metrics exposes every case and the download. No change to posting authority or the active register.
+
 ## Dock 60 · active synthetic set
 
 The active invoices and register now use [Dock 60](WORKFLOW_LAB.md). Preserve the pinned register, PDFs and intended decisions together. Earlier examples below and previous comparison suites are historical regression evidence, not active demonstration data.

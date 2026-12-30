@@ -8,6 +8,7 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 from urllib.request import urlopen
+from zipfile import ZipFile
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -142,8 +143,31 @@ with serve(), sync_playwright() as pw:
                 expect(bench).to_contain_text("7 of 10")
                 bench.locator("summary").first.click()
                 expect(bench.locator("details tbody tr")).to_have_count(10)
+                if w < 600:
+                    assert bench.locator(".dockScroll").evaluate_all(
+                        "tables=>tables.every(t=>t.scrollWidth<=t.clientWidth)"
+                    )
                 assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
                 bench.locator("summary").first.click()
+                dataset.select_option("harbor")
+                expect(bench.locator(".poCase")).to_have_count(48)
+                expect(bench).to_contain_text("21 more correct first suggestions")
+                bench.evaluate("el=>el.scrollIntoView()")
+                shot("harbor")
+                choice = bench.get_by_label("Filter PO results")
+                for idx, number in enumerate([48, 21, 0, 13, 14, 17, 40]):
+                    choice.select_option(index=idx)
+                    expect(bench.locator(".poCase")).to_have_count(number)
+                bench.get_by_role("button", name="Clear filters").click()
+                bench.get_by_label("Search PO cases").fill("HB-002")
+                expect(bench.locator(".poCase")).to_have_count(1)
+                bench.locator("summary").click()
+                expect(bench.locator(".poLists li")).to_have_count(10)
+                assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
+                with p.expect_download() as download:
+                    bench.locator("a[download]").click()
+                with ZipFile(download.value.path()) as packet:
+                    assert len(packet.namelist()) == 51 and packet.testzip() is None
                 dataset.select_option("inlet")
                 expect(bench.locator(".arm")).to_have_count(4)
                 expect(bench).to_contain_text("16 documents")

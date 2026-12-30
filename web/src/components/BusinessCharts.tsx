@@ -1,3 +1,4 @@
+import { HarborResults } from "./HarborResults";
 import dock from "../data/dock.json";
 import { useState } from "react";
 import inlet from "../data/inlet.json";
@@ -136,7 +137,11 @@ export function HybridEvidence() {
     <>
       <section
         className="hybridStory"
-        aria-label={selected === "dock" ? "Architecture comparison" : undefined}
+        aria-label={
+          selected === "dock" || selected === "harbor"
+            ? "Architecture comparison"
+            : undefined
+        }
       >
         <div className="bar">
           <h2>Where does hybrid processing help?</h2>
@@ -146,6 +151,7 @@ export function HybridEvidence() {
             onChange={(e) => choose(e.target.value)}
           >
             <option value="dock">Dock · 60 invoices</option>
+            <option value="harbor">Harbor · 48 missing POs</option>
             <option value="inlet">
               Archive · {inlet.suite} · {inlet.runs[0].n} invoices
             </option>
@@ -156,6 +162,8 @@ export function HybridEvidence() {
         </div>
         {selected === "dock" ? (
           <DockResults />
+        ) : selected === "harbor" ? (
+          <HarborResults />
         ) : (
           <>
             {" "}
@@ -292,8 +300,10 @@ function DockResults() {
             ).map(([label, value]) => (
               <tr key={label}>
                 <th scope="row">{label}</th>
-                {dock.runs.map((r) => (
-                  <td key={r.arm}>{value(r)}</td>
+                {dock.runs.map((r, index) => (
+                  <td key={r.arm} data-label={titles[index]}>
+                    {value(r)}
+                  </td>
                 ))}
               </tr>
             ))}
@@ -320,9 +330,9 @@ function DockResults() {
               {base.hits.map((x, i) => (
                 <tr key={x.id}>
                   <th scope="row">{x.id}</th>
-                  <td>{x.target}</td>
+                  <td data-label="Target">{x.target}</td>
                   {[x, local.hits[i]].map((hit, j) => (
-                    <td key={j}>
+                    <td key={j} data-label={j ? "Hybrid first" : "Fuzzy first"}>
                       {hit.first || "None"} ·{" "}
                       {hit.rank === 1 ? "Match" : "Miss"}
                     </td>
