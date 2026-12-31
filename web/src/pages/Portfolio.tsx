@@ -333,7 +333,7 @@ export function Portfolio({ jobs, review, d, sample, open, busy }: any) {
         />
         <Metric
           icon={Timer}
-          label="First decision"
+          label="Processing time"
           tone="violet"
           value={duration(median(speed))}
           foot={"Median · " + speed.length + " timed"}

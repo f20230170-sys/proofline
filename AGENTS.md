@@ -1,5 +1,9 @@
 # Proofline — Every decision backed by evidence
 
+## Live metrics
+
+Keep synthetic evaluations off AI performance and Metrics. Time each invoice from its own worker start to the first decision, never from batch receipt or through a later review.
+
 ## Register and operator display
 
 Keep additions separate from replacement. The manager-only append endpoint must not reset existing opening balances, purchase order identities, postings or SQL projections. Test exact retries, conflicting lines, role boundaries and rollback. Record observed activity on AI performance, use Metrics for decisions, projections and separate synthetic benchmarks, and never treat an illustrative paid-token rate as an actual bill. Preserve historical provider records and comparison arms even when they do not appear as default workflow steps.

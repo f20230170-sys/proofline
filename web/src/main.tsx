@@ -76,7 +76,7 @@ const descriptions = [
   "Configure price tolerance and inspect validation results.",
   "See which invoices needed AI and which still need a reviewer.",
   "Compare price policies without changing any invoice or balance.",
-  "Invoice outcomes, estimated ROI and hybrid benchmark results.",
+  "Invoice decisions, processing time and estimated ROI.",
 ];
 function Help({ close }: any) {
   const el = React.useRef<HTMLDialogElement>(null);

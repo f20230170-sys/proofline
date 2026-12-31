@@ -1,5 +1,11 @@
 # Engineering handoff
 
+## Live dashboards and per-invoice timing
+
+AI performance and Metrics omit offline test results and synthetic comparisons. The median and chart use each invoice’s reading start through its first decision, excluding the queue and later review. Historical rows use their existing audit events. The timed batch regression checks 400 ms and 2.5 s after separate queue waits. See [quay-v15](EVALUATION.md) for the unchanged decision checks.
+
+Linux SQLite: 518 passed. Production web build and Chromium workflow passed at 1440, 1280, 1024 and 390 px. PostgreSQL and macOS not rerun for this change.
+
 ## Operator screens and additive order imports
 
 Managers can add a new purchase order or append a CSV/XLSX after posting. Replays are idempotent, conflicts roll back and full replacement retains its approval lock. Browser tests cover manual entry, a workbook retry, reconciliation, terminology and ROI with an injected usage fixture (not an observed cost). Validation controls, the workflow and the AI dashboard were reworked. Metrics compares ranking with final decisions without duplicating the processing coverage chart. The hypothetical reader rate is editable.

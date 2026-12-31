@@ -1,6 +1,6 @@
 import { usage } from "../utils/usage";
 import { Calculator, Clock3, Wallet, Percent } from "lucide-react";
-import { BusinessCharts, HybridEvidence } from "../components/BusinessCharts";
+import { BusinessCharts } from "../components/BusinessCharts";
 import { useState } from "react";
 import {
   Files,
@@ -121,15 +121,15 @@ export function Manager({ jobs }: any) {
         />
         <Metric
           icon={Timer}
-          label="Median decision time"
+          label="Median processing time"
           value={duration(median(times))}
           foot={times.length + " timed invoices"}
         />
       </div>
       <BusinessCharts rows={rows} />
       <small>
-        Decision and control rates use {n} decisions. Latency uses{" "}
-        {times.length} timed jobs. Review reasons use {held} open reviews. A
+        Decision and control rates use {n} decisions. Processing time covers{" "}
+        {times.length} invoices, from the start of reading to the first decision. It excludes queue and reviewer wait time. Review reasons use {held} open reviews. A
         single invoice may trigger multiple controls.
       </small>
       <section className="roi">
@@ -269,7 +269,6 @@ export function Manager({ jobs }: any) {
           excluded.
         </small>
       </section>
-      <HybridEvidence />
     </>
   );
 }

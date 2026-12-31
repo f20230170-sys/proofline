@@ -8,7 +8,7 @@ Start a **fresh synthetic ledger** after pulling. Do not overwrite an existing r
 - Submit in numeric order. Run 01 before 06 and 11. Submit 03, 12, 25 and 34 before the reissues 51–54. For exact duplicate bytes submit 01 again **outside** the 60. Run 12–14 in order for three valid partial deliveries. Claims 15 and 16 fit together; test_competing_claims in tests/test_guided.py races 01 and 11 independently against six remaining units.
 - Compare 02 and 03 (ambiguous vs unique), 04 and 05 (components vs opaque kit), 07 (unit price), 09 (clean OCR), 10 (missing fields). Compare 17 (typo), 19–22 (different wording) and 24 (no related order). 25–42 include supplier, status, currency, price tolerance, tax, arithmetic and split orders. Compare 43–47 for damaged, rotated and implied-PO scans. Inspect the actual route on 47: a source hold may stop order search. 48–54 cover exposure, opening usage, lookalike IDs and changed layouts. Financial controls remain authoritative. Exact copies, corrections, conflicting writers, authority and recovery also have separate tests.
 
-## Metrics → Dock
+## Offline comparison · Dock
 
 One synthetic development run per arm on Linux CPU / SQLite, sequential, disposable ledgers. Not blind, production or Mac results. Both measured 35 approved, 20 in review, five rejected, 60/60 matching decisions, no false approvals among 25 negatives, 541/554 matching field values. OCR builds can vary. No change to approval thresholds.
 

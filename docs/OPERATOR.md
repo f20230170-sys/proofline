@@ -14,7 +14,7 @@ Start an isolated demonstration with a fresh database and no external provider o
 2. Compare the missing order in 02 to the unique reference-free match in 03.
 3. Inspect 07 in the review queue. Compare its rate to the agreed price before acting.
 4. Run 17 and 19 under Order search. Confirm that a suggestion alone cannot post.
-5. Open Metrics → Dock. Compare purchase order ranking, false approvals and time. Screens below predate the new pack.
+5. Open Metrics. Compare processing times and review reasons. For the offline comparison see [Dock](WORKFLOW_LAB.md). Screens below predate the new pack.
 
 ![Synthetic scenarios](screens/intake.webp)
 ![Exception and workflow](screens/inspection.webp)
@@ -28,13 +28,13 @@ API: submit a multipart field named `file` to `POST /api/v1/procurement/append` 
 
 ## What the interface measures
 
-Overview uses the workspace projection requested with `/api/v1/overview?insights=true`. Time to first decision is measured from creation to the first recorded checks-completed event. The decision chart counts current states, including failed processing as a distinct category. Open review counts by receipt day describe today's unresolved invoices. Selecting a period scopes the summary, mix and recent rows. The workflow chooser and review priorities remain workspace-wide.
+Overview uses the workspace projection requested with `/api/v1/overview?insights=true`. Processing time is measured per invoice, from the last Reading document event before its first Checks completed event. Queueing, abandoned attempts and later human review do not count. Existing events are recalculated on read. Missing or reversed timestamps are excluded from the median and chart. The decision chart counts current states, including failed processing as a distinct category. Open review counts by receipt day describe today's unresolved invoices. Selecting a period scopes the summary, mix and recent rows. The workflow chooser and review priorities remain workspace-wide.
 
 The live inspector uses the existing event stream for anonymous demo access and authenticated polling for keyed workspaces. The server can finish several checks in one transaction. The interface renders those results together, without manufacturing individual start times. A quick document may move straight to the final panel. An event interval includes intervening work. Missing timestamps, skipped controls, missing prices and unrecorded integrations stay explicit. Local receipts are simulations. A user key chooses the authorised workspace. Switching user clears stored access before reloading.
 
 ![Observed routes and provider coverage](screens/performance.webp)
 
-The evaluation table is a snapshot from the local release gate. The snapshot in `web/src/data/offline.json` records the suite and manifest. When updating it, compare both modes from `python -m evaluation` and `python -m evaluation --candidate drop-total` against the pinned reference. The second command must remain blocked. A simulated fault does not measure an alternative model. Reported load duration alone does not establish cold or warm state. Provider comparisons still require independently labelled documents.
+The [offline evaluation](EVALUATION.md) is separate from live AI performance. The snapshot in `web/src/data/offline.json` records the suite and manifest. When updating it, compare both modes from `python -m evaluation` and `python -m evaluation --candidate drop-total` against the pinned reference. The second command must remain blocked. A simulated fault does not measure an alternative model. Reported load duration alone does not establish cold or warm state. Provider comparisons still require independently labelled documents.
 
 Metrics uses current decisions in the selected source. The illustrative cost defaults to ₹200 per million reported tokens (input plus output, counted once), plus optional hosting and setup for that volume. For example, 1,735 tokens at this hypothetical rate cost ₹0.347 before other costs. Unreported calls are not counted. No telemetry means no automatic estimate; use a manual total. Select **Use token estimate** to clear the override. The rate is not a price quote or a bill. ROI needs a positive cost.
 
@@ -50,7 +50,7 @@ Select any step to inspect its recorded input, result and available checks. Use 
 
 Business rules lets authorised users preview and save R16 unit price tolerance. The example price is illustrative. Preview impact uses stored snapshots. Other controls are inspectable and can be filtered by outcome.
 
-AI performance shows local approvals without review, AI reading attempts and outstanding reviews in the filtered set. Metrics houses the separate architecture benchmark.
+AI performance shows local approvals without review, AI reading attempts and outstanding reviews in the filtered set. Metrics reports workspace results only. See the separate [synthetic comparison](WORKFLOW_LAB.md).
 
 The foundation stylesheet defines ink surfaces, tabular figures, focus rings and shared controls. Blue indicates navigation and recorded activity. Green, amber and red carry status alongside words and symbols. The console stylesheet adapts the split layouts to smaller viewports. Motion uses 150 ms interaction feedback and 210–320 ms panel and chart transitions. Reduced motion disables keyframes and transitions. No animation schedules or authorises a financial action.
 

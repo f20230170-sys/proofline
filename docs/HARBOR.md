@@ -1,9 +1,6 @@
 # Harbor 48 v1 — finding an order without its number
 
-In Metrics, select **Harbor · 48 missing POs**. Search HB-002 for a supplier billing
-“Washing the glass panes” against “Window cleaning”. Expand the row to compare both
-lists. Switch to **Both missed first** for counterexamples. The downloadable
-packet contains every PDF, the separate PO register and both sets of results.
+Review both sets of results in the [synthetic packet](../web/public/harbor-48.zip) or the [saved rankings](../web/src/data/harbor.json). For example, HB-002 shows a supplier billing “Washing the glass panes” against “Window cleaning”. The packet includes every PDF and a separate order register.
 Never import it into the active Dock workspace.
 
 ## Design and limits

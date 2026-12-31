@@ -210,3 +210,9 @@ The append route and opening-balance offsets change two pinned modules. Before u
 
 - Previous quay-v13: 2f9daaa72bc988675c7cabfa3d8be9c025ac05199db7c4063cfcfe49b10c050d.
 - New quay-v14: 73a221edaa6494c6f7db482fb2f120143359b2dc0839657e890c8a93fa193479.
+
+### Invoice processing time · quay-v15
+
+The overview now uses worker start instead of upload time. Offline checks are separate from live dashboards. Replaying quay-v14 and quay-v15 with both readers and both cache modes gave identical scored observations, call counts and cache hits for all 56 pairs (14 invoices). The local reader passed and the dropped-total control stayed blocked. Only the suite version and reference fingerprint changed in the gate; no labels, floors or expected results changed.
+
+- New quay-v15: 9b68601fbc855d6ba54324babba5d02e21ad71c9e3313a372848f1a1dcdf755d.

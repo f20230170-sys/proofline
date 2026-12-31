@@ -8,7 +8,6 @@ import {
 } from "lucide-react";
 import { Coverage } from "./Coverage";
 
-import frozen from "../data/offline.json";
 import { useState } from "react";
 import { Gauge, Timer, BrainCircuit, Coins, Cpu, Database } from "lucide-react";
 import { Metric, Status } from "../components/ui";
@@ -473,7 +472,7 @@ export function Performance({ jobs, open }: any) {
                   "Reader",
                   "PO evidence",
                   "Document",
-                  "First decision",
+                  "Processing time",
                   "API cost",
                   "Outcome",
                 ].map((t) => (
@@ -530,51 +529,6 @@ export function Performance({ jobs, open }: any) {
           </table>
         </div>
       </section>
-      <details className="offlinePanel">
-        <summary>Offline evaluation · synthetic examples</summary>
-        <div className="bar">
-          <h2>Test results</h2>
-          <span className="env">Synthetic · not live usage</span>
-        </div>
-        <div className="scroll">
-          <table>
-            <thead>
-              <tr>
-                {[
-                  "Reader",
-                  "Mode",
-                  "Correct decisions",
-                  "Correct fields",
-                  "False approvals",
-                  "Review",
-                ].map((t) => (
-                  <th key={t}>{t}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {frozen.rows.map((x) => (
-                <tr key={x.reader + x.mode}>
-                  <td>
-                    {x.reader === "local"
-                      ? "Local"
-                      : "Total removed · fault test"}
-                  </td>
-                  <td>{x.mode}</td>
-                  {x.metrics.map((m, i) => (
-                    <td key={i}>{m}</td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <small>
-          Frozen suite {frozen.suite} · {frozen.manifest.slice(0, 12)} · False
-          approvals use negative cases only. The fault test deliberately removes
-          the invoice total. No provider comparison is loaded.
-        </small>
-      </details>
     </div>
   );
 }

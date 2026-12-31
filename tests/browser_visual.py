@@ -8,7 +8,6 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 from urllib.request import urlopen
-from zipfile import ZipFile
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -225,7 +224,16 @@ with serve(), sync_playwright() as pw:
                 expect(lab.get_by_text("21-records-destruction.pdf")).to_be_visible()
                 lab.get_by_role("button", name="Queue remaining").click()
                 p.get_by_role("button", name="Cancel").click()
+            if i == 6:
+                expect(p.get_by_text("Invoice evidence", exact=True)).to_be_visible()
+                expect(p.locator(".offlinePanel")).to_have_count(0)
+                expect(p.locator("main")).not_to_contain_text("Offline evaluation")
             if i == 8:
+                expect(p.locator(".hybridStory")).to_have_count(0)
+                expect(p.get_by_label("Benchmark dataset")).to_have_count(0)
+                expect(
+                    p.get_by_text("Processing time per invoice", exact=True)
+                ).to_be_visible()
                 expect(p.locator(".coverageLine")).to_have_count(0)
                 cost = p.get_by_label("Total system cost")
                 expect(cost).to_have_value("")
@@ -237,78 +245,6 @@ with serve(), sync_playwright() as pw:
                 shot("scenario")
                 cost.fill("2000")
                 expect(p.locator("[data-roi]")).to_have_text("-38.0%")
-            if i == 8:
-                bench = p.get_by_role("region", name="Architecture comparison")
-                dataset = p.get_by_label("Benchmark dataset")
-                expect(dataset).to_have_value("dock")
-                expect(bench).to_contain_text("35 approved")
-                bench.evaluate("el=>el.scrollIntoView()")
-                shot("dock")
-                expect(bench).to_contain_text("7 of 10")
-                bench.locator("summary").first.click()
-                expect(bench.locator("details tbody tr")).to_have_count(10)
-                if w < 600:
-                    assert bench.locator(".dockScroll").evaluate_all(
-                        "tables=>tables.every(t=>t.scrollWidth<=t.clientWidth)"
-                    )
-                assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
-                bench.locator("summary").first.click()
-                dataset.select_option("harbor")
-                expect(bench.locator(".poCase")).to_have_count(48)
-                expect(bench).to_contain_text("21 more correct first suggestions")
-                bench.evaluate("el=>el.scrollIntoView()")
-                shot("harbor")
-                choice = bench.get_by_label("Filter PO results")
-                for idx, number in enumerate([48, 21, 0, 13, 14, 17, 40]):
-                    choice.select_option(index=idx)
-                    expect(bench.locator(".poCase")).to_have_count(number)
-                bench.get_by_role("button", name="Clear filters").click()
-                bench.get_by_label("Search PO cases").fill("HB-002")
-                expect(bench.locator(".poCase")).to_have_count(1)
-                bench.locator(".poCase summary").click()
-                expect(bench.locator(".poLists li")).to_have_count(10)
-                assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
-                with p.expect_download() as download:
-                    bench.locator("a[download]").click()
-                with ZipFile(download.value.path()) as packet:
-                    assert len(packet.namelist()) == 51 and packet.testzip() is None
-                dataset.select_option("inlet")
-                expect(bench.locator(".arm")).to_have_count(4)
-                expect(bench).to_contain_text("16 documents")
-                expect(bench.locator(".cohorts")).to_contain_text("false approvals")
-                measure = bench.get_by_label("Benchmark measure")
-                measure.select_option("calls")
-                expect(bench.locator(".benchBar").last).to_contain_text("16 / 16")
-                bench.get_by_label("Inspect architecture").select_option("direct")
-                bench.locator("summary").first.click()
-                expect(bench.locator("details tbody tr")).to_have_count(16)
-                bench.get_by_label("Decision mismatches only").check()
-                expect(bench.locator("details tbody tr")).to_have_count(11)
-                p.locator(".hybridStory").evaluate("el=>el.scrollIntoView()")
-                p.wait_for_timeout(300)
-                p.screenshot(path=out / f"{w}-inlet.png")
-                assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
-                dataset.select_option("marlin")
-                expect(measure).to_have_value("correct")
-                expect(bench.locator("details").first).not_to_have_attribute("open", "")
-                expect(bench.get_by_label("Inspect architecture")).to_have_value(
-                    "optimised"
-                )
-                bench.get_by_label("Benchmark measure").select_option("tokens")
-                expect(bench.locator(".benchBar").last).to_contain_text("8,364")
-                bench.get_by_label("Inspect architecture").select_option("direct")
-                expect(bench.locator("h3")).to_have_text("NuExtract every time")
-                bench.locator(".arm").filter(has_text="Hybrid · Tesseract").click()
-                expect(bench.locator("h3")).to_have_text("Hybrid · Tesseract")
-                bench.evaluate("el=>el.scrollIntoView()")
-                p.wait_for_timeout(300)
-                p.screenshot(path=out / f"{w}-comparison.png")
-                bench.locator("summary").first.click()
-                bench.get_by_label("Decision mismatches only").check()
-                expect(bench.locator("details tbody tr")).to_have_count(4)
-                assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
-                bench.locator("summary").first.click()
-                p.evaluate("window.scrollTo(0,0)")
             if w == 1440 and i == 0:
                 p.get_by_label("Choose workflow").select_option(index=15)
                 expect(p.locator(".verdict .pill")).to_have_text("approved")

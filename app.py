@@ -1115,6 +1115,20 @@ def local_receipts(
         return automation_local.inbox(c, org(), category, limit)
 
 
+def first_decision_ms(events):
+    """Time the attempt that reached the first decision, excluding queue and reviewer waits."""
+    start = None
+    for step in events:
+        label = step["label"]
+        if label == "Reading document":
+            start = step["time"]  # A new attempt supersedes any abandoned work.
+        elif label.startswith("Checks completed"):
+            if start is None or step["time"] < start:
+                return None
+            return round((step["time"] - start) * 1000)
+    return None
+
+
 @api.get("/overview")
 def overview(insights: bool = False):
     """Optional workspace projections avoid one full evidence fetch per row."""
@@ -1185,14 +1199,7 @@ def overview(insights: bool = False):
                         for s in (e.get("sources") or {}).values()
                         if isinstance(s.get("confidence"), (int, float))
                     ],
-                    decision_ms=next(
-                        (
-                            round((event["time"] - r["created"]) * 1000)
-                            for event in r["events"]
-                            if event["label"].startswith("Checks completed")
-                        ),
-                        None,
-                    ),
+                    decision_ms=first_decision_ms(r["events"]),
                 )
         return dict(
             **(
