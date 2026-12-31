@@ -1,5 +1,11 @@
 # Proofline — Every decision backed by evidence
 
+## Phase 2 · invoice processing and UI
+
+Keep FastAPI and worker identity setup in `app.py`. Bind the current engine and callables per invocation, not at module import. `invoice_pipeline.py` manages provider and checkpoint boundaries. `invoice_posting.py` owns posting inside the caller's transaction. Never open an independent transaction for posting, evidence or the outbox. Keep both modules in the model regression manifest.
+
+The workspace and invoice pages compose hooks and components. Keep batch retry keys and file order in `useIntake`, and revision checks in `ReviewDecision`.
+
 ## Phase 2 · module boundaries
 
 Keep invoice views read-only: pass scoped rows, actor and clock into `invoice_views.py`. Decode and validate procurement files in `register_input.py`; keep locks, permissions and transaction ownership in the application. Preserve the source list in `evaluation/corpus.py` when moving pinned logic.

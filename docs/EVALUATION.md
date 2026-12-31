@@ -224,3 +224,11 @@ The pinned application now delegates to `invoice_views.py` and `register_input.p
 Compared the parent with this split across 14 invoices × cold/warm × local/total-removed. All 56 pairs had identical extracted data, decision, order result, cache flag, call count and validation records (excluding the evaluation timestamp). Local passed; the total-removed control remained blocked. Elapsed times were not compared for equality.
 
 - quay-v16: c55d59df6f0ca953e15bae9af0447b02b8f8aeb72031b8d2d1c504c596b13986.
+
+### Invoice processing and posting · quay-v17
+
+The corpus now also pins `invoice_pipeline.py` and `invoice_posting.py`, since they carry logic previously in `app.py`. The reference diff is manifest-only. No labels, thresholds, limits or expected scores changed.
+
+Compared 14 invoices × two cache modes × two offline readers against the previous version. All 56 pairs had identical invoice data, decisions, PO results, validation records (apart from evaluation timestamps), cache flags and call counts. The local reader passed; the control that removes the total was still blocked. This verifies compatibility, not performance gains.
+
+- quay-v17: 2abc57b1f4db1444fb6db11d0a419180f5c5cdc8d70b5e1327cd74222060c458.

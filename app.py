@@ -8,11 +8,7 @@ import threading
 import time
 import uuid
 from contextlib import asynccontextmanager, contextmanager
-from datetime import datetime, timezone
-from decimal import localcontext
 from pathlib import Path
-from time import perf_counter_ns
-from typing import NamedTuple
 
 import httpx
 import pymupdf as fitz
@@ -39,16 +35,17 @@ import policy
 import reconciliation
 import workflow
 from access import LOCAL, authenticate, current, load_directory
-from evidence import CATALOG, check_candidate, stamp_checks
-from extract import InvalidDocument, Invoice, cache_key, extract, reader_chain
+from evidence import CATALOG, stamp_checks
+from extract import Invoice, extract, reader_chain
 from generate import header, root
-from intelligence import fuse, insights, pool, promote, rank
+from intelligence import rank
+from invoice_pipeline import Claim, InvoicePipeline
+from invoice_posting import Posting, record_action
 from invoice_views import first_decision_ms as first_decision_ms
 from register_input import read_register, validated_register
-from rules import capacity, decide, iso, matching_evidence, num, suggest, valid_on
+from rules import decide, matching_evidence, num
+from rules import suggest as suggest
 from storage import migrate, provision
-from supplier import resolve
-from system_one import compare
 
 base = Path(__file__).parent
 db = create_engine(
@@ -310,23 +307,6 @@ def enqueue(raw, name, key, source, *, intake_ref=None):
     return i, False
 
 
-class Claim(NamedTuple):
-    id: str
-    attempt: int
-    org: str
-
-
-class Superseded(Exception):
-    """A reclaimed job belongs to a different attempt; abandon this one."""
-
-
-def owned(c, state):
-    r = read(c, state["id"])
-    if r["status"] != "RUNNING" or r.get("attempt") != state["attempt"]:
-        raise Superseded
-    return r
-
-
 def claim():
     with db.begin() as c:
         lock(c)
@@ -364,376 +344,48 @@ def claim():
             return Claim(i, r["attempt"], company)
 
 
+def pipeline():
+    """Bind the active engine and providers without retaining a tenant or connection."""
+    return InvoicePipeline(
+        db=db,
+        org=org,
+        sql=sql,
+        lock=lock,
+        read=read,
+        put=put,
+        trace=trace,
+        lines=lines,
+        pg=pg,
+        final=final,
+        record_committed_decision=record_committed_decision,
+        observe=observe,
+    )
+
+
+def owned(c, state):
+    return pipeline().owned(c, state)
+
+
 def parse(s):
-    with db.begin() as c:
-        r = owned(c, s)
-        d = r["digest"]
-        key = cache_key(d)
-        cached = sql(
-            c, "select body from cache where org=:org and key_id=:k", k=key
-        ).scalar()
-        raw = bytes(
-            sql(c, "select raw from files where org=:org and digest=:d", d=d).scalar()
-        )
-    ex = json.loads(cached) if cached else extract(raw)
-    if cached:
-        ex.update(calls=[], cached=True)
-
-    def commit(c, r):
-        if not cached and not ex["errors"]:
-            sql(
-                c,
-                "insert into cache(key_id,body,org) values(:k,:b,:org) on conflict do nothing",
-                k=key,
-                b=json.dumps(ex),
-            )
-        trace(
-            r,
-            "Cached extraction"
-            if cached
-            else " + ".join(set(p["method"] for p in ex["pages"]))
-            + " • "
-            + ex["method"],
-        )
-        r["ex"] = ex
-
-    if s.get("defer"):
-        s["commit"] = commit
-    else:
-        with db.begin() as c:
-            lock(c)
-            r = owned(c, s)
-            commit(c, r)
-            put(c, r)
-    return {"ex": ex}
+    return pipeline().parse(s, extract)
 
 
 def match(s):
-    ex = s["ex"]
-    d = ex["data"]
-    with db.begin() as c:
-        register_rows = lines(c)
-        identity = resolve(ex, register_rows)
-        opts = [
-            p
-            for p in register_rows
-            if identity.valid
-            and p["vendor_id"] == identity.vendor_id
-            and p["currency"] == d["currency"]
-            and p["po_status"] == "Open"
-            and p["status"] == "Approved"
-            and capacity(p["qty_left"]) > 0
-        ]
-    hints = ({}, "lexical")
-    if os.getenv("EMBEDDINGS") == "1" and iso(d["date"]):
-        query = (
-            "Invoice checks: " + (" ".join(i["description"] for i in d["items"]))[:260]
-        )
-        if not d["po"]:
-            query += " missing purchase order"
-        try:
-            hints = policy.retrieve(
-                db,
-                org(),
-                d["date"],
-                identity.vendor_id if identity.valid else "",
-                query,
-            )
-        except Exception:
-            hints = ({}, "lexical-fallback")
-    named_order = d["po"] or any(item.get("po") for item in d["items"])
-    routing = ex.setdefault("routing", {})
-    if not named_order and identity.valid and not ex.get("errors"):
-        # The separate, complete opts list remains the tie detector. Retrieval is never authority.
-        scoped = [p for p in opts if valid_on(p, d["date"])]
-        try:
-            if order_lookup.mode() != "register":
-                with db.begin() as c:
-                    scoped = pool(c, org(), identity.vendor_id, d, scoped)
-        except Exception:
-            ex["calls"].append({"model": "sql_shortlist", "status": "unavailable"})
-        ranked = suggest(d, scoped, ex["calls"], limit=None)
-        try:
-            with db.begin() as c:
-                ranked = rank(c, pg, d, [r.copy() for r in ranked], org())
-        except Exception:
-            ex["calls"].append({"model": "embeddings", "status": "unavailable"})
-        shortlist = fuse(d, ranked)
-        offered = compare(lambda *_: shortlist, d, scoped, ex["calls"])
-        match_info = matching_evidence(d, opts, offered, ranked, ex["calls"])
-        pick = next(
-            (r for r in match_info["choices"] if r["model"] != "embeddings"), None
-        )
-        ex["candidates"] = promote(offered, pick)
-        match_info.update(
-            eligible=len(scoped),
-            shortlist=[dict(po=o["po"], sku=o["sku"]) for o in offered],
-            backend=next((r["backend"] for r in ranked if "backend" in r), "fuzzy"),
-        )
-        routing["matching"] = match_info
-    else:
-        routing["matching"] = dict(
-            outcome="unresolved_supplier"
-            if not identity.valid
-            else "explicit"
-            if named_order
-            else "verify_source",
-            choices=[],
-        )
-
-    def commit(c, r):
-        trace(
-            r,
-            "PO lookup"
-            if named_order and identity.valid
-            else "PO suggestions • " + routing["matching"]["outcome"].replace("_", " "),
-        )
-        r["ex"] = ex
-
-    if s.get("defer"):
-        s["commit"] = commit
-    else:
-        with db.begin() as c:
-            lock(c)
-            r = owned(c, s)
-            commit(c, r)
-            put(c, r)
-    return {"ex": ex, "policy_hints": hints}
-
-
-def record_action(c, r):
-    entry = r["reviews"][-1]
-    sql(
-        c,
-        """insert into review_actions(org,job,sequence_no,actor,role,limit_inr,action,result,occurred)
-        values(:org,:job,:seq,:actor,:role,:limit_inr,:action,:result,:occurred)""",
-        job=r["id"],
-        seq=len(r["reviews"]),
-        actor=entry["actor"],
-        role=entry["role"],
-        limit_inr=entry["limit_inr"],
-        action=entry["action"],
-        result=r["status"],
-        occurred=entry["time"],
-    )
+    return pipeline().match(s, rank, matching_evidence)
 
 
 def final(c, r, ex, action=None, *, hints=None):
-    selection_started = perf_counter_ns()
-    locked = locked_register(c)
-    records = list(locked.values())
-    cfg = settings(c)
-    past, decisions = reconciliation.posting_history(c, org())
-    hist = [
-        dict(h["ex"]["data"], status=h["status"], vendor_key=h.get("vendor_key"))
-        for h in past
-        if h["id"] != r["id"] and h["status"] in ["APPROVED", "REVIEW", "REJECTED"]
-    ]
-    out = decide(
-        ex,
-        records,
-        hist,
-        cfg["tolerance"],
-        r.get("selected", ""),
-        r.get("verified", False),
-        action == "approve" and current.get().role in {"demo", "manager"},
+    posting = Posting(
+        org=org,
+        sql=sql,
+        put=put,
+        trace=trace,
+        locked_register=locked_register,
+        settings=settings,
+        decide=decide,
+        stamp_checks=stamp_checks,
     )
-    r["lookup"] = order_lookup.compare(
-        c, org(), locked, ex["data"], r.get("selected", ""), out, selection_started
-    )
-    copies = sum(
-        h["id"] != r["id"] and h["digest"] == r["digest"] and h["status"] == "APPROVED"
-        for h in past
-    )
-    out["checks"].append(
-        dict(
-            label="Exact duplicate",
-            ok=not copies,
-            detail="This PDF has already been approved"
-            if copies
-            else "No approved PDF with the same digest",
-            actual=copies,
-            expected=0,
-            units="matches",
-        )
-    )
-    if copies:
-        out.update(
-            status="REJECTED", alloc=[], reason="This PDF has already been approved"
-        )
-    info = insights(ex, out, hist)
-    baseline = info["amount_baseline"]
-    if not out["vendor_key"]:
-        out["skips"] = {"R26": "No verified supplier for amount comparison (R05)"}
-    elif baseline["samples"] < 5:
-        out["skips"] = {
-            "R26": f"Fewer than 5 approved invoices for this supplier and currency ({baseline['samples']} available)"
-        }
-    else:
-        flagged = baseline["flagged"]
-        confirmed = flagged and action == "approve"
-        explanation = (
-            "Reviewer confirmed historical deviation"
-            if confirmed
-            else "Confirm unusually large deviation from previous invoices"
-            if flagged
-            else "Within historical amount range"
-        )
-        out["checks"].append(
-            dict(
-                label="Historical amount",
-                ok=not flagged or confirmed,
-                detail=explanation,
-                actual=ex["data"]["total"],
-                expected=baseline,
-                units=ex["data"]["currency"] or "currency not stated",
-                flagged=flagged,
-                confirmed=confirmed,
-            )
-        )
-        if flagged and not confirmed and out["status"] == "APPROVED":
-            out.update(status="REVIEW", alloc=[], reason=explanation)
-    r.pop("skips", None)
-    r.update(info)
-    r.update(out, ex=ex, version=cfg["version"], snapshot=records, history=hist)
-    if (
-        action == "correct"
-        and current.get().role != "demo"
-        and r["status"] == "APPROVED"
-    ):
-        r.update(
-            status="REVIEW",
-            alloc=[],
-            reason="Correction saved. Independent approval required",
-        )
-        r["checks"].append(
-            dict(
-                label="Independent approval",
-                rule="R27",
-                ok=False,
-                detail=r["reason"],
-                source="Reviewer history",
-            )
-        )
-    if action == "reject":
-        r.update(status="REJECTED", reason=r["reviews"][-1]["note"], alloc=[])
-    check_candidate(r)
-    checks = []
-    if r["status"] == "APPROVED":
-        proof = reconciliation.check_claims(c, org(), locked, r["alloc"], decisions)
-        checks = proof.checks
-        r["checks"].extend(checks)
-        failures = [check["detail"] for check in checks if not check["ok"]]
-        if failures:
-            r.update(status="REVIEW", alloc=[], reason=" · ".join(failures))
-    # A different alternative can make an implied PO ambiguous even when
-    # the selected line itself reconciles. SQL can only withhold a posting.
-    if r["lookup"]["status"] == "DRIFT" and r["status"] != "REJECTED":
-        detail = "Order selections disagree. Verify candidate lines before posting."
-        r["checks"].append(
-            dict(
-                label="PO selection comparison",
-                rule="R10",
-                ok=False,
-                blocking=True,
-                detail=detail,
-                source="Locked register and scoped SQL lookup",
-                control_version="lookup-v1",
-                issues=r["lookup"]["issues"],
-            )
-        )
-        if r["status"] == "APPROVED":
-            r.update(status="REVIEW", reason=detail)
-        elif detail not in r["reason"]:
-            r["reason"] += " · " + detail
-    if r["status"] != "APPROVED":
-        r["alloc"] = []
-    else:
-        posted = 0
-        for a, check in zip(
-            sorted(r["alloc"], key=reconciliation.key), checks, strict=True
-        ):
-            j = check["ref"]
-            p = locked[j]
-            with localcontext() as ctx:
-                ctx.prec = 64
-                new = dict(
-                    p,
-                    qty_left=str(capacity(p["qty_left"]) - num(a["qty"])),
-                    net_left=str(capacity(p["net_left"]) - num(a["net"])),
-                )
-            if min(capacity(new["qty_left"]), capacity(new["net_left"])) < 0:
-                raise RuntimeError("Negative PO balance; abort allocation")
-            updated = sql(
-                c,
-                "update procurement set body=:b where org=:org and ref=:j",
-                b=json.dumps(new),
-                j=j,
-            )
-            if updated.rowcount != 1:
-                raise RuntimeError("PO line not posted")
-            po_lines.debit(c, org(), j, a)
-            sql(
-                c,
-                """insert into item_allocations(org,job,ref,po,sku,qty,net)
-                values(:org,:job,:ref,:po,:sku,:qty,:net)""",
-                job=r["id"],
-                ref=j,
-                **a,
-            )
-            sql(
-                c,
-                """insert into posting_receipts(org,job,ref,po,sku,qty,net,origin)
-                values(:org,:job,:ref,:po,:sku,:qty,:net,'decision')""",
-                job=r["id"],
-                ref=j,
-                **a,
-            )
-            posted += updated.rowcount
-        if not posted or posted != len(r["alloc"]):
-            raise RuntimeError("Not all allocations posted; abort decision")
-        r["checks"].append(
-            dict(
-                label="Transactional recheck",
-                ok=True,
-                detail="Rechecked current PO balances and recorded allocations under the ledger lock",
-                actual=posted,
-                expected=len(r["alloc"]),
-                units="allocations",
-            )
-        )
-    if action:
-        record_action(c, r)
-    stamp_checks(r, time.time())
-    # Bind quotes to this revision after the posting checks; never feed them back.
-    try:
-        with c.begin_nested():
-            r["policy_evidence"] = policy.cite(c, org(), r, hints)
-    except Exception:
-        r["policy_evidence"] = dict(backend="unavailable", citations=[], uncovered=[])
-    r["guidance"] = [
-        [f"{row['document']} {row['section']}", row["title"], row["passage"]]
-        for row in r["policy_evidence"]["citations"]
-    ]
-    # Advisory only, after all posting and reviewer controls. Persist the
-    # supplier comparison, not a financial exception or a time-sensitive sum.
-    r["frequency"] = operations.frequency(r, past)
-    if r["frequency"] and r["frequency"]["flagged"]:
-        r["alerts"].append("Unusual invoice frequency")
-        r["priority"] = min(100, r["priority"] + 20)
-    trace(r, "Checks completed • " + r["status"])
-    r["finished"] = time.time()
-    put(c, r)
-    sql(
-        c,
-        "insert into outbox(id,body,org) values(:i,:b,:org)",
-        i=uuid.uuid4().hex,
-        b=json.dumps({"id": r["id"], "status": r["status"]}),
-    )
-
-    if r["status"] == "APPROVED":
-        # A silent write failure is a technical rollback, never a partially held claim.
-        reconciliation.assert_posted(c, org(), r["id"], proof)
+    posting.final(c, r, ex, action, hints=hints)
 
 
 def record_committed_decision(r):
@@ -755,92 +407,13 @@ def observe(record, started):
 
 
 def finish(s):
-    with db.begin() as c:
-        lock(c)
-        r = owned(c, s)
-        final(c, r, s["ex"], hints=s.get("policy_hints"))
-    record_committed_decision(r)
-    observe(r, s["started"])
-    return {}
-
-
-def advance_claim(state):
-    with db.begin() as c:
-        r = owned(c, state)
-        previous = workflow.head(c, org(), r)
-    if previous:
-        state["ex"] = r["ex"]
-    while not previous or previous["stage"] == "match":
-        node = match if previous else parse
-        state["defer"] = True
-
-        def run_node():
-            state.update(node(state))
-
-        # Providers run outside the writer fence. Persist only if the lease
-        # still belongs to us. Document, cache and cursor move together.
-        result = workflow.advance(org(), r, previous, run_node)
-        with db.begin() as c:
-            lock(c)
-            r = owned(c, state)
-            state.pop("commit")(c, r)
-            workflow.save(c, org(), r, result)
-            put(c, r)
-            previous = workflow.head(c, org(), r)
-
-    with db.begin() as c:
-        lock(c)
-        r = owned(c, state)
-        previous = workflow.head(c, org(), r)
-        result = workflow.advance(
-            org(),
-            r,
-            previous,
-            lambda: final(c, r, r["ex"], hints=state.get("policy_hints")),
-        )
-        workflow.save(c, org(), r, result)
-        put(c, r)
-    record_committed_decision(r)
-    observe(r, state["started"])
+    return pipeline().finish(s)
 
 
 def process(claimed: Claim):
     # HTTP contexts end before work runs. Each claim carries its own verified scope.
     with acting_as(LOCAL.model_copy(update={"org": claimed.org})):
-        _process(claimed)
-
-
-def _process(claimed: Claim):
-    started = datetime.now(timezone.utc)
-    state = {"id": claimed.id, "attempt": claimed.attempt, "started": started}
-    try:
-        # Do not export internal workflow IDs or intermediate node activity.
-        # A parent callback must not inherit any of it, even if shell tracing is on.
-        with tracing_context(enabled=False, parent=False):
-            advance_claim(state)
-    except Superseded:
-        return
-    except Exception as e:
-        with db.begin() as c:
-            lock(c)
-            try:
-                r = owned(c, state)
-            except Superseded:
-                return
-            logging.error("Processing error; check worker health")
-            if isinstance(e, InvalidDocument):
-                r.update(
-                    retryable=False,
-                    reason="Invalid document. Request a readable copy from the supplier.",
-                )
-            else:
-                r.update(
-                    reason="Processing failed. Retry or contact the administrator."
-                )
-            r["status"] = "FAILED"
-            trace(r, r["reason"])
-            put(c, r)
-        observe(r, started)
+        pipeline().process(claimed, parse, match)
 
 
 def dispatch(url):
@@ -1319,7 +892,7 @@ def _apply_review(c, r, actor, action, body):
         )
     )
     if action == "clarify":
-        record_action(c, r)
+        record_action(c, r, sql)
         trace(r, "Clarification requested")
         return r["status"]
     if action in ["correct", "approve"]:

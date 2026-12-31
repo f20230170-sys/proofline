@@ -19,19 +19,20 @@ export function Loading({ message = "Loading invoices", error, retry }: any) {
     </div>
   );
 }
+export type Confirmation = {
+  title: string;
+  body: ReactNode;
+  apply: () => Promise<void>;
+  label: string;
+};
+
 export function Confirm({
   title,
   body,
   apply,
   close,
   label,
-}: {
-  title: string;
-  body: ReactNode;
-  apply: () => Promise<void>;
-  close: () => void;
-  label: string;
-}) {
+}: Confirmation & { close: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [pending, setPending] = useState(false);
   useEffect(() => {

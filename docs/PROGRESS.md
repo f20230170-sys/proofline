@@ -1,5 +1,12 @@
 # Engineering handoff
 
+## Phase 2 · modularization complete
+
+- The API and worker still establish the company scope and inject the live engine. Parsing, matching, checkpoint recovery and the lease fence moved to `invoice_pipeline.py`. Both standalone stages now use the same persistence guard. Posting and the review audit live in `invoice_posting.py`; the caller owns the transaction. No route, policy, schema or approval changes.
+- The web entry point composes the frame, workspace and intake hooks. The invoice page composes the live event subscription, PDF preview, decision evidence and reviewer form. Preserve the request key for an interrupted batch and clear the old timeline on a new attempt.
+- Linux: 500 tests on SQLite and 500 on PostgreSQL with vector, including both new stale-worker cases. The JUnit plan checker verified 116/116 on both. The API schema matched the parent; see EVALUATION.md for the reader replay. Ruff, TypeScript, production build, Chromium upload/review, individual sign-in and 53 responsive checks passed.
+- Next: submission handoff, fresh Mac demo and final verification of the draft PR. No merge, deployment or change to the live ledger.
+
 ## Phase 2 · first module split
 
 - `invoice_views.py`: queue summaries, optional insights, processing duration, detail and evidence. `app.py` still selects the workspace and owns the routes.

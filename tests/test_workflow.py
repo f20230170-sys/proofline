@@ -12,6 +12,35 @@ from test_recovery import expire
 import app
 import operations
 import workflow
+from invoice_pipeline import Superseded
+
+
+@pytest.mark.parametrize("stage", ["parse", "match"])
+def test_standalone_stage_cannot_write_after_lease_transfer(store, monkeypatch, stage):
+    job = app.submit(raw(1), "expired-lease.pdf")
+    claim = app.claim()
+    state = {"id": job, "attempt": claim.attempt}
+    if stage == "match":
+        state.update(app.parse(state))
+    before = app.detail(job)
+    # A second worker reclaims the invoice between provider work and persistence.
+    pipeline = app.pipeline()
+    persist = type(pipeline)._persist
+
+    def reclaim(worker, state, commit):
+        expire(store, job)
+        replacement = app.claim()
+        assert replacement.id == job and replacement.attempt > claim.attempt
+        persist(worker, state, commit)
+
+    monkeypatch.setattr(type(pipeline), "_persist", reclaim)
+    with pytest.raises(Superseded):
+        getattr(app, stage)(state)
+    latest = app.detail(job)
+    assert latest["status"] == "RUNNING"
+    assert latest["attempt"] > claim.attempt
+    assert latest.get("ex") == before.get("ex")
+    assert latest["events"][-1]["label"] == "Reading document"
 
 
 class PowerOff(BaseException):
