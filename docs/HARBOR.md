@@ -41,6 +41,10 @@ isolated contribution of either model. It did not reduce the number of reviews.
 Timings are single-run, sequential wall times with model startup excluded.
 No reviewer time savings, hosted fees or general accuracy are inferred.
 
+### Trying individual PDFs
+
+Use a separate synthetic demo workspace. In Procurement, choose **Append CSV / XLSX** and select `orders.csv` from the packet before uploading the PDFs. PDF upload alone does not install suppliers. Retry the sheet safely; an identical line is skipped. If that workspace has already seen an invoice, submitting it again is not a fresh test. The benchmark below uses the isolated packet, not workspace decisions.
+
 ## Reproduce
 
 From the repo root using the local model environment in [Retrieval](RETRIEVAL.md)

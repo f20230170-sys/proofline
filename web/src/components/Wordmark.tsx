@@ -14,29 +14,39 @@ export function Brand() {
       y = 0,
       strength = 0,
       target = 0;
+    let phase = 0;
     const points: number[][] = [];
     function paint() {
       if (!alive || !ctx) return;
       raf = 0;
       strength += (target - strength) * 0.22;
+      phase = Math.min(1, phase + 0.027);
       ctx.clearRect(0, 0, 360, 96);
       for (const [a, b] of points) {
         const dx = a - x,
           dy = b - y,
           dist = Math.hypot(dx, dy),
-          weight = strength * Math.max(0, 1 - dist / 76) ** 2;
+          wave = Math.exp(-(((a - (phase * 520 - 80)) / 60) ** 2)),
+          weight = strength * Math.max(0, 1 - dist / 92) ** 2;
         ctx.beginPath();
-        ctx.fillStyle = weight > 0.2 ? "#85e2ff" : "#eff5ff";
+        ctx.fillStyle =
+          wave * strength > 0.3
+            ? "#ffffff"
+            : strength > 0.1
+              ? a < 180
+                ? "#7ddaff"
+                : "#bda8ff"
+              : "#eff5ff";
         ctx.arc(
-          a + dx * weight * 1.65,
-          b + dy * weight * 1.65,
+          a + dx * weight * 0.88,
+          b + dy * weight * 0.88 - wave * 7 * strength,
           2.06 + weight * 0.55,
           0,
           Math.PI * 2,
         );
         ctx.fill();
       }
-      if (Math.abs(strength - target) > 0.005)
+      if ((target && phase < 1) || Math.abs(strength - target) > 0.005)
         raf = requestAnimationFrame(paint);
     }
     function schedule() {
@@ -47,6 +57,7 @@ export function Brand() {
       const rect = canvas.getBoundingClientRect();
       x = ((e.clientX - rect.left) * 360) / rect.width;
       y = ((e.clientY - rect.top) * 96) / rect.height;
+      if (!target) phase = 0;
       target = 1;
       schedule();
     }
@@ -63,15 +74,17 @@ export function Brand() {
       for (let b = 2; b < 96; b += 5)
         for (let a = 2; a < 360; a += 5)
           if (pixels[(b * 360 + a) * 4 + 3] > 100) points.push([a, b]);
-      if (!points.length) return;
+      if (!points.length || reduced.matches) return;
       paint();
       canvas.classList.add("drawn");
+      canvas.addEventListener("pointerenter", move);
       canvas.addEventListener("pointermove", move);
       canvas.addEventListener("pointerleave", reset);
     });
     return () => {
       alive = false;
       cancelAnimationFrame(raf);
+      canvas.removeEventListener("pointerenter", move);
       canvas.removeEventListener("pointermove", move);
       canvas.removeEventListener("pointerleave", reset);
     };

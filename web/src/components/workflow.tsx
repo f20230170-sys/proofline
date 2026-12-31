@@ -1,3 +1,4 @@
+import { explain, readerName, searchName } from "../utils/language";
 import { clean, issues } from "../utils/reviewer";
 import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -169,7 +170,7 @@ export function buildTrace(r: any, events: Entry[]): Stage[] {
     {
       title: "Document",
       icon: ScanLine,
-      purpose: "Read embedded text or use OCR for scanned pages.",
+      purpose: "Read the text in the PDF. For scans, turn the printed words into searchable text.",
       input: r.file,
       output: parsed
         ? ex.cached
@@ -206,11 +207,11 @@ export function buildTrace(r: any, events: Entry[]): Stage[] {
       icon: BrainCircuit,
       purpose:
         "Read invoice fields and compare them with the original document. Check any disputed values before continuing.",
-      input: read ? ex.method : "Awaiting reader",
+      input: read ? readerName(ex.method) : "Awaiting reader",
       output: read
         ? Object.keys(ex.sources || {}).length +
           " fields · " +
-          (ex.cached ? "cache" : human(path?.outcome))
+          (ex.cached ? "Reused saved fields" : explain(path?.outcome))
         : "Waiting for evidence",
       state: !read
         ? none
@@ -224,9 +225,9 @@ export function buildTrace(r: any, events: Entry[]): Stage[] {
               ? ["Cached route · no new extraction call"]
               : modelSteps.length
                 ? []
-                : ["Generative reader not recorded"]),
+                : ["No AI reader recorded"]),
             ...(path?.steps || []).map(
-              (s: any) => s.model + " · " + human(s.outcome) + " · " + s.reason,
+              (s: any) => readerName(s.model) + " · " + explain(s.outcome) + " · " + explain(s.reason),
             ),
             ...(ex.errors || []),
           ]
@@ -243,21 +244,21 @@ export function buildTrace(r: any, events: Entry[]): Stage[] {
   group(
     "Vendor",
     Building2,
-    "Verify the supplier against the approved register.",
+    "Check the supplier name and ID against the approved list. An unknown supplier needs review.",
     iddata || "No supplier extracted",
     5,
     6,
   );
   stages.push(
     {
-      title: "PO lookup",
+      title: "Find orders",
       icon: ClipboardList,
-      purpose: "Retrieve purchase orders in the supplier’s scope.",
+      purpose: "Look for purchase orders for this supplier. If the invoice lists a purchase order (PO) number, check that order first.",
       input: data.po || iddata || "No reference",
       output: matched
         ? [
-            r.po || match?.outcome,
-            match?.backend,
+            r.po || (match?.outcome && explain(match.outcome)),
+            match?.backend && searchName(match.backend),
             match?.eligible != null ? match.eligible + " eligible" : null,
           ]
             .filter(Boolean)
@@ -281,8 +282,8 @@ export function buildTrace(r: any, events: Entry[]): Stage[] {
             [
               c.po,
               c.sku,
-              "Fuzzy " + c.score + "/100",
-              c.cosine != null ? "Cosine " + c.cosine : "",
+              "Wording similarity: " + c.score + "/100",
+              c.cosine != null ? "Meaning similarity: " + c.cosine : "",
             ]
               .filter(Boolean)
               .join(" · "),
@@ -293,9 +294,9 @@ export function buildTrace(r: any, events: Entry[]): Stage[] {
       title: "Matching",
       icon: Network,
       purpose:
-        "Compare order lines. Semantic retrieval and model suggestions cannot grant approval.",
-      input: matched ? match?.backend || "Order reference" : "No candidate set",
-      output: matched ? human(match?.outcome) : "No matching record",
+        "Compare descriptions, quantities and prices with each order line. A similar description alone is not enough to approve a payment.",
+      input: matched ? searchName(match?.backend) : "No candidate set",
+      output: matched ? explain(match?.outcome) : "No matching record",
       state: !matched
         ? none
         : [
@@ -315,14 +316,14 @@ export function buildTrace(r: any, events: Entry[]): Stage[] {
             ...(match?.shortlist || []).map((c: any) => c.po + " · " + c.sku),
             ...choices.map(
               (c: any) =>
-                c.model + " · " + human(c.status) + " · " + duration(c.ms),
+                c.model + " · " + explain(c.status) + " · " + duration(c.ms),
             ),
           ]
         : [],
     },
   );
   group(
-    "PO checks",
+    "Order checks",
     Waypoints,
     "Check open order, currency, line identities and quantities.",
     r.po || data.po || "No order",
@@ -334,7 +335,7 @@ export function buildTrace(r: any, events: Entry[]): Stage[] {
     ShieldCheck,
     "Recalculate prices, tax, totals and outstanding order balances.",
     money(data.total, data.currency),
-    16,
+    15,
     25,
   );
   group(
@@ -376,14 +377,13 @@ export function buildTrace(r: any, events: Entry[]): Stage[] {
     return {
       title,
       icon: GitBranch,
-      purpose:
-        "A second opinion on the eligible order shortlist. Advisory only.",
+      purpose:"GLiNER compares the invoice with the shortlisted orders. It can suggest a line or leave the choice to a reviewer. It cannot approve an invoice.",
       input: matched
         ? match?.shortlist?.map((c: any) => c.po).join(", ") ||
           "No shortlist recorded"
         : "Waiting for lookup",
       output:
-        a.map((c: any) => human(c.status)).join(", ") || "No recorded attempt",
+        a.map((c: any) => explain(c.status)).join(", ") || "No recorded attempt",
       state: a.length
         ? a.some((c: any) => c.status === "unavailable")
           ? "Failed"
@@ -411,15 +411,15 @@ export function buildTrace(r: any, events: Entry[]): Stage[] {
   };
   stages.push(
     {
-      title: "Model routing",
+      title: "Choose reader",
       icon: GitBranch,
       purpose:
-        "See which reader contributed fields, and whether the source supports them.",
-      input: read ? ex.method : "No route recorded",
+        "Use the PDF text first. If fields are uncertain, NuExtract can suggest values. Check them against the original before relying on them.",
+      input: read ? readerName(ex.method) : "No route recorded",
       output: ex.cached
         ? "Reused extraction"
-        : modelSteps.map((s: any) => s.model).join(" → ") ||
-          (read ? "No generative reader recorded" : "—"),
+        : modelSteps.map((s: any) => readerName(s.model)).join(" → ") ||
+          (read ? "No AI reading was recorded" : "—"),
       state: !read
         ? none
         : ex.cached
@@ -432,18 +432,18 @@ export function buildTrace(r: any, events: Entry[]): Stage[] {
                 ? "Needs attention"
                 : "Recorded",
       detail: provider.map(
-        (c: any) => c.model + " · " + c.status + " · " + duration(c.ms),
+        (c: any) => readerName(c.model) + " · " + explain(c.status) + " · " + duration(c.ms),
       ),
     },
     {
-      title: "Semantic search",
+      title: "Compare wording",
       icon: Network,
       purpose:
-        "Compare descriptions by meaning when the order reference needs help.",
+        "Compare what the items mean, not just their spelling. For example, “window cleaning” and “washing glass panes” can describe the same service.",
       input: matched
         ? data.items?.[0]?.description || "No item"
         : "Waiting for lookup",
-      output: match?.backend || "No retrieval backend recorded",
+      output: searchName(match?.backend, "Search method not recorded"),
       state: !matched
         ? none
         : !match?.backend
@@ -453,7 +453,6 @@ export function buildTrace(r: any, events: Entry[]): Stage[] {
             : "Skipped",
     },
     advisory("Local comparison", /gliner/i),
-    advisory("Jev", /jev/i),
     {
       title: "Human review",
       icon: UserRoundCheck,
@@ -503,26 +502,31 @@ export function buildTrace(r: any, events: Entry[]): Stage[] {
 
 const lanes: [string, number[]][] = [
   ["Document", [0, 1, 11, 2]],
-  ["Order search", [3, 4, 12, 13, 14]],
+  ["Order search", [3, 4, 12, 13]],
   ["Validation", [5, 6, 7, 8, 9]],
-  ["Resolution", [10, 15, 16]],
+  ["Resolution", [10, 14, 15]],
+];
+const stepHints = [
+ "Log the incoming PDF","Read text or scan images","Identify invoice fields","Check the supplier register",
+ "Find eligible orders","Compare each billed item","Check dates and balances","Recalculate totals",
+ "Find repeat invoices","Flag unusual activity","Apply business rules","Choose how to read fields",
+ "Find similar descriptions","Suggest an order only","Resolve flagged issues","Update approved balances"
 ];
 const stageNames = [
   "Intake",
-  "PDF & OCR",
+  "Read the PDF",
   "Extraction",
   "Supplier",
-  "PO lookup",
+  "Find orders",
   "Line matching",
-  "PO checks",
+  "Order checks",
   "Amounts & tax",
   "Duplicates",
   "Risk",
   "Decision",
-  "Reader selection",
-  "Semantic search",
-  "GLiNER",
-  "Jev",
+  "Choose reader",
+  "Compare wording",
+  "GLiNER order advice",
   "Human review",
   "Posting & alerts",
 ];
@@ -541,7 +545,7 @@ export function Workflow({ job: r, events, locate, stage }: any) {
   const last = cursor?.at(-1);
   const stages = buildTrace(r, events);
   const focus =
-    selected ??
+    (selected != null && stages[selected] ? selected : null) ??
     (active(r.status)
       ? Math.max(
           0,
@@ -643,6 +647,7 @@ export function Workflow({ job: r, events, locate, stage }: any) {
           </small>
         </div>
       )}
+      <p className="traceIntro">Select a step to see what was checked and what happened. A purchase order (PO) suggestion never approves an invoice.</p>
       <div className="trace-map">
         {lanes.map(([title, steps], lane) => (
           <div className="processLane" key={title}>
@@ -677,6 +682,7 @@ export function Workflow({ job: r, events, locate, stage }: any) {
                   >
                     <Glyph />
                     <b>{stageNames[i]}</b>
+                    <span className="stageHint">{stepHints[i]}</span>
                     {badge(s)}
                   </button>
                 );

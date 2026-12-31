@@ -1,3 +1,5 @@
+import { usage } from "../utils/usage";
+import { Calculator, Clock3, Wallet, Percent } from "lucide-react";
 import { BusinessCharts, HybridEvidence } from "../components/BusinessCharts";
 import { useState } from "react";
 import {
@@ -12,68 +14,9 @@ import { Metric } from "../components/ui";
 import { duration, median, money } from "../utils/format";
 import "./manager.css";
 
-export function Coverage({ rows, open }: any) {
-  const lanes: [string, (x: any) => boolean][] = [
-    ["Local extraction", (x) => !x.cached && x.insights.route === "local"],
-    ["OCR used", (x) => !x.cached && x.insights.ocr],
-    [
-      "Ollama attempts",
-      (x) =>
-        x.calls.some((c: any) =>
-          ["nuextract3", "nuextract3-image"].includes(c.model),
-        ),
-    ],
-    ["Cached extraction", (x) => x.cached],
-    [
-      "Semantic PO search",
-      (x) => ["local-cosine", "pgvector"].includes(x.insights.retrieval),
-    ],
-    [
-      "GLiNER attempts",
-      (x) => x.calls.some((c: any) => c.model === "GLiNER2.5-Decide"),
-    ],
-    ["Policy citations", (x) => x.insights.citations > 0],
-    ["Semantic citations", (x) => x.insights.semantic_citations > 0],
-    ["Reviewer actions", (x) => x.insights.reviewed],
-  ];
-  return (
-    <section className="reach">
-      <div className="bar">
-        <h2>Workflow coverage</h2>
-        <small>{rows.length} invoices</small>
-      </div>
-      <p>
-        Each bar counts distinct invoices. Select a row to inspect one example.
-      </p>
-      {lanes.map(([label, test]) => {
-        const hits = rows.filter(test);
-        return (
-          <button
-            key={label}
-            className="coverageLine"
-            disabled={!hits.length}
-            onClick={() => open(1, hits[0].id)}
-          >
-            <span>{label}</span>
-            <progress
-              max={rows.length || 1}
-              value={hits.length}
-              aria-label={label}
-            />
-            <b>{hits.length}</b>
-          </button>
-        );
-      })}
-      <small>
-        Stages overlap. Model attempts include failures. Policy scores count
-        only citations with recorded semantic evidence.
-      </small>
-    </section>
-  );
-}
-export function Manager({ jobs, open }: any) {
+export function Manager({ jobs }: any) {
   const [source, setSource] = useState("");
-  const [inputs, setInputs] = useState(["10", "6", "600", ""]);
+  const [inputs, setInputs] = useState(["10", "6", "600", "", "200", "0"]);
   const selected = jobs.filter((x: any) => !source || x.source === source);
   const rows = selected.filter((x: any) =>
     ["APPROVED", "REJECTED", "REVIEW"].includes(x.status),
@@ -88,10 +31,29 @@ export function Manager({ jobs, open }: any) {
   const times = rows
     .map((x: any) => x.insights.decision_ms)
     .filter(Number.isFinite);
-  const [manual, exception, rate, cost] = inputs.map(Number);
-  const valid = inputs.every(
-    (x) => x !== "" && Number.isFinite(+x) && +x >= 0 && +x <= 1e9,
-  );
+  const charges = rows.flatMap((x: any) => x.calls ?? []);
+  const reported = charges.map(usage).filter(Number.isFinite);
+  const total = reported.reduce((sum: number, t: number) => sum + t, 0);
+  const [manual, exception, rate, , unit, overhead] = inputs.map(Number);
+  const automatic = inputs[3] === "";
+  const estimateAvailable =
+    reported.length > 0 &&
+    [4, 5].every(
+      (i) =>
+        inputs[i].trim() !== "" &&
+        +inputs[i] >= 0 &&
+        +inputs[i] <= 1e9 &&
+        Number.isFinite(+inputs[i]),
+    );
+  const estimate = estimateAvailable
+    ? String(Math.round(((unit * total) / 1e6 + overhead) * 1e6) / 1e6)
+    : "";
+  const values = [...inputs];
+  if (automatic) values[3] = estimate;
+  const cost = Number(values[3]);
+  const valid = values
+    .slice(0, 4)
+    .every((x) => x !== "" && Number.isFinite(+x) && +x >= 0 && +x <= 1e9);
   const hours = (n * manual - (n - straight) * exception) / 60;
   const gross = hours * rate;
   const net = gross - cost;
@@ -105,7 +67,10 @@ export function Manager({ jobs, open }: any) {
         <select
           aria-label="Invoice source"
           value={source}
-          onChange={(e) => setSource(e.target.value)}
+          onChange={(e) => {
+            setSource(e.target.value);
+            setInputs((v) => v.map((x, i) => (i === 3 ? "" : x)));
+          }}
         >
           <option value="">All sources</option>
           {Array.from(new Set<string>(jobs.map((x: any) => x.source))).map(
@@ -115,23 +80,23 @@ export function Manager({ jobs, open }: any) {
           )}
         </select>
       </div>
-      <div className="metrics">
+      <div className="metrics decisionStats">
         <Metric
           icon={Files}
           label="Approved"
           value={approved}
-          foot={n + " decisions"}
+          foot={n + " invoice decisions"}
         />
         <Metric
           icon={CheckCircle2}
-          label="Touchless"
+          label="Auto-approval rate"
           value={n ? Math.round((straight * 100) / n) + "%" : "—"}
-          foot={straight + " unassisted approvals"}
+          foot={straight + " approved without a reviewer"}
           tone="green"
         />
         <Metric
           icon={Inbox}
-          label="Open review"
+          label="Awaiting review"
           value={held}
           foot={
             count(
@@ -145,20 +110,20 @@ export function Manager({ jobs, open }: any) {
           icon={Ban}
           label="Rejected"
           value={n - held - approved}
-          foot="Current decisions"
+          foot="Of all decisions"
           tone="red"
         />
         <Metric
           icon={CopyCheck}
-          label="Duplicate flags"
+          label="Possible duplicates"
           value={count((x) => x.insights.duplicate)}
-          foot="Includes revisions"
+          foot="Reissues included"
         />
         <Metric
           icon={Timer}
-          label="First decision"
+          label="Median decision time"
           value={duration(median(times))}
-          foot={times.length + " timed · median"}
+          foot={times.length + " timed invoices"}
         />
       </div>
       <BusinessCharts rows={rows} />
@@ -167,24 +132,57 @@ export function Manager({ jobs, open }: any) {
         {times.length} timed jobs. Review reasons use {held} open reviews. A
         single invoice may trigger multiple controls.
       </small>
-      <div className="pair">
-        <Coverage rows={rows} open={open} />
-        <section className="roi">
-          <div className="bar">
-            <h2>Return on investment</h2>
-            <span className="env">Scenario only</span>
+      <section className="roi">
+        <div className="bar">
+          <h2>
+            <Calculator size={18} /> Return on investment
+          </h2>
+          <span className="env">Illustrative only</span>
+        </div>
+        <div className="roiLead">
+          <div>
+            <small>Reported usage</small>
+            <strong>
+              {reported.length
+                ? total.toLocaleString("en-IN") + " tokens"
+                : "Not reported"}
+            </strong>
+            <small>
+              {reported.length} of {charges.length} calls reported usage · {n}{" "}
+              decisions
+            </small>
           </div>
-          <p>
-            Illustrative assumptions for these {n} decisions. Enter the full
-            cost for this volume, including hosting, setup and model usage.
-          </p>
-          <div className="inputs">
-            {[
-              "Manual minutes per invoice",
-              "Minutes per exception",
-              "Labour rate (₹/hour)",
-              "Total system cost (₹)",
-            ].map((label, i) => (
+          <div>
+            <small>Estimated model cost</small>
+            <strong>
+              {estimateAvailable
+                ? "₹" + ((total * unit) / 1e6).toFixed(4)
+                : "—"}
+            </strong>
+            <small>Illustrative paid rate · not a bill</small>
+          </div>
+          <div>
+            <small>Break-even cost</small>
+            <strong>{valid && n ? money(gross) : "—"}</strong>
+            <small>Labour savings before system costs</small>
+          </div>
+        </div>
+        <p>
+          Assume a paid reader at ₹200 per million tokens by default. Only
+          reported tokens count. Add hosting and setup costs or override the
+          total.
+        </p>
+        <div className="inputs">
+          {[
+            "Manual minutes per invoice",
+            "Minutes per exception",
+            "Labour rate (₹/hour)",
+            "Model rate (₹/million tokens)",
+            "Hosting and setup (₹)",
+            "Total system cost (₹)",
+          ].map((label, index) => {
+            const i = [0, 1, 2, 4, 5, 3][index];
+            return (
               <label key={i}>
                 {label}
                 <input
@@ -192,8 +190,8 @@ export function Manager({ jobs, open }: any) {
                   min="0"
                   max="1000000000"
                   step="any"
-                  value={inputs[i]}
-                  placeholder="Enter cost"
+                  value={values[i]}
+                  placeholder={i === 3 ? "Enter full cost" : "Enter amount"}
                   onChange={(e) =>
                     setInputs(
                       inputs.map((v, j) => (i === j ? e.target.value : v)),
@@ -201,46 +199,76 @@ export function Manager({ jobs, open }: any) {
                   }
                 />
               </label>
-            ))}
-          </div>
-          <div className="forecast" aria-live="polite">
-            <div>
-              <small>Labour hours saved</small>
-              <b>{ready ? hours.toFixed(1) : "—"}</b>
-            </div>
-            <div>
-              <small>Net value</small>
-              <b>{ready ? money(net) : "—"}</b>
-            </div>
-            <div>
-              <small>Estimated ROI</small>
-              <b data-roi="">
-                {ready && cost > 0
-                  ? ((100 * net) / cost).toFixed(1) + "%"
-                  : "—"}
-              </b>
-            </div>
-          </div>
-          <p>
-            {!n ? (
-              "No decisions for this source."
-            ) : !valid ? (
-              "Enter non-negative values in all four fields."
-            ) : (
-              <>
-                Break-even system cost · {money(gross)}.{" "}
-                {cost === 0 ? "ROI requires a positive cost." : ""}
-              </>
-            )}
-          </p>
+            );
+          })}
+        </div>
+        <div className="bar roiSource">
           <small>
-            Manual time for {n} invoices less exception time for {n - straight}.
-            Only touchless approvals assume zero handling. ROI divides net
-            labour value by system cost. Duplicate amounts and discounts are
-            excluded.
+            {automatic
+              ? estimateAvailable
+                ? "Calculated from token usage and additional costs. Unreported usage is excluded."
+                : "Usage or pricing is missing. Enter a total cost to calculate ROI."
+              : "Manual total overrides the token estimate."}
           </small>
-        </section>
-      </div>
+          {!automatic && (
+            <button
+              className="link"
+              onClick={() =>
+                setInputs(inputs.map((v, i) => (i === 3 ? "" : v)))
+              }
+            >
+              Use token estimate
+            </button>
+          )}
+        </div>
+        <div className="forecast" aria-live="polite">
+          <div>
+            <small>
+              <Clock3 size={16} /> Labour hours saved
+            </small>
+            <b>{ready ? hours.toFixed(1) : "—"}</b>
+          </div>
+          <div>
+            <small>
+              <Wallet size={16} /> Net value
+            </small>
+            <b>{ready ? money(net) : "—"}</b>
+          </div>
+          <div data-negative={ready && net < 0}>
+            <small>
+              <Percent size={16} /> Estimated ROI
+            </small>
+            <b data-roi="">
+              {ready && cost > 0
+                ? ((100 * net) / cost).toLocaleString("en-IN", {
+                    minimumFractionDigits: 1,
+                    maximumFractionDigits: 1,
+                  }) + "%"
+                : "—"}
+            </b>
+          </div>
+        </div>
+        <p>
+          {!n ? (
+            "No decisions for this source."
+          ) : !valid ? (
+            "Check the inputs and supply a total cost."
+          ) : (
+            <>
+              {cost > gross
+                ? "Handling savings fall short of the selected cost. "
+                : "Handling savings cover the selected cost. "}
+              {cost === 0 ? "ROI requires a positive cost." : ""}
+            </>
+          )}
+        </p>
+        <small>
+          Manual time for {n} invoices minus handling time for {n - straight}{" "}
+          exceptions. Only touchless approvals assume zero handling. ROI divides
+          net labour value by system cost. Duplicate amounts and discounts are
+          excluded.
+        </small>
+      </section>
       <HybridEvidence />
     </>
   );

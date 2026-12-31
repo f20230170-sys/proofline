@@ -1,5 +1,11 @@
 # Engineering handoff
 
+## Operator screens and additive order imports
+
+Managers can add a new purchase order or append a CSV/XLSX after posting. Replays are idempotent, conflicts roll back and full replacement retains its approval lock. Browser tests cover manual entry, a workbook retry, reconciliation, terminology and ROI with an injected usage fixture (not an observed cost). Validation controls, the workflow and the AI dashboard were reworked. Metrics compares ranking with final decisions without duplicating the processing coverage chart. The hypothetical reader rate is editable.
+
+Native Linux: SQLite 516 passed; disposable PostgreSQL with vector 514 passed, two environment-specific skips. Web build, Chromium intake/review smoke and responsive checks at 1440, 1280, 1024 and 390 px passed. quay-v14 paired replay is recorded in [Evaluation](EVALUATION.md). The data, saved provider comparisons and 116-scenario mapping are unchanged. This is not native Mac, Compose, hosted model or user acceptance evidence.
+
 ## [Harbor 48](HARBOR.md) · missing PO numbers
 
 Linux CPU, SQLite, local models: 35 vs 14 correct first orders and 48 vs 31 in five. Both approved the same 8 and held 40. Median time rose from 235 ms to 4.48 s. This new targeted suite is not a recovery of a prior result. Metrics exposes every case and the download. No change to posting authority or the active register.

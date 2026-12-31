@@ -203,3 +203,10 @@ The application fingerprint changed for sample generation and read-only workflow
 ### Local deployment boundaries · quay-v14
 
 The parent 3a74eee passed the previous fingerprint. Personal sign-in checks, worker readiness and the explicit remote advisory switch changed pinned code. The previous gate declined these inputs. Added the startup guard to the pinned files. Ran the parent and candidate in fresh offline ledgers for the same 14 synthetic cases with both readers and both cache conditions. All 56 paired observations matched on identity, decision, missed fields and PO correctness. Both local arms matched every saved reference observation. The local reader remained eligible and the deliberate total-removal fault remained blocked. Updated only the manifest in the reference to `2f9daaa72bc988675c7cabfa3d8be9c025ac05199db7c4063cfcfe49b10c050d`. No thresholds, expected decisions, labels or historical times were changed.
+
+### Append-only register · quay-v14
+
+The append route and opening-balance offsets change two pinned modules. Before updating the reference fingerprint we compared the parent and candidate on 14 synthetic invoices per mode, with both the local reader and the missing-total fault. All 56 paired, scored observations matched on case, decision, field losses and order correctness. Cache hits and provider counts matched too. Audit timestamps and run times are not scoring labels. The local reader passed and the fault stayed blocked. Reference predictions, labels and limits are unchanged.
+
+- Previous quay-v13: 2f9daaa72bc988675c7cabfa3d8be9c025ac05199db7c4063cfcfe49b10c050d.
+- New quay-v14: 73a221edaa6494c6f7db482fb2f120143359b2dc0839657e890c8a93fa193479.

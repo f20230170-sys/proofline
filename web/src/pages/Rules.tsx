@@ -19,7 +19,12 @@ function Controls({ d, jobs, open }: any) {
     "Amounts & tax",
     "Risk & transaction",
   ];
-  const controls = Object.entries(d.controls)
+  const category = (code: string) =>
+    groups[[6, 9, 15, 25, 30].findIndex((n) => +code.slice(1) <= n)];
+  const entries = Object.entries(d.controls).filter(
+    ([code]) => !filter || category(code) === filter,
+  );
+  const controls = entries
     .filter(
       ([code, c]: any) =>
         !outcomeFilter || selected?.insights.controls[code] === outcomeFilter,
@@ -27,12 +32,15 @@ function Controls({ d, jobs, open }: any) {
     .filter(([code, c]: any) =>
       (code + " " + c.title + " " + c.expected)
         .toLowerCase()
-        .includes(term.toLowerCase()),
+        .includes(term.trim().toLowerCase()),
     );
   return (
-    <section>
+    <section className="validationControls">
       <div className="bar">
-        <h2>Validation controls · {Object.keys(d.controls).length}</h2>
+        <h2>
+          Validation controls{" "}
+          <span className="countChip">{Object.keys(d.controls).length}</span>
+        </h2>
         {selected && (
           <button className="link" onClick={() => open(1, selected.id)}>
             Inspect evidence ↗
@@ -69,7 +77,7 @@ function Controls({ d, jobs, open }: any) {
           ))}
         </select>
       </div>
-      <div className="seg">
+      <div className="seg" role="group" aria-label="Filter checks by result">
         {["", "FAIL", "SKIPPED", "PASS"].map((v, i) => (
           <button
             className="outline"
@@ -79,26 +87,25 @@ function Controls({ d, jobs, open }: any) {
           >
             {["All checks", "Failed", "Skipped", "Passed"][i]}{" "}
             {v
-              ? Object.values(selected?.insights.controls || {}).filter(
-                  (x) => x === v,
+              ? entries.filter(
+                  ([key]) => selected?.insights.controls[key] === v,
                 ).length
-              : Object.keys(d.controls).length}
+              : entries.length}
           </button>
         ))}
       </div>
       {!controls.length && <p role="status">No checks match these filters.</p>}
       <div className="ruleList">
-        {groups.map((t, i) => {
-          const rows = controls.filter(
-            ([code]) =>
-              [6, 9, 15, 25, 30].findIndex((n) => +code.slice(1) <= n) === i,
-          );
+        {groups.map((t) => {
+          const matches = controls.filter(([code]) => category(code) === t);
           return (
             (!filter || filter === t) &&
-            rows.length > 0 && (
+            matches.length > 0 && (
               <div key={t} className="ruleset">
-                <h3>{t}</h3>
-                {rows.map(([code, c]: any) => {
+                <h3>
+                  {t} <small>{matches.length}</small>
+                </h3>
+                {matches.map(([code, c]: any) => {
                   const outcome = selected?.insights.controls[code];
                   return (
                     <details
@@ -106,7 +113,8 @@ function Controls({ d, jobs, open }: any) {
                       open={term !== "" && controls.length === 1}
                     >
                       <summary>
-                        <span className="mono">{code}</span> {c.title}{" "}
+                        <span className="mono">{code}</span>{" "}
+                        <span className="ruleName">{c.title}</span>
                         <span className={outcome || "dim"}>
                           {outcome === "PASS"
                             ? "Passed"
@@ -147,12 +155,6 @@ function Controls({ d, jobs, open }: any) {
           );
         })}
       </div>
-      {!controls.some(
-        ([code]) =>
-          !filter ||
-          filter ===
-            groups[[6, 9, 15, 25, 30].findIndex((n) => +code.slice(1) <= n)],
-      ) && <p>No controls match this selection.</p>}
     </section>
   );
 }

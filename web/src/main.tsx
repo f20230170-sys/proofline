@@ -12,7 +12,6 @@ import {
   SlidersHorizontal,
   Activity,
   FlaskConical,
-  Plus,
   CheckCircle2,
   ArrowLeft,
   Files,
@@ -382,11 +381,7 @@ function AppFrame({
               <h1>{id ? "Invoice inspection" : nav[page]}</h1>
               {!id && <p>{descriptions[page]}</p>}
             </div>
-            {page !== 1 ? (
-              <button onClick={() => open(1)}>
-                <Plus /> Process invoice
-              </button>
-            ) : (
+            {page === 1 && (
               <button className="outline" onClick={() => open(id ? 2 : 0)}>
                 <ArrowLeft /> {id ? "All invoices" : "Overview"}
               </button>
@@ -484,8 +479,17 @@ function App() {
       open(1, (await api("/samples/" + encodeURIComponent(name), {})).id),
     ).finally(() => submitting(false));
   }
-  function upload(file: File, po = false) {
+  function upload(file: File, po = false, append = false) {
     if (!file || busy) return;
+    if (po && append) {
+      confirm({
+        title: "Append purchase orders?",
+        body: <p>{file.name} will add new orders only. Identical lines are skipped. If an existing order changes, nothing is imported.</p>,
+        label: "Append orders",
+        apply: () => sendFile(file,true,true),
+      });
+      return;
+    }
     if (po) {
       confirm({
         title: "Replace purchase register?",
@@ -502,14 +506,15 @@ function App() {
     }
     void sendFile(file, false);
   }
-  async function sendFile(file: File, po: boolean) {
+  async function sendFile(file: File, po: boolean, append = false) {
     submitting(true);
     try {
       await run(async () => {
         const body = new FormData();
         body.append("file", file);
-        let res = await api(po ? "/procurement/import" : "/invoices", body);
+        let res = await api(append ? "/procurement/append" : po ? "/procurement/import" : "/invoices", body);
         if (!po) open(1, res.id);
+        else if(append) setToast(res.added + " new lines added · " + res.unchanged + " unchanged");
         else setToast(res + " rows imported");
       });
     } finally {
@@ -658,7 +663,7 @@ function App() {
           key={page}
         />
       )}
-      {page === 4 && <Procurement {...{ d, upload, manage, open }} />}
+      {page === 4 && <Procurement {...{ d, upload, manage, open, refetch }} />}
       {(page === 5 || page === 7) && (
         <Rules
           {...{

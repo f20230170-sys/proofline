@@ -1,3 +1,4 @@
+import { BenchmarkSummary } from "./BenchmarkSummary";
 import { HarborResults } from "./HarborResults";
 import dock from "../data/dock.json";
 import { useState } from "react";
@@ -63,7 +64,7 @@ export function BusinessCharts({ rows }: { rows: any[] }) {
   return (
     <div className="kgrid">
       <Bars
-        label="Decision mix"
+        label="Invoice decisions"
         base={n}
         items={[
           ["Approved", status("APPROVED"), green],
@@ -72,7 +73,7 @@ export function BusinessCharts({ rows }: { rows: any[] }) {
         ]}
       />
       <Bars
-        label="Time to first decision"
+        label="Time until the first decision"
         base={times.length}
         items={[
           ["Under 1 s", times.filter((t) => t < 1000).length, green],
@@ -85,7 +86,7 @@ export function BusinessCharts({ rows }: { rows: any[] }) {
         ]}
       />
       <Bars
-        label="Controls triggered"
+        label="Exceptions flagged"
         base={n}
         items={[
           [
@@ -110,7 +111,7 @@ export function BusinessCharts({ rows }: { rows: any[] }) {
       />
       {top.length ? (
         <Bars
-          label="Top open review reasons"
+          label="Why invoices need review"
           base={review.length}
           items={top.map(([name, value]) => [name, value, amber])}
         />
@@ -144,14 +145,14 @@ export function HybridEvidence() {
         }
       >
         <div className="bar">
-          <h2>Where does hybrid processing help?</h2>
+          <div><small className="miniTitle">Synthetic benchmarks</small><h2>Rules vs. hybrid AI</h2></div>
           <select
             aria-label="Benchmark dataset"
             value={selected}
             onChange={(e) => choose(e.target.value)}
           >
-            <option value="dock">Dock · 60 invoices</option>
-            <option value="harbor">Harbor · 48 missing POs</option>
+            <option value="dock">Dock · 60 invoice decisions</option>
+            <option value="harbor">Harbor · 48 missing PO numbers</option>
             <option value="inlet">
               Archive · {inlet.suite} · {inlet.runs[0].n} invoices
             </option>
@@ -236,6 +237,7 @@ function DockResults() {
         <span>Dock 60 · Recorded synthetic run</span>
         <span>Linux CPU · SQLite</span>
       </div>
+      <BenchmarkSummary rightBefore={base.top} rightAfter={local.top} eligible={base.hits.length} total={base.n} agreed={base.correct===base.n && local.correct===base.n && local.n===base.n?base.n:null}/>
       <div className="kgrid">
         <Bars
           label="Invoice decisions · both runs"
@@ -247,7 +249,7 @@ function DockResults() {
           ]}
         />
         <Bars
-          label="Correct first suggestion · implied orders"
+          label="Right order ranked first · missing PO number"
           base={base.hits.length}
           items={dock.runs.map((r, i) => [
             titles[i] + " · " + r.top + " of " + r.hits.length,
@@ -257,9 +259,9 @@ function DockResults() {
         />
       </div>
       <p>
-        <b>Better shortlist, same decision.</b> On invoice 19, the hybrid search
+        <b>Hybrid suggested a better match for one invoice. Both systems kept it in review.</b> On invoice 19, the hybrid search
         put the office cleaning order first for “Janitorial work for the
-        workplace”. Both systems held it for verification. Neither found the
+        workplace”. Neither system found the
         correct first choice for 20, 21 or 22.
       </p>
       <div className="dockScroll">

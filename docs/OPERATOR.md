@@ -20,6 +20,12 @@ Start an isolated demonstration with a fresh database and no external provider o
 ![Exception and workflow](screens/inspection.webp)
 ![Source and extracted fields](screens/evidence.webp)
 
+## Add purchase orders without replacing the register
+
+In Procurement, managers can enter one new order using **Add order** or use **Append CSV / XLSX**. Send all lines of a new multi-item order in one file. Use the workbook headers and keep IDs as text. Identical lines already on file are counted and skipped. A changed line, an extra item on an existing PO, or a conflicting vendor identity stops the entire file before it is posted. Keep the vendor name, approval status and tax ID consistent. Run **Check balances** to verify the result. Full replacement is a separate, confirmed operation and remains locked after an approval.
+
+API: submit a multipart field named `file` to `POST /api/v1/procurement/append` with the same workspace and manager permissions as import. The response reports added and unchanged line counts. Fresh line references, openings and balance projections are inserted in the same transaction.
+
 ## What the interface measures
 
 Overview uses the workspace projection requested with `/api/v1/overview?insights=true`. Time to first decision is measured from creation to the first recorded checks-completed event. The decision chart counts current states, including failed processing as a distinct category. Open review counts by receipt day describe today's unresolved invoices. Selecting a period scopes the summary, mix and recent rows. The workflow chooser and review priorities remain workspace-wide.
@@ -29,6 +35,10 @@ The live inspector uses the existing event stream for anonymous demo access and 
 ![Observed routes and provider coverage](screens/performance.webp)
 
 The evaluation table is a snapshot from the local release gate. The snapshot in `web/src/data/offline.json` records the suite and manifest. When updating it, compare both modes from `python -m evaluation` and `python -m evaluation --candidate drop-total` against the pinned reference. The second command must remain blocked. A simulated fault does not measure an alternative model. Reported load duration alone does not establish cold or warm state. Provider comparisons still require independently labelled documents.
+
+Metrics uses current decisions in the selected source. The illustrative cost defaults to ₹200 per million reported tokens (input plus output, counted once), plus optional hosting and setup for that volume. For example, 1,735 tokens at this hypothetical rate cost ₹0.347 before other costs. Unreported calls are not counted. No telemetry means no automatic estimate; use a manual total. Select **Use token estimate** to clear the override. The rate is not a price quote or a bill. ROI needs a positive cost.
+
+AI performance lists reader and order outcomes in plain language. The policy percentage divides invoices with citations by all filtered runs, not by clauses. A recorded similarity score describes a search, not correctness. Open an evidence row to check a source invoice. The release-gate snapshot retains its original historical suite rather than silently changing versions.
 
 ## Identity and motion
 

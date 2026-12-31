@@ -29,7 +29,7 @@ with sync_playwright() as pw:
     expect(page.locator('[data-rule="R30"]')).to_have_attribute("data-outcome", "PASS")
     summary.click()
     page.get_by_text("Extraction evidence", exact=True).click()
-    page.get_by_text("Local reader · Source checks complete", exact=True).wait_for()
+    page.get_by_text("Standard field checks · Source checks complete", exact=True).wait_for()
     page.wait_for_timeout(900)
     page.locator('.structured .fact[aria-label^="Total "]').click()
     page.wait_for_timeout(1050)
@@ -138,7 +138,7 @@ with sync_playwright() as pw:
         page.get_by_text(label, exact=False).first.wait_for()
         page.get_by_placeholder("Required justification").wait_for()
         page.get_by_text(
-            "Local reader · Local only · review required", exact=True
+            "Standard field checks · Reader unavailable · check the document", exact=True
         ).wait_for()
         page.get_by_text(
             "fields supported by the document", exact=False

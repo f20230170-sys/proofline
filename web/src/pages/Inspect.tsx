@@ -1,3 +1,4 @@
+import { explain,readerName } from "../utils/language";
 import { fieldName, clean, issues, draftFor } from "../utils/reviewer";
 import { RunPanel } from "../components/RunPanel";
 import { useState as state, useEffect as effect } from "react";
@@ -20,7 +21,7 @@ import { PolicyEvidence } from "../PolicyEvidence";
 import { ValidationResults } from "../ValidationResults";
 const results: Record<string, string> = {
   escalate: "Another reading needed",
-  offline: "Local only · review required",
+  offline: "Reader unavailable · check the document",
   complete: "Source checks complete",
   corroborated: "Matches the source · review required",
   review: "Check the original",
@@ -46,8 +47,8 @@ function ReadingPath({ route, cached }: any) {
           )}
           <div>
             <b>
-              {s.model === "local" ? "Local reader" : s.model} ·{" "}
-              {results[s.outcome] || s.outcome}
+              {readerName(s.model)} ·{" "}
+              {results[s.outcome] || explain(s.outcome)}
             </b>
             {s.failed ? (
               <small>{s.reason}</small>
@@ -105,7 +106,7 @@ function ReadingPath({ route, cached }: any) {
         <div className="row" key={a.model}>
           <div>
             <b>
-              {a.model} · {a.status.replaceAll("_", " ")}
+              {readerName(a.model)} · {explain(a.status)}
             </b>
             <small>
               {a.ms} ms{a.score != null && " · score " + a.score.toFixed(3)}
@@ -543,7 +544,7 @@ export function Inspect({ id, run, goBack, member, stage }: any) {
             {c.po} · {c.sku} · {c.description}
             <small>
               Fuzzy {c.score}/100
-              {c.cosine != null && " · BGE cosine " + c.cosine.toFixed(3)}
+              {c.cosine != null && " · Similarity score " + c.cosine.toFixed(3)}
               {c.exact && " · exact product"}
               {" · advisory only"}
             </small>

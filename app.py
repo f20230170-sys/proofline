@@ -235,16 +235,57 @@ def register(c, records, columns=None):
         raise ValueError("Import before the first approval to preserve allocations")
     sql(c, "delete from po_openings where org=:org")
     sql(c, "delete from procurement where org=:org")
-    for k, d in enumerate(parsed):
+    insert_register(c, parsed)
+    po_lines.replace(c, org(), parsed)
+
+
+def insert_register(c, parsed, start=0):
+    for k, d in enumerate(parsed, start):
         sql(
             c,
             "insert into procurement(ref,body,org) values(:k,:b,:org)",
             k=k,
             b=json.dumps(d),
         )
-    # Same transaction as register replacement. No later posting updates these facts.
-    reconciliation.capture(c, org(), parsed)
-    po_lines.replace(c, org(), parsed)
+    reconciliation.capture(c, org(), parsed, start)
+
+
+def append_register(c, records, columns):
+    """Called with the same posting lock as approvals. Only add new orders."""
+    parsed = validated_register(records, columns)
+    register = locked_register(c)
+    existing = {(line["po"], line["sku"]): line for line in register.values()}
+    orders = {line["po"] for line in register.values()}
+    extra = []
+    for line in parsed:
+        if line["po"] not in orders:
+            extra.append(line)
+            continue
+        saved = existing.get((line["po"], line["sku"]))
+        if not saved:
+            raise ValueError("Cannot extend an existing order. Use a new PO number.")
+        for field in [*header, "tax_id", "valid_from", "valid_until"]:
+            left, right = saved.get(field, ""), line.get(field, "")
+            if field in reconciliation.FACTS:
+                left, right = num(left), num(right)
+            if left != right:
+                raise ValueError(
+                    "An existing PO line has different details. Check the PO and SKU."
+                )
+    if extra:
+        # Check vendor and tax identity across the entire workspace, but never
+        # re-import opening values as current capacity for a partially posted PO.
+        combined = [*register.values(), *extra]
+        # Validate common fields together; individual validity windows have
+        # already been checked and no order is shared between the batches.
+        validated_register(
+            [[r[k] for k in header] + [r.get("tax_id", "")] for r in combined],
+            [*header, "tax_id"],
+        )
+        start = max(register, default=-1) + 1
+        insert_register(c, extra, start)
+        po_lines.project(c, ((org(), ref, r) for ref, r in enumerate(extra, start)))
+    return {"added": len(extra), "unchanged": len(parsed) - len(extra)}
 
 
 def init():
@@ -1500,7 +1541,13 @@ def import_sheet(file: UploadFile, x_manager_key: str = Header("")):
     return load_register(file, confirm=False)
 
 
-def load_register(file, *, confirm):
+@api.post("/procurement/append")
+def append_sheet(file: UploadFile, x_manager_key: str = Header("")):
+    current.get().require_manager(x_manager_key)
+    return load_register(file, confirm=False, append=True)
+
+
+def load_register(file, *, confirm, append=False):
     try:
         data = file.file.read(3000001)
         if len(data) > 3000000:
@@ -1511,11 +1558,15 @@ def load_register(file, *, confirm):
                     io.BytesIO(data), read_only=True, data_only=False
                 ).active.values
             )
-            if file.filename.endswith(".xlsx")
+            if file.filename.lower().endswith(".xlsx")
             else list(csv.reader(io.StringIO(data.decode("utf-8-sig"))))
         )
+        if not records:
+            raise ValueError("The purchase register is empty")
         with db.begin() as c:
             lock(c)
+            if append:
+                return append_register(c, records[1:], list(records[0]))
             if confirm:
                 evidence = validated_register(records[1:], list(records[0]))
                 return reconciliation.confirm(
@@ -1523,10 +1574,19 @@ def load_register(file, *, confirm):
                 )
             register(c, records[1:], list(records[0]))
         return len(records) - 1
-    except ValueError:
-        raise HTTPException(
-            422, "Check procurement header, values and row consistency"
-        ) from None
+    except ValueError as exc:
+        detail = "Check procurement header, values and row consistency"
+        if append and str(exc) in {
+            "An existing PO line has different details. Check the PO and SKU.",
+            "Cannot extend an existing order. Use a new PO number.",
+            "Conflicting vendor, order or SKU",
+            "One tax ID cannot identify different vendors",
+            "Invalid order dates",
+            "Invalid quantity or value",
+            "No purchase orders",
+        }:
+            detail = str(exc)
+        raise HTTPException(422, detail) from None
     except Exception:
         raise HTTPException(422, "Check workbook format")
 

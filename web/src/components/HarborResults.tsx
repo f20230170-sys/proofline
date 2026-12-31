@@ -1,3 +1,4 @@
+import { BenchmarkSummary } from "./BenchmarkSummary";
 import { useState } from "react";
 import { Download } from "lucide-react";
 import evidence from "../data/harbor.json";
@@ -119,6 +120,11 @@ export function HarborResults() {
         repeat the order wording and 40 describe it differently. Neither the PO
         number nor the item code is printed.
       </p>
+      <BenchmarkSummary rightBefore={first("rules")} rightAfter={first("hybrid")} total={cases.length} eligible={cases.length} agreed={count(c=>c.rules.status===c.hybrid.status)}/>
+      <details className="setupAdvice">
+        <summary>Trying these PDFs in Proofline?</summary>
+        <p>In a separate demo workspace, open Procurement and append <code>orders.csv</code> from the download before processing the PDFs. Without those suppliers and orders, the invoices can all go to review. The chart shows a recorded test, not your uploads.</p>
+      </details>
       <div className="poScore">
         <h3>Correct first suggestion</h3>
         {arms.map((a) => (

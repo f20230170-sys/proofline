@@ -1,4 +1,4 @@
-import { ShieldCheck } from "lucide-react";
+import { ShieldCheck, Plus, FileUp, RefreshCcw, X, Check } from "lucide-react";
 import { useState as state } from "react";
 import { money } from "../utils/format";
 import { api } from "../services/workspace";
@@ -196,8 +196,159 @@ function OrderCheck() {
     </div>
   );
 }
-export function Procurement({ d, upload, manage, open }: any) {
+const fields = [
+  ["vendor_id", "Vendor ID"],
+  ["vendor", "Vendor name"],
+  ["status", "Vendor status"],
+  ["po", "Purchase order number"],
+  ["po_status", "Order status"],
+  ["currency", "Currency", "INR"],
+  ["sku", "Item code (SKU)"],
+  ["description", "Item description"],
+  ["quantity", "Quantity"],
+  ["price", "Unit price"],
+  ["prior_qty", "Previously used units", "0"],
+  ["prior_net", "Previous spend", "0"],
+  ["tax_id", "Tax ID (optional)"],
+];
+
+function NewOrder({
+  close,
+  refresh,
+}: {
+  close: () => void;
+  refresh: () => Promise<unknown>;
+}) {
+  const [saving, save] = state(false),
+    [notice, tell] = state("");
+  async function add(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (saving) return;
+    const form = event.currentTarget,
+      values = new FormData(form);
+    const row = fields.map(([key]) => String(values.get(key) ?? "").trim());
+    const csv = [
+      fields.map(([key]) => key).join(","),
+      row.map((x) => '"' + x.replaceAll('"', '""') + '"').join(","),
+    ].join("\r\n");
+    const body = new FormData();
+    body.append(
+      "file",
+      new File([csv], "single-order.csv", { type: "text/csv" }),
+    );
+    save(true);
+    tell("");
+    try {
+      const result = await api("/procurement/append", body);
+      if (result.added) {
+        form.reset();
+        tell("Order added. Existing balances are unchanged.");
+        await refresh();
+      } else tell("This line is already in the register. Nothing changed.");
+    } catch (err) {
+      tell(err instanceof Error ? err.message : "Could not add order");
+    } finally {
+      save(false);
+    }
+  }
+  return (
+    <form className="newOrder" onSubmit={add} aria-label="Add a purchase order">
+      <div className="bar">
+        <h3>New purchase order</h3>
+        <button
+          className="link"
+          type="button"
+          onClick={close}
+          disabled={saving}
+          aria-label="Close order form"
+        >
+          <X size={18} />
+        </button>
+      </div>
+      <div className="orderFields">
+        {fields.map(([id, label, start], i) => (
+          <label key={id}>
+            {label}
+            {id === "status" || id === "po_status" ? (
+              <select name={id} required defaultValue="">
+                <option value="" disabled>
+                  Choose status
+                </option>
+                {(id === "status"
+                  ? ["Approved", "Suspended"]
+                  : ["Open", "Closed"]
+                ).map((t) => (
+                  <option key={t}>{t}</option>
+                ))}
+              </select>
+            ) : (
+              <input
+                name={id}
+                required={id !== "tax_id"}
+                defaultValue={start}
+                autoComplete="off"
+                type={i >= 8 && i <= 11 ? "number" : "text"}
+                step="any"
+                min={i >= 8 && i <= 11 ? "0" : undefined}
+                maxLength={200}
+              />
+            )}
+          </label>
+        ))}
+      </div>
+      <div className="bar">
+        <button disabled={saving}>
+          <Check size={16} /> {saving ? "Adding…" : "Save order"}
+        </button>
+        <span role="status">
+          {notice ||
+            "Use a new PO number. For several lines on one order, append them together in a file."}
+        </span>
+      </div>
+    </form>
+  );
+}
+
+function FileAction({
+  replace = false,
+  upload,
+  disabled = false,
+}: {
+  replace?: boolean;
+  disabled?: boolean;
+  upload: (file: File, order: boolean, append: boolean) => void;
+}) {
+  const Icon = replace ? RefreshCcw : FileUp;
+  return (
+    <label
+      aria-disabled={disabled}
+      className={
+        "btn orderFile " + (replace ? "outline replaceSheet" : "outline")
+      }
+    >
+      <Icon size={16} />
+      {replace ? "Replace register" : "Append CSV / XLSX"}
+      <input
+        type="file"
+        disabled={disabled}
+        className="file-picker"
+        aria-label={replace ? "Replace from file" : "Append from file"}
+        accept=".xlsx,.csv"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (file) upload(file, true, !replace);
+        }}
+      />
+    </label>
+  );
+}
+export function Procurement({ d, upload, manage, open, refetch }: any) {
   const [query, search] = state("");
+  const [adding, toggle] = state(false);
+  const posted = d.jobs.some(
+    (j: { status: string }) => j.status === "APPROVED",
+  );
   const lines = d.pos.filter((p: any) =>
     [p.vendor, p.po, p.sku, p.description]
       .join(" ")
@@ -205,31 +356,52 @@ export function Procurement({ d, upload, manage, open }: any) {
       .includes(query.toLowerCase()),
   );
   return (
-    <section>
-      <div className="bar">
+    <section className="ordersPage">
+      <div className="bar orderTools">
         <input
           aria-label="Find a purchase order"
           placeholder="Search vendor, PO or item"
           value={query}
           onChange={(e) => search(e.target.value)}
         />
-        <a href="/samples/procurement.xlsx">Workbook template ↗</a>
         {manage && (
-          <label className="btn">
-            <span>Import CSV / XLSX</span>
-            <input
-              type="file"
-              className="file-picker"
-              accept=".xlsx,.csv"
-              onChange={(e) => upload(e.target.files![0], true)}
-            />
-          </label>
+          <div className="actions">
+            <button aria-expanded={adding} onClick={() => toggle(!adding)}>
+              <Plus size={16} /> Add order
+            </button>
+            <FileAction upload={upload} />
+            <FileAction upload={upload} replace disabled={posted} />
+          </div>
         )}
       </div>
-      <p>
-        Import replaces the register. Locked after the first approval. You can
-        add tax_id as the last column. Use text to preserve leading zeros.
-      </p>
+      {manage && (
+        <div className="orderNote">
+          <a href="/samples/procurement.xlsx">Workbook template ↗</a>
+          <span>
+            {posted
+              ? "Register locked for replacement after an approval. You can still add new orders."
+              : "Append keeps existing orders and balances. Replace removes the current register."}
+          </span>
+          <details>
+            <summary>File requirements</summary>
+            <p>
+              Use the template headers in CSV or XLSX. Keep IDs as text.
+              Optional columns: valid_from and valid_until together, then
+              tax_id. Add all lines of a new PO together. Existing lines are
+              skipped if identical; conflicting changes stop the entire upload.
+            </p>
+          </details>
+        </div>
+      )}
+      {manage && adding && (
+        <NewOrder
+          close={() => toggle(false)}
+          refresh={async () => {
+            search("");
+            await refetch();
+          }}
+        />
+      )}
       {manage && <OrderCheck key={JSON.stringify(d.pos)} />}
       <div className="scroll">
         <table>

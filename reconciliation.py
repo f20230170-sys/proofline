@@ -14,7 +14,7 @@ FACTS = ("quantity", "price", "prior_qty", "prior_net")
 IDENTITY = ("po", "sku", "vendor_id", "currency")
 
 
-def capture(c, org, register):
+def capture(c, org, register, start=0):
     """Only called on a validated import, in its existing transaction."""
     c.execute(
         text("""insert into po_openings
@@ -22,7 +22,7 @@ def capture(c, org, register):
             values (:org,:ref,:po,:sku,:vendor_id,:currency,:quantity,:price,:prior_qty,:prior_net,'import')"""),
         [
             dict(org=org, ref=n, **{k: r[k] for k in (*IDENTITY, *FACTS)})
-            for n, r in enumerate(register)
+            for n, r in enumerate(register, start)
         ],
     )
 

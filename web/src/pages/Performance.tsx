@@ -1,4 +1,12 @@
-import { Coverage } from "./Manager";
+import { usage } from "../utils/usage";
+import { explain, searchName, readerName } from "../utils/language";
+import {
+  BookOpenCheck,
+  ChevronRight,
+  ScanText,
+  ShoppingBag,
+} from "lucide-react";
+import { Coverage } from "./Coverage";
 
 import frozen from "../data/offline.json";
 import { useState } from "react";
@@ -13,17 +21,26 @@ function categories(rows: any[], get: (row: any) => string) {
   }
   return [...counts].sort((a, b) => b[1] - a[1]);
 }
-function Distribution({ title, rows, group, subtitle }: any) {
+function Distribution({ title, rows, group, subtitle, kind }: any) {
   return (
-    <section>
+    <section className="distributionPanel" data-kind={kind}>
       <div className="bar">
-        <h2>{title}</h2>
-        <small>{rows.length} observations</small>
+        <h2>
+          {kind === "read" ? (
+            <ScanText size={17} />
+          ) : kind === "order" ? (
+            <ShoppingBag size={17} />
+          ) : null}
+          {title}
+        </h2>
+        <small>
+          {rows.length} {kind ? "invoices" : "observations"}
+        </small>
       </div>
       {categories(rows, group).map(([name, count]) => (
         <div key={name} className="distribution">
           <div className="bar">
-            <span>{human(name)}</span>
+            <span>{name}</span>
             <b>
               {count} · {Math.round((100 * count) / rows.length)}%
             </b>
@@ -32,15 +49,9 @@ function Distribution({ title, rows, group, subtitle }: any) {
         </div>
       ))}
       {!rows.length && <p>No observations yet.</p>}
-      <small>{subtitle}</small>
+      <small className="chartNote">{subtitle}</small>
     </section>
   );
-}
-function usage(c: any) {
-  const u = c.usage || {};
-  const a = u.prompt_tokens ?? u.prompt_eval_count,
-    b = u.completion_tokens ?? u.eval_count;
-  return Number.isFinite(a) && Number.isFinite(b) ? a + b : null;
 }
 const reader = (c: any) =>
   !c.task &&
@@ -94,7 +105,7 @@ export function Performance({ jobs, open }: any) {
         <option value="">All {name}</option>
         {[...new Set<string>(jobs.map(get).filter(Boolean))].map((x) => (
           <option key={x} value={x}>
-            {x}
+            {name === "routes" ? explain(x) : x}
           </option>
         ))}
       </select>
@@ -116,9 +127,23 @@ export function Performance({ jobs, open }: any) {
     opinions = matches.filter((a: any) =>
       a.calls.some((c: any) => c.task === "po_comparison"),
     );
+  const cited = rows.filter((j: any) => j.insights.citations > 0);
+  const byMeaning = cited.filter((j: any) => j.insights.semantic_citations > 0);
+  const referenceCount = cited.reduce(
+    (n: number, j: any) => n + j.insights.citations,
+    0,
+  );
+  const semanticCount = cited.reduce(
+    (n: number, j: any) => n + j.insights.semantic_citations,
+    0,
+  );
+  const meaningSearch = matches.filter((j: any) =>
+    /cosine|vector/.test(j.insights.retrieval || ""),
+  );
+
   return (
-    <>
-      <div className="bar scope">
+    <div className="modelPage">
+      <div className="bar scope filterRibbon">
         <b>
           Recorded runs · {rows.length} of {jobs.length}
         </b>
@@ -142,13 +167,13 @@ export function Performance({ jobs, open }: any) {
       </div>
       <section className="impactStrip">
         <div>
-          <small>Approved locally without review</small>
+          <small>Approved without a reader or reviewer</small>
           <strong>
             {noReader.length} <small>of {decided.length} decisions</small>
           </strong>
         </div>
         <div>
-          <small>AI reading attempts by invoice</small>
+          <small>Invoices sent to an AI reader</small>
           <strong>
             {assisted.length} <small>of {decided.length} decisions</small>
           </strong>
@@ -167,30 +192,30 @@ export function Performance({ jobs, open }: any) {
       </section>
       <div className="metrics">
         <Metric
-          label="Local reads"
+          label="Standard reads"
           value={local}
           icon={Cpu}
-          foot={executions.length + " uncached routes"}
+          foot={executions.length + " new reads"}
         />
         <Metric
-          label="AI attempts"
+          label="AI reader attempts"
           value={second}
           icon={BrainCircuit}
           tone="violet"
           foot="Uncached invoices"
         />
         <Metric
-          label="Cache hits"
+          label="Reused reads"
           icon={Database}
           tone="green"
           value={rows.filter((j: any) => j.cached).length}
           foot="Reused extraction"
         />
         <Metric
-          label="Call latency"
+          label="Typical response"
           value={duration(median(times))}
           icon={Timer}
-          foot={times.length + " timed · median"}
+          foot={times.length + " calls · median"}
         />
         <Metric
           label="Reported tokens"
@@ -201,83 +226,143 @@ export function Performance({ jobs, open }: any) {
                   .toLocaleString()
               : "—"
           }
-          foot={tokens.length + " of " + calls.length + " calls"}
+          foot={tokens.length + " of " + calls.length + " calls reported usage"}
           icon={Gauge}
         />
         <Metric
-          label="Est. API cost"
+          label="Estimated API fees"
           value={estimated(calls)}
           icon={Coins}
           tone="cyan"
           foot={calls.length + " recorded calls"}
         />
       </div>
-      <div className="pair">
-        <Coverage rows={rows} open={open} />
-        <Distribution
-          rows={rows.filter((j: any) => j.insights.citations)}
-          title="Policy evidence"
-          group={(j: any) =>
-            j.insights.semantic_citations
-              ? j.insights.policy_backend + " · semantic score"
-              : "Without semantic score"
-          }
-          subtitle="Invoices with cited policies or contracts. Order retrieval is tracked separately."
-        />
-      </div>
-
-      <div className="pair">
+      <div className="pair performanceFocus">
         <Distribution
           rows={executions}
-          title="Extraction routes"
-          group={(j: any) => j.method + " · " + human(j.insights.route)}
-          subtitle="Uncached attempts only. A supported field is not ground truth."
+          kind="read"
+          title="How invoices were read"
+          group={(j: any) => {
+            const route = j.insights.route;
+            const source = j.insights.ocr ? "Scanned image" : "PDF text";
+            const model = j.calls.find(reader);
+            if (model) return readerName(model.model) + " · " + explain(route);
+            if (route === "local") return source + " · standard checks only";
+            return source + " · " + explain(route);
+          }}
+          subtitle="Standard checks read fields without a generative model. NuExtract can help with unclear values. A reading is not an approval. Cached reads are excluded."
         />
         <Distribution
           rows={matches}
-          title="Order matching"
-          group={(j: any) =>
-            [j.insights.retrieval || "Reference", human(j.insights.match)].join(
-              " · ",
-            )
-          }
+          title="How orders were matched"
+          kind="order"
+          group={(j: any) => explain(j.insights.match)}
           subtitle={
-            opinions.length +
-            " with recorded order advice · " +
-            matches.filter((j: any) => j.insights.match === "disagreement")
-              .length +
-            " disagreements. Suggestions cannot approve."
+            <>
+              {meaningSearch.length} searches compared item descriptions by
+              meaning, not just spelling. {opinions.length} invoices requested
+              order advice. When GLiNER makes no suggestion, a reviewer can
+              check the options. Suggestions cannot approve invoices.
+            </>
           }
         />
       </div>
-      <section>
-        <h2>Provider activity</h2>
+      <div className="pair modelSupport">
+        <Coverage rows={rows} open={open} />
+        <section className="policyInsights">
+          <div className="bar">
+            <h2>
+              <BookOpenCheck size={18} /> Policy evidence
+            </h2>
+            <small>
+              {cited.length} of {rows.length} invoices
+            </small>
+          </div>
+          <div className="citationSummary">
+            <div
+              className="citationRing"
+              style={
+                {
+                  "--share":
+                    (rows.length ? (100 * cited.length) / rows.length : 0) +
+                    "%",
+                } as React.CSSProperties
+              }
+            >
+              <b>
+                {rows.length
+                  ? Math.round((100 * cited.length) / rows.length) + "%"
+                  : "—"}
+              </b>
+            </div>
+            <div>
+              <h3>{cited.length} invoices cited a policy</h3>
+              <p>
+                {referenceCount} references to a policy or contract.{" "}
+                {semanticCount} included a score for how closely the wording
+                matched the question.
+              </p>
+            </div>
+          </div>
+          <div className="policyRows">
+            {(
+              [
+                [
+                  "Compared by meaning",
+                  byMeaning,
+                  "A clause was ranked by how closely it relates to the invoice.",
+                ],
+                [
+                  "Cited without a similarity score",
+                  cited.filter((j: any) => !j.insights.semantic_citations),
+                  "A document was referenced, but no meaning score was recorded.",
+                ],
+                [
+                  "No citation recorded",
+                  rows.filter((j: any) => !j.insights.citations),
+                  "No policy or contract reference was logged. This is not a failed check.",
+                ],
+              ] as const
+            ).map(([label, group, description]) => (
+              <button
+                className="evidenceLine"
+                key={label}
+                disabled={!group.length}
+                onClick={() => open(1, group[0].id)}
+                aria-label={
+                  label +
+                  " · " +
+                  group.length +
+                  " invoices" +
+                  (group.length ? ", inspect example" : "")
+                }
+              >
+                <span>
+                  <b>{label}</b>
+                  <small>{description}</small>
+                </span>
+                <strong>{group.length}</strong>
+                <ChevronRight size={16} />
+              </button>
+            ))}
+          </div>
+          <small>
+            Open a row to inspect one invoice. A citation explains a rule; it
+            does not approve a payment.
+          </small>
+        </section>
+      </div>
+      <section className="providerCard">
+        <div className="bar">
+          <h2>Model activity</h2>
+          <small>
+            {calls.length} calls · {flags.length} service errors
+          </small>
+        </div>
         <p>
-          {second} of {executions.length} uncached routes attempted a generative
-          reader. {rows.filter((j: any) => j.insights.reviewed).length} invoices
-          have reviewer actions.{" "}
-          {
-            rows.filter(
-              (j: any) =>
-                j.calls.some(
-                  (c: any) =>
-                    c.task === "po_comparison" && /gliner/i.test(c.model),
-                ) && j.calls.some((c: any) => /jev/i.test(c.model)),
-            ).length
-          }{" "}
-          used both local comparison and Jev.
-        </p>
-        <p>
-          {flags.length} unavailable or HTTP errors ·{" "}
-          {calls.filter((c: any) => /jev/i.test(c.model)).length} Jev calls ·{" "}
-          {
-            calls.filter(
-              (c: any) =>
-                c.task === "po_comparison" && c.status !== "suggested",
-            ).length
-          }{" "}
-          comparison calls without a suggestion. Selecting a provider includes
-          other calls on the same invoices.
+          GLiNER recommends orders. NuExtract reads invoice fields. A successful
+          response does not prove accuracy. Selecting a provider shows all calls
+          for its invoices.
         </p>
         {calls.length ? (
           <div className="scroll">
@@ -307,7 +392,7 @@ export function Performance({ jobs, open }: any) {
                   return (
                     <tr key={n}>
                       <td>
-                        <b>{n}</b>
+                        <b>{readerName(n)}</b>
                         <small>{count} attempts</small>
                       </td>
                       <td>
@@ -318,7 +403,8 @@ export function Performance({ jobs, open }: any) {
                           String(c.status ?? "Unknown"),
                         ).map(([x, y]) => (
                           <small key={x}>
-                            {human(x)} × {y}
+                            {+x >= 200 && +x < 300 ? "Responded" : explain(x)} ×{" "}
+                            {y}
                           </small>
                         ))}
                       </td>
@@ -351,26 +437,26 @@ export function Performance({ jobs, open }: any) {
       <div className="pair">
         <Distribution
           rows={samples}
-          title="OCR confidence"
+          title="Scan readability"
           group={(n: number) =>
             n < 50 ? "Below 50" : n < 80 ? "50 – 79" : "80 – 100"
           }
-          subtitle="Minimum word confidence for each recorded field. Not extraction accuracy."
+          subtitle="The least legible word in each scanned field sets its score. A clear scan can still contain an incorrect value."
         />
         <Distribution
           rows={rows}
-          title="Review outcomes"
+          title="Decisions and reviewer involvement"
           group={(j: any) =>
             (j.insights.reviewed
               ? "After intervention · "
-              : "No intervention · ") + human(j.status.toLowerCase())
+              : "No reviewer action · ") + human(j.status.toLowerCase())
           }
           subtitle="Includes synthetic invoices and recorded interventions, not a controlled experiment."
         />
       </div>
       <section>
         <div className="bar">
-          <h2>Run evidence</h2>
+          <h2>Invoice evidence</h2>
           <input
             aria-label="Filter run evidence"
             value={scope}
@@ -417,13 +503,21 @@ export function Performance({ jobs, open }: any) {
                       </small>
                     </td>
                     <td>
-                      {j.method || "—"}
+                      {readerName(j.method)}
                       {j.cached && " · cached"}
                       <small>
-                        {j.calls.map((c: any) => c.model).join(", ")}
+                        {j.calls
+                          .map((c: any) => readerName(c.model))
+                          .join(", ")}
                       </small>
                     </td>
-                    <td>{human(j.insights.match)}</td>
+                    <td>
+                      {explain(j.insights.match)}
+                      <small>
+                        {j.insights.retrieval &&
+                          searchName(j.insights.retrieval)}
+                      </small>
+                    </td>
                     <td>{j.insights.warnings} warnings</td>
                     <td>{duration(j.insights.decision_ms)}</td>
                     <td>{estimated(j.calls)}</td>
@@ -436,9 +530,10 @@ export function Performance({ jobs, open }: any) {
           </table>
         </div>
       </section>
-      <section>
+      <details className="offlinePanel">
+        <summary>Offline evaluation · synthetic examples</summary>
         <div className="bar">
-          <h2>Offline evaluation</h2>
+          <h2>Test results</h2>
           <span className="env">Synthetic · not live usage</span>
         </div>
         <div className="scroll">
@@ -479,7 +574,7 @@ export function Performance({ jobs, open }: any) {
           approvals use negative cases only. The fault test deliberately removes
           the invoice total. No provider comparison is loaded.
         </small>
-      </section>
-    </>
+      </details>
+    </div>
   );
 }

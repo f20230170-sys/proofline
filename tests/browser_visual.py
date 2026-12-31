@@ -74,6 +74,96 @@ for n in range(1,17):
 base = "http://127.0.0.1:8302"
 out = Path(os.environ.get("VISUAL_OUT", "/tmp/proofline-ui"))
 out.mkdir(exist_ok=True)
+
+
+def check_register_and_costs(p):
+    import csv
+    import io
+
+    from openpyxl import Workbook
+
+    p.set_default_timeout(8000)
+    errors = []
+    p.on("pageerror", lambda e: errors.append(str(e)))
+    p.goto(base)
+    nav = p.locator("nav button")
+    nav.nth(4).click()
+    p.get_by_role("button", name="Add order").click()
+    form = p.locator(".newOrder")
+    with open("samples/procurement.csv", newline="", encoding="utf-8") as f:
+        fields, row, *_ = list(csv.reader(f))
+    row[3] = "PO-NEW-501"
+    for key, value in zip(fields, row):
+        box = form.locator("[name=" + key + "]")
+        if box.evaluate("e=>e.tagName") == "SELECT":
+            box.select_option(value)
+        else:
+            box.fill(value)
+    form.get_by_role("button", name="Save order").click()
+    expect(p.locator("tbody").get_by_text(row[3], exact=True)).to_have_count(1)
+    p.get_by_role("button", name="Close order form").click()
+    row[3] = "PO-NEW-502"
+    book = Workbook()
+    for values in [fields, row]:
+        book.active.append(values)
+    buf = io.BytesIO()
+    book.save(buf)
+    for i in range(2):
+        p.get_by_label("Append from file").set_input_files(
+            {
+                "name": "import.xlsx",
+                "mimeType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                "buffer": buf.getvalue(),
+            }
+        )
+        with p.expect_response("**/procurement/append") as res:
+            p.locator("dialog").get_by_role("button", name="Append orders").click()
+        assert res.value.json() == {"added": 1 - i, "unchanged": i}
+        expect(p.locator("dialog")).to_have_count(0)
+        expect(p.locator("tbody").get_by_text(row[3], exact=True)).to_have_count(1)
+    p.get_by_role("button", name="Check balances").click()
+    expect(p.get_by_text("Balances match")).to_be_visible()
+
+    # Inject reported usage for the UI calculation only. No model call or saved measurement.
+    def telemetry(route):
+        r = route.fetch()
+        data = r.json()
+        data["jobs"][0]["calls"] = [
+            dict(
+                model="nuextract3",
+                usage=dict(prompt_eval_count=1500, eval_count=235),
+                status=200,
+                ms=100,
+            )
+        ]
+        data["jobs"][0]["insights"]["match"] = "abstained"
+        data["jobs"][0]["insights"]["retrieval"] = "local-cosine"
+        route.fulfill(response=r, json=data)
+
+    p.route("**/overview?insights=true", telemetry)
+    p.reload()
+    nav.nth(6).click()
+    expect(p.locator(".modelPage")).to_contain_text("1,735")
+    expect(p.locator(".performanceFocus")).to_contain_text("No suggestion")
+    assert "local-cosine" not in p.locator(".modelPage").inner_text()
+    assert "abstained" not in p.locator(".modelPage").inner_text().lower()
+    nav.nth(8).click()
+    total = p.get_by_label("Total system cost")
+    expect(total).to_have_value("0.347")
+    p.get_by_label("Hosting and setup").fill("300")
+    expect(total).to_have_value("300.347")
+    p.get_by_label("Model rate").fill("400")
+    expect(total).to_have_value("300.694")
+    total.fill("1000")
+    expect(total).to_have_value("1000")
+    expect(p.locator(".roi")).to_contain_text("Manual total")
+    p.get_by_role("button", name="Use token estimate").click()
+    expect(total).to_have_value("300.694")
+    expect(p.locator(".roi")).not_to_contain_text("Manual total")
+    assert not errors, errors
+    p.close()
+
+
 with serve(), sync_playwright() as pw:
     browser = pw.chromium.launch(
         executable_path=os.getenv("CHROMIUM"), args=["--no-sandbox"]
@@ -105,7 +195,19 @@ with serve(), sync_playwright() as pw:
             expect(p.locator("h1")).to_have_text(label)
             if i == 0:
                 p.locator(".verdict .pill").wait_for()
+            expect(
+                p.locator(".top button").filter(has_text="Process invoice")
+            ).to_have_count(0)
             shot(i)
+            if i == 4:
+                expect(p.get_by_label("Replace from file")).to_be_disabled()
+                expect(p.get_by_label("Append from file")).to_be_enabled()
+                p.get_by_role("button", name="Add order").click()
+                expect(
+                    p.get_by_role("form", name="Add a purchase order")
+                ).to_be_visible()
+                shot("add-order")
+                p.locator(".newOrder button[type=button]").first.click()
             if i == 5:
                 p.get_by_role("button", name="5%", exact=True).click()
                 p.get_by_role("button", name="Preview impact").click()
@@ -124,8 +226,10 @@ with serve(), sync_playwright() as pw:
                 lab.get_by_role("button", name="Queue remaining").click()
                 p.get_by_role("button", name="Cancel").click()
             if i == 8:
-                expect(p.locator("[data-roi]")).to_have_text("—")
+                expect(p.locator(".coverageLine")).to_have_count(0)
                 cost = p.get_by_label("Total system cost")
+                expect(cost).to_have_value("")
+                expect(p.locator("[data-roi]")).to_have_text("—")
                 cost.fill("0")
                 expect(p.locator("[data-roi]")).to_have_text("—")
                 cost.fill("1000")
@@ -161,7 +265,7 @@ with serve(), sync_playwright() as pw:
                 bench.get_by_role("button", name="Clear filters").click()
                 bench.get_by_label("Search PO cases").fill("HB-002")
                 expect(bench.locator(".poCase")).to_have_count(1)
-                bench.locator("summary").click()
+                bench.locator(".poCase summary").click()
                 expect(bench.locator(".poLists li")).to_have_count(10)
                 assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
                 with p.expect_download() as download:
@@ -223,7 +327,10 @@ with serve(), sync_playwright() as pw:
                 p.get_by_role("button", name="Inspect", exact=True).click()
                 p.locator(".node").first.wait_for()
                 shot("inspect")
-                expect(p.locator(".workflow .node")).to_have_count(17)
+                expect(p.locator(".workflow .node")).to_have_count(16)
+                expect(p.locator(".workflow .stageHint")).to_have_count(16)
+                expect(p.locator(".workflow")).not_to_contain_text("Jev")
+                expect(p.locator(".workflow")).not_to_contain_text("local-cosine")
                 p.locator(".workflow .node").filter(has_text="Extraction").click()
                 expect(p.locator("#stageInfo h3")).to_have_text("Extraction")
                 p.locator(".workflow").evaluate("e=>e.scrollIntoView()")
@@ -248,4 +355,6 @@ with serve(), sync_playwright() as pw:
     )
     expect(lab.get_by_role("button", name="Evidence")).to_have_count(10)
     assert not errors, errors
+
+    check_register_and_costs(browser.new_page(viewport={"width": 1320, "height": 940}))
     browser.close()
