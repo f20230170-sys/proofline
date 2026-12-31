@@ -1,5 +1,9 @@
 # Proofline — Every decision backed by evidence
 
+## Phase 2 · module boundaries
+
+Keep invoice views read-only: pass scoped rows, actor and clock into `invoice_views.py`. Decode and validate procurement files in `register_input.py`; keep locks, permissions and transaction ownership in the application. Preserve the source list in `evaluation/corpus.py` when moving pinned logic.
+
 ## Phase 1 · regression scope
 
 Keep the offline reader and retrieval comparisons separate from pytest. Preserve the saved reports for replay, the model regression gate (T114), and the live invoice and ledger checks. Do not change business decisions to reproduce a recorded benchmark.

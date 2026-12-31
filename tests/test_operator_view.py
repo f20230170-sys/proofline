@@ -1,8 +1,12 @@
 """Read-only operator projections must agree with recorded evidence."""
 
+from copy import deepcopy
+
 from test_core import process, raw
 
 import app
+import invoice_views
+import operations
 
 
 def test_projection(store):
@@ -67,3 +71,25 @@ def test_first_decision_ignores_abandoned_attempts_and_later_reviews():
     assert app.first_decision_ms(events[4:]) is None
     assert app.first_decision_ms([events[3], {**events[4], "time": 960}]) is None
     assert app.first_decision_ms([events[3], {**events[4], "time": 961}]) == 0
+
+
+def test_queue_and_trace_do_not_modify_or_expose_private_records(store):
+    row = process(1)
+    row.update(history=["private"], snapshot="private", terms="private")
+    row["reviews"] = [{"action": "review", "snapshot": "private", "history": "private"}]
+    row["policy_evidence"] = {"citations": [{"cosine": 0}, {"cosine": None}]}
+    row["ex"]["sources"] = {"empty": {}, "low": {"confidence": 0}}
+    before = deepcopy(row)
+    instant = operations.now()
+    jobs, summary = invoice_views.queue_view([row], instant, insights=True)
+    assert "by_job" not in summary and "reviews" not in jobs[0]
+    assert jobs[0]["insights"]["confidence"] == [0]
+    assert jobs[0]["insights"]["semantic_citations"] == 1
+    detail = invoice_views.invoice_detail(row, app.current.get(), instant)
+    assert not {"history", "snapshot"} & detail.keys()
+    assert detail["terms"] == jobs[0]["terms"] != "private"
+    trace = invoice_views.decision_evidence(row["id"], detail)
+    (prior,) = trace["prior_reviews"]
+    assert prior["action"] == "review"
+    assert not {"history", "snapshot"} & prior.keys()
+    assert row == before

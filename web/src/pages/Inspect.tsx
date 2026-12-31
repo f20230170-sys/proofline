@@ -1,4 +1,4 @@
-import { explain,readerName } from "../utils/language";
+import { ReadingPath, SupplierVolume } from "../components/ReadingEvidence";
 import { fieldName, clean, issues, draftFor } from "../utils/reviewer";
 import { RunPanel } from "../components/RunPanel";
 import { useState as state, useEffect as effect } from "react";
@@ -13,140 +13,12 @@ import {
   ZoomOut,
 } from "lucide-react";
 import { time, money, active } from "../utils/format";
-import { ReviewTiming } from "./Register";
+import { ReviewTiming } from "../components/ReviewTiming";
 import { Status, Confirm, Loading } from "../components/ui";
 import { api, base, key, ReviewConflict } from "../services/workspace";
 import { Workflow } from "../components/workflow";
 import { PolicyEvidence } from "../PolicyEvidence";
 import { ValidationResults } from "../ValidationResults";
-const results: Record<string, string> = {
-  escalate: "Another reading needed",
-  offline: "Reader unavailable · check the document",
-  complete: "Source checks complete",
-  corroborated: "Matches the source · review required",
-  review: "Check the original",
-};
-function ReadingPath({ route, cached }: any) {
-  if (!route?.steps?.length) return null;
-  const match = route.matching;
-  const disputed = match?.outcome === "disagreement";
-  const manual =
-    route.outcome === "review" || disputed || match?.outcome === "ambiguous";
-  return (
-    <details open={manual}>
-      <summary>Extraction evidence{cached ? " · cached" : ""}</summary>
-      {route.steps.map((s: any) => (
-        <div className="row" key={s.model}>
-          {s.failed ||
-          s.unconfirmed?.length ||
-          s.conflicts?.length ||
-          s.signals?.length ? (
-            <AlertTriangle size={16} />
-          ) : (
-            <CheckCircle2 size={16} />
-          )}
-          <div>
-            <b>
-              {readerName(s.model)} ·{" "}
-              {results[s.outcome] || explain(s.outcome)}
-            </b>
-            {s.failed ? (
-              <small>{s.reason}</small>
-            ) : (
-              <>
-                <small>
-                  {s.supported} of {s.required} fields supported by the document
-                </small>
-                {s.signals?.length > 0 && (
-                  <small>{s.signals.join(" · ")}</small>
-                )}
-                {s.unconfirmed?.length > 0 && (
-                  <small>
-                    Check: {s.unconfirmed.map(fieldName).join(", ")}
-                  </small>
-                )}
-                {s.conflicts?.length > 0 && (
-                  <small>
-                    Conflicting readings:{" "}
-                    {s.conflicts.map(fieldName).join(", ")}
-                  </small>
-                )}
-              </>
-            )}
-          </div>
-        </div>
-      ))}
-      {route.identity_conflicts?.length > 0 && (
-        <p>
-          Identifier mismatch:{" "}
-          {route.identity_conflicts.map(fieldName).join(", ")}. A note cannot
-          clear this hold.
-        </p>
-      )}
-      {route.support?.date && route.suggested?.includes("date") && (
-        <small>
-          Compare {route.support.date.label} on page {route.support.date.page}{" "}
-          with the proposed date.
-        </small>
-      )}
-      {route.suggested?.length > 0 && (
-        <p>
-          Proposed, not verified: {route.suggested.map(fieldName).join(", ")}
-        </p>
-      )}
-      {match?.outcome === "no_exact_match" && (
-        <p>No exact order match. Check the original description and SKU.</p>
-      )}
-      {disputed && (
-        <p>
-          PO suggestions disagree. Compare the original line with the order.
-        </p>
-      )}
-      {match?.attempts?.map((a: any) => (
-        <div className="row" key={a.model}>
-          <div>
-            <b>
-              {readerName(a.model)} · {explain(a.status)}
-            </b>
-            <small>
-              {a.ms} ms{a.score != null && " · score " + a.score.toFixed(3)}
-              {" · advisory only"}
-            </small>
-          </div>
-        </div>
-      ))}
-      {match?.choices?.map((c: any) => (
-        <small key={c.model}>
-          {c.model} suggested {c.po} · {c.sku}
-        </small>
-      ))}
-      {match?.outcome === "ambiguous" && (
-        <p>
-          Multiple eligible orders. Select an order using the original document.
-        </p>
-      )}
-    </details>
-  );
-}
-function SupplierVolume({ evidence: f }: any) {
-  if (!f) return null;
-  return (
-    <details className="volume">
-      <summary>
-        {f.flagged ? "Unusual invoice frequency" : "Supplier frequency"} ·{" "}
-        {f.recent} in {f.window_days} days
-      </summary>
-      <p>
-        {f.vendor} · Includes this invoice and distinct earlier approvals.{" "}
-        {f.baseline} in the previous {f.baseline_weeks} weeks.{" "}
-        {f.baseline < f.minimum
-          ? `Need at least ${f.minimum} prior invoices to compare.`
-          : `Alert threshold: ${f.threshold} invoices in ${f.window_days} days.`}{" "}
-        Measured at receipt. This signal cannot decide an invoice.
-      </p>
-    </details>
-  );
-}
 
 export function Inspect({ id, run, goBack, member, stage }: any) {
   const [pg, page] = state(1),

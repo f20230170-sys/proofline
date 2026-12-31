@@ -1,5 +1,13 @@
 # Engineering handoff
 
+## Phase 2 · first module split
+
+- `invoice_views.py`: queue summaries, optional insights, processing duration, detail and evidence. `app.py` still selects the workspace and owns the routes.
+- `register_input.py`: CSV/XLSX input and row validation. Ledger mutations, reconciliation and locking stay together. No changes to approval policy or schema.
+- `ReadingEvidence.tsx` and `ReviewTiming.tsx`: typed presentation components shared by the queue and inspector. The inspector no longer imports the register page.
+- Linux verification: 498 tests on SQLite and 498 on PostgreSQL (vector 0.8.1); 116/116 scenarios on both. Identical OpenAPI, web build, browser intake/review, individual sign-in and 53 layout checks passed. T114 replay recorded in EVALUATION.md.
+- Next: separate request handling from invoice processing, then split the remaining inspector and workspace state. Keep each change independently testable.
+
 ## Phase 1 · application regression tests
 
 Before retiring the offline comparison tests, we reproduced both CI failures on the parent commit: the Marlin and Inlet input files matched, but rendering pages as scans yielded different PDF fingerprints under the two dependency sets (PyMuPDF / ReportLab 1.26.6 / 4.4.10 versus 1.28.2 / 4.5.1). No historical scores, invoice rules or CI filters changed.

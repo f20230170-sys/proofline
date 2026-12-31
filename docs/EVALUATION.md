@@ -216,3 +216,11 @@ The append route and opening-balance offsets change two pinned modules. Before u
 The overview now uses worker start instead of upload time. Offline checks are separate from live dashboards. Replaying quay-v14 and quay-v15 with both readers and both cache modes gave identical scored observations, call counts and cache hits for all 56 pairs (14 invoices). The local reader passed and the dropped-total control stayed blocked. Only the suite version and reference fingerprint changed in the gate; no labels, floors or expected results changed.
 
 - New quay-v15: 9b68601fbc855d6ba54324babba5d02e21ad71c9e3313a372848f1a1dcdf755d.
+
+### Phase 2 module boundaries · quay-v16
+
+The pinned application now delegates to `invoice_views.py` and `register_input.py`. Both are included in the manifest. Only the manifest changed in the reference; the labels, thresholds and prior observations are unchanged.
+
+Compared the parent with this split across 14 invoices × cold/warm × local/total-removed. All 56 pairs had identical extracted data, decision, order result, cache flag, call count and validation records (excluding the evaluation timestamp). Local passed; the total-removed control remained blocked. Elapsed times were not compared for equality.
+
+- quay-v16: c55d59df6f0ca953e15bae9af0447b02b8f8aeb72031b8d2d1c504c596b13986.

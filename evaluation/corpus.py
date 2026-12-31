@@ -68,6 +68,8 @@ def corpus():
                 "policy.py",
                 "migrations/versions/006_retrieval.py",
                 "app.py",
+                "invoice_views.py",
+                "register_input.py",
                 "deployment.py",
                 "workflow.py",
                 "automation_local.py",

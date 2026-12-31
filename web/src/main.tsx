@@ -25,7 +25,8 @@ import { Rules } from "./pages/Rules";
 import { ChartColumn } from "lucide-react";
 import { Manager } from "./pages/Manager";
 import { Performance } from "./pages/Performance";
-import { Register, QueueSummary } from "./pages/Register";
+import { Register } from "./pages/Register";
+import { QueueSummary } from "./components/ReviewTiming";
 import {
   api,
   SignInRequired,

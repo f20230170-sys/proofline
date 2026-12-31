@@ -14,6 +14,7 @@ from test_reconciliation import report
 
 import app
 from comparison.harbor.__main__ import BUNDLE
+from register_input import read_register, validated_register
 
 
 def extra(po="TEST-PO-201"):
@@ -116,3 +117,25 @@ def test_harbor_orders_keep_dock_register(store):
     assert upload(contents[1:]).json()["added"] == 0
     assert previous.items() <= ledger(store).items()
     assert report(store)["status"] == "BALANCED"
+
+
+def test_register_reader_preserves_bom_identifiers_and_rejects_formula_prices():
+    stream = io.StringIO()
+    row = extra("000123")
+    csv.writer(stream).writerows([header, row])
+    columns, records = read_register(
+        io.BytesIO(stream.getvalue().encode("utf-8-sig")), "po.csv"
+    )
+    assert validated_register(records, columns)[0]["po"] == "000123"
+    book = Workbook()
+    book.active.append(header)
+    row[header.index("price")] = "=20+5"
+    book.active.append(row)
+    data = io.BytesIO()
+    book.save(data)
+    book.close()
+    data.seek(0)
+    columns, records = read_register(data, "po.XLSX")
+    assert records[0][header.index("price")] == "=20+5"
+    with pytest.raises(ValueError):
+        validated_register(records, columns)

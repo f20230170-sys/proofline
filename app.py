@@ -1,7 +1,6 @@
 import asyncio
 import csv
 import hashlib
-import io
 import json
 import logging
 import os
@@ -22,7 +21,6 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from langsmith import tracing_context
-from openpyxl import load_workbook
 from prometheus_client import Counter, generate_latest
 from sqlalchemy import bindparam, create_engine, event, text
 from sqlalchemy.exc import SQLAlchemyError
@@ -33,6 +31,7 @@ import deployment
 import diagnostics
 import guided
 import intake
+import invoice_views
 import operations
 import order_lookup
 import po_lines
@@ -44,9 +43,11 @@ from evidence import CATALOG, check_candidate, stamp_checks
 from extract import InvalidDocument, Invoice, cache_key, extract, reader_chain
 from generate import header, root
 from intelligence import fuse, insights, pool, promote, rank
+from invoice_views import first_decision_ms as first_decision_ms
+from register_input import read_register, validated_register
 from rules import capacity, decide, iso, matching_evidence, num, suggest, valid_on
 from storage import migrate, provision
-from supplier import resolve, tax_token
+from supplier import resolve
 from system_one import compare
 
 base = Path(__file__).parent
@@ -155,72 +156,6 @@ def jobs(c):
             c, "select body from jobs where org=:org order by created desc"
         ).scalars()
     ]
-
-
-def validated_register(records, columns=None):
-    columns = header if columns is None else columns
-    windows = ["valid_from", "valid_until"]
-    if columns not in (
-        header,
-        [*header, "tax_id"],
-        [*header, *windows],
-        [*header, *windows, "tax_id"],
-    ):
-        raise ValueError(
-            "Use the sample header, optional valid_from and valid_until then optional tax_id"
-        )
-    tax_owners = {}
-    parsed = []
-    seen = set()
-    vendors = {}
-    orders = {}
-    for row in records:
-        if len(row) != len(columns):
-            raise ValueError("Incorrect column count")
-        d = dict(zip(columns, [str(x).strip() if x is not None else "" for x in row]))
-        if not all(d[col] for col in header):
-            raise ValueError("Missing values")
-        key = (d["po"], d["sku"])
-        link = (d["vendor_id"], d["currency"], d["po_status"])
-        if "valid_from" in d:
-            if (
-                not iso(d["valid_from"])
-                or not iso(d["valid_until"])
-                or d["valid_from"] >= d["valid_until"]
-            ):
-                raise ValueError("Invalid order dates")
-            link += d["valid_from"], d["valid_until"]
-        tax = d.get("tax_id", "")
-        if tax:
-            if not isinstance(row[-1], str) or not tax_token(tax):
-                raise ValueError(
-                    "Use a text tax ID with letters or digits and optional hyphens"
-                )
-            tax = d["tax_id"] = tax_token(tax)
-            if tax_owners.setdefault(tax, d["vendor_id"]) != d["vendor_id"]:
-                raise ValueError("One tax ID cannot identify different vendors")
-        vendor = (d["vendor"], d["status"], tax)
-        if (
-            key in seen
-            or orders.setdefault(d["po"], link) != link
-            or vendors.setdefault(d["vendor_id"], vendor) != vendor
-        ):
-            raise ValueError("Conflicting vendor, order or SKU")
-        seen.add(key)
-        q, p, prev, net = [
-            num(d[k]) for k in ["quantity", "price", "prior_qty", "prior_net"]
-        ]
-        # A product of two 12.4 source values can need 32 significant digits.
-        with localcontext() as ctx:
-            ctx.prec = 64
-            ceiling = q * p
-            if min(q, p) <= 0 or not 0 <= prev <= q or not 0 <= net <= ceiling:
-                raise ValueError("Invalid quantity or value")
-            d.update(qty_left=str(q - prev), net_left=str(ceiling - net))
-        parsed.append(d)
-    if not parsed:
-        raise ValueError("No purchase orders")
-    return parsed
 
 
 def register(c, records, columns=None):
@@ -1115,92 +1050,13 @@ def local_receipts(
         return automation_local.inbox(c, org(), category, limit)
 
 
-def first_decision_ms(events):
-    """Time the attempt that reached the first decision, excluding queue and reviewer waits."""
-    start = None
-    for step in events:
-        label = step["label"]
-        if label == "Reading document":
-            start = step["time"]  # A new attempt supersedes any abandoned work.
-        elif label.startswith("Checks completed"):
-            if start is None or step["time"] < start:
-                return None
-            return round((step["time"] - start) * 1000)
-    return None
-
-
 @api.get("/overview")
 def overview(insights: bool = False):
     """Optional workspace projections avoid one full evidence fetch per row."""
     with db.begin() as c:
-        items = []
-        scoped = jobs(c)
-        summary = operations.queue(scoped, operations.now())
-        projected = summary.pop("by_job")
-        for r in scoped:
-            e = r.get("ex", {})
-            d = e.get("data", {})
-            items.append(
-                dict(
-                    {
-                        k: r.get(k)
-                        for k in [
-                            "id",
-                            "created",
-                            "finished",
-                            "file",
-                            "status",
-                            "po",
-                            "reason",
-                            "source",
-                        ]
-                    },
-                    name=d.get("name"),
-                    number=d.get("number"),
-                    total=d.get("total"),
-                    currency=d.get("currency"),
-                    calls=e.get("calls", []),
-                    method=e.get("method"),
-                    cached=e.get("cached", False),
-                    priority=r.get("priority", 0),
-                    frequency=r.get("frequency"),
-                    **projected[r["id"]],
-                    fails=[a["label"] for a in r["checks"] if not a["ok"]],
-                )
-            )
-            if insights:
-                rows = r.get("validation") or []
-                route = e.get("routing") or {}
-                match = route.get("matching") or {}
-                policy_result = r.get("policy_evidence") or {}
-                citations = policy_result.get("citations", [])
-                items[-1]["insights"] = dict(
-                    policy_backend=policy_result.get("backend"),
-                    citations=len(citations),
-                    semantic_citations=sum(
-                        c.get("cosine") is not None for c in citations
-                    ),
-                    ocr=any(p.get("method") == "OCR" for p in e.get("pages", [])),
-                    reviewed=bool(r.get("reviews")),
-                    duplicate=any(
-                        x["rule"] in {"R07", "R08"} and x["outcome"] == "FAIL"
-                        for x in rows
-                    ),
-                    controls={x["rule"]: x["outcome"] for x in rows},
-                    match=match.get("outcome"),
-                    retrieval=match.get("backend"),
-                    route=route.get("outcome"),
-                    warnings=sum(
-                        len(p.get("warnings", [])) for p in e.get("pages", [])
-                    ),
-                    # Source word confidence is not model accuracy.
-                    confidence=[
-                        s["confidence"]
-                        for s in (e.get("sources") or {}).values()
-                        if isinstance(s.get("confidence"), (int, float))
-                    ],
-                    decision_ms=first_decision_ms(r["events"]),
-                )
+        items, summary = invoice_views.queue_view(
+            jobs(c), operations.now(), insights=insights
+        )
         return dict(
             **(
                 {"controls": {k: v._asdict() for k, v in CATALOG.items()}}
@@ -1258,16 +1114,7 @@ async def upload(
 def detail(i: str):
     with db.begin() as c:
         r = read(c, i)
-    fields = r.get("ex", {}).get("data") or {}
-    return dict(
-        {k: v for k, v in r.items() if k not in ("history", "snapshot", "terms")},
-        **operations.project(r, operations.now()),
-        review_revision=len(r["reviews"]),
-        within_limit=current.get().within_limit(
-            num(fields.get("total")), fields.get("currency")
-        ),
-        can_sign=current.get().can_sign(r),
-    )
+    return invoice_views.invoice_detail(r, current.get(), operations.now())
 
 
 @api.get("/invoices/{i}/document")
@@ -1300,40 +1147,7 @@ def diagnostic_trace(i: str):
 @api.get("/invoices/{i}/evidence")
 def decision_trace(i: str):
     """Only persisted decisions. Never replay against today's balances on a read."""
-    row = detail(i)
-    revisions = [
-        {
-            key: rev.get(key)
-            for key in (
-                "actor",
-                "role",
-                "limit_inr",
-                "action",
-                "version",
-                "time",
-                "checks",
-                "validation",
-                "prior_po",
-                "policy_evidence",
-                "tolerance",
-            )
-        }
-        for rev in row.get("reviews", [])
-    ]
-    return dict(
-        id=i,
-        status=row["status"],
-        version=row.get("version"),
-        events=row["events"],
-        checks=row["checks"],
-        validation=row.get("validation"),
-        prior_reviews=revisions,
-        policy_evidence=row.get("policy_evidence"),
-        alloc=row.get("alloc", []),
-        extraction={
-            k: row.get("ex", {}).get(k) for k in ("method", "cached", "routing")
-        },
-    )
+    return invoice_views.decision_evidence(i, detail(i))
 
 
 @api.post("/invoices/{i}/reprocess", status_code=202)
@@ -1556,31 +1370,18 @@ def append_sheet(file: UploadFile, x_manager_key: str = Header("")):
 
 def load_register(file, *, confirm, append=False):
     try:
-        data = file.file.read(3000001)
-        if len(data) > 3000000:
-            raise ValueError("Register too large")
-        records = (
-            list(
-                load_workbook(
-                    io.BytesIO(data), read_only=True, data_only=False
-                ).active.values
-            )
-            if file.filename.lower().endswith(".xlsx")
-            else list(csv.reader(io.StringIO(data.decode("utf-8-sig"))))
-        )
-        if not records:
-            raise ValueError("The purchase register is empty")
+        columns, records = read_register(file.file, file.filename)
         with db.begin() as c:
             lock(c)
             if append:
-                return append_register(c, records[1:], list(records[0]))
+                return append_register(c, records, columns)
             if confirm:
-                evidence = validated_register(records[1:], list(records[0]))
+                evidence = validated_register(records, columns)
                 return reconciliation.confirm(
                     c, org(), evidence, current.get().user, time.time()
                 )
-            register(c, records[1:], list(records[0]))
-        return len(records) - 1
+            register(c, records, columns)
+        return len(records)
     except ValueError as exc:
         detail = "Check procurement header, values and row consistency"
         if append and str(exc) in {
