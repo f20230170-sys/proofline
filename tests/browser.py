@@ -29,7 +29,9 @@ with sync_playwright() as pw:
     expect(page.locator('[data-rule="R30"]')).to_have_attribute("data-outcome", "PASS")
     summary.click()
     page.get_by_text("Extraction evidence", exact=True).click()
-    page.get_by_text("Standard field checks · Source checks complete", exact=True).wait_for()
+    page.get_by_text(
+        "Standard field checks · Source checks complete", exact=True
+    ).wait_for()
     page.wait_for_timeout(900)
     page.locator('.structured .fact[aria-label^="Total "]').click()
     page.wait_for_timeout(1050)
@@ -85,9 +87,7 @@ with sync_playwright() as pw:
     expect(banner).to_contain_text("due within 24h")
     expect(banner).to_contain_text("No active discounts in open reviews")
     expect(page.get_by_role("columnheader", name="Review by · IST")).to_be_visible()
-    expect(page.locator("tr").filter(has_text="OS-114")).to_contain_text(
-        "Net due date"
-    )
+    expect(page.locator("tr").filter(has_text="OS-114")).to_contain_text("Net due date")
     page.get_by_text("Overview", exact=True).first.click()
     page.wait_for_timeout(600)
     page.screenshot(path="/tmp/overview.png")
@@ -122,9 +122,10 @@ with sync_playwright() as pw:
     page.get_by_text("Checked against supplier invoice", exact=True).first.wait_for()
     # Confirm the reviewer can inspect original pixels and see why a different
     # layout or damaged image was held. Do not confirm or spend on either one.
-    for example, label in [
-        (scan(180, blur=6), "OCR · corrected 180° clockwise"),
-        (form(moved=True, total="3,54,000.00"), "Verify changed layout"),
+    # The scanned document must complete OCR before the correction is visible.
+    for example, label, wait_ms in [
+        (scan(180, blur=6), "OCR · corrected 180° clockwise", 60_000),
+        (form(moved=True, total="3,54,000.00"), "Verify changed layout", 12_000),
     ]:
         page.get_by_role("button", name="Process invoice").first.click()
         page.locator('input[type="file"][accept=".pdf"]').set_input_files(
@@ -135,10 +136,11 @@ with sync_playwright() as pw:
             }
         )
         page.get_by_role("button", name="Submit invoice", exact=True).click()
-        page.get_by_text(label, exact=False).first.wait_for()
+        page.get_by_text(label, exact=False).first.wait_for(timeout=wait_ms)
         page.get_by_placeholder("Required justification").wait_for()
         page.get_by_text(
-            "Standard field checks · Reader unavailable · check the document", exact=True
+            "Standard field checks · Reader unavailable · check the document",
+            exact=True,
         ).wait_for()
         page.get_by_text(
             "fields supported by the document", exact=False

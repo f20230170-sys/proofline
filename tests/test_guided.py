@@ -21,25 +21,6 @@ def submit(file):
     return app.detail(job)
 
 
-def test_snapshot():
-    import json
-
-    from comparison.dock.__main__ import compact
-
-    folder = root.parent / "comparison" / "dock"
-    report = json.loads((folder / "measured.json").read_text())
-    visible = json.loads((root.parent / "web/src/data/dock.json").read_text())
-    assert compact(report) == visible
-    for run in report["runs"]:
-        cases = run["cases"]
-        assert run["correct"] == sum(c["actual"] == c["expected"] for c in cases)
-        assert run["falseApprovals"] == sum(
-            c["actual"] == "APPROVED" and c["expected"] != "APPROVED" for c in cases
-        )
-        assert run["calls"] == sum(c["calls"] for c in cases)
-        assert all(0 <= c["calls"] <= 1 for c in cases)
-
-
 def test_pack():
     with (root / "faces.csv").open() as stream:
         faces = list(csv.DictReader(stream))

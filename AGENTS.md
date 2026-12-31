@@ -1,5 +1,9 @@
 # Proofline — Every decision backed by evidence
 
+## Phase 1 · regression scope
+
+Keep the offline reader and retrieval comparisons separate from pytest. Preserve the saved reports for replay, the model regression gate (T114), and the live invoice and ledger checks. Do not change business decisions to reproduce a recorded benchmark.
+
 ## Live metrics
 
 Keep synthetic evaluations off AI performance and Metrics. Time each invoice from its own worker start to the first decision, never from batch receipt or through a later review.

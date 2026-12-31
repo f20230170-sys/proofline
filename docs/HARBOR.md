@@ -50,15 +50,14 @@ the respective existing checkpoints. No hosted credentials are needed.
 
 ```sh
 python -m comparison.harbor > /tmp/harbor-replay.json
-python -m pytest -q tests/test_harbor.py
 python -m comparison.harbor --bundle
 ```
 
 The first command runs real inference and prints a fresh report, without replacing
 the recorded one. Neutral startup probes are unscored; only the initial GLiNER
 probe gets an extended cold-load wait. Normal deadlines apply on all measured
-documents. Hardware and weights may change ranks and timings. The other two
-commands require no model weights. The last validates web/src/data/harbor.json
+documents. Hardware and weights may change ranks and timings. The second
+command requires no model weights. It validates web/src/data/harbor.json
 and regenerates web/public/harbor-48.zip from that saved snapshot. Compare
 uncompressed entries across platforms; compression may vary. Use a new version
 for changed inputs. No scoring label or model changes a ledger decision.

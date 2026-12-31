@@ -50,9 +50,9 @@ with sync_playwright() as pw:
     login("maya")
     button("Process invoice").first.click()
     page.get_by_role("button", name="Order search", exact=True).click()
-    page.locator(".guideRows > .bar").filter(has_text="17-transposed-letters").get_by_role(
-        "button", name="Run", exact=True
-    ).click()
+    page.locator(".guideRows > .bar").filter(
+        has_text="17-transposed-letters"
+    ).get_by_role("button", name="Run", exact=True).click()
     page.get_by_placeholder("Required justification").fill(
         "Ask supplier to confirm the order"
     )

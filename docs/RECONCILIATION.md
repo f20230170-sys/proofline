@@ -280,9 +280,7 @@ test in `tests/test_order_lookup.py`.
 
 ### Writer cost rehearsal
 
-Run `python -m pytest -q -s tests/bench_order_lookup.py` on a disposable SQLite
-ledger, then repeat with `TEST_DATABASE_URL` pointing at a **private, empty**
-PostgreSQL database ending in `_test`. **The fixture clears its tables.**
+Historical measurements from the retired writer timing script using disposable ledgers.
 One synthetic explicit invoice, one matching row, distinct POs, no prior
 decisions. Two warmups then 15 samples; independent column medians in ms.
 These are local measurements, not performance requirements.
@@ -346,8 +344,7 @@ replay or authorise new work on that version.
 
 ### Two checks and total time under lock
 
-Run `python -m pytest -q -s tests/bench_posting.py` with a disposable test ledger.
-Compare with the same script copied to parent `d07424581f`.
+Historical measurements from the same posting script on v3 and its parent.
 Local synthetic medians in milliseconds, **parent → v3**, two warm-ups then
 nine timed attempts for each case, one writer. Each attempt posts sample 01
 then rolls back to the same register. The history cases seed earlier approved
