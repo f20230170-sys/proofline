@@ -6,7 +6,9 @@ Before retiring the offline comparison tests, we reproduced both CI failures on 
 
 The offline comparisons, stored chart checks and opt-in SQL timing scripts are no longer part of the test suite. Comparison commands and past results remain available. Pytest still covers all 60 Dock invoice workflows, appending Harbor orders without resetting the ledger, and blocking reader regressions (T114). The intake smoke test waits up to 60 seconds for OCR on the rotated scan and 12 seconds on the text PDF. Both require their original labels.
 
-Linux: 496 SQLite tests passed and all 116 evidence rows matched the JUnit report. Web build, Ruff, Chromium intake/review, roles and responsive checks passed (1440, 1280, 1024 and 390 px). See GitHub Actions for the PostgreSQL and deployment checks on this revision.
+The first Linux run passed 496 SQLite tests and 495 PostgreSQL tests with one skip (the native SQLite login). The strict two-report checker rejects any skip. The deployment test now verifies both sides: SQLite checks the full local sign-in flow; PostgreSQL must reject the walkthrough even when the demo directory and local profile are present. Both targeted cases passed. The plan checker still rejects skips, missing tests and failures.
+
+All 116 evidence rows matched the SQLite JUnit report. Web build, Ruff, Chromium intake/review, roles and responsive checks passed (1440, 1280, 1024 and 390 px). The development branch workflow runs both databases and the lightweight Compose smoke test.
 
 ## Live dashboards and per-invoice timing
 

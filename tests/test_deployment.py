@@ -123,13 +123,17 @@ def test_credential_alone_cannot_enable_remote_matching(store, monkeypatch):
 
 
 def test_one_click_only_for_native_lightweight(store, tmp_path, monkeypatch):
-    if store.dialect.name != "sqlite":
-        pytest.skip("Native lightweight uses SQLite")
     path = tmp_path / "people.json"
     demo_access.generate(path)
     monkeypatch.setenv("PROOFLINE_ACCESS_FILE", str(path))
     monkeypatch.setenv("PROOFLINE_DEPLOYMENT", "lightweight")
     monkeypatch.setenv("EXTERNAL_WORKER", "0")
+    if store.dialect.name == "postgresql":
+        # Even with the local profile and directory, a shared ledger must
+        # never expose the one-click login wrapper.
+        with pytest.raises(RuntimeError, match="disposable lightweight ledger"):
+            demo_access.walkthrough()
+        return
     origin = "http://127.0.0.1:8000"
     opts = dict(base_url=origin, client=("127.0.0.1", 51001))
     login = "/api/demo/login"
