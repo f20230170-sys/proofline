@@ -116,6 +116,32 @@ export function useIntake({
     const group = crypto.getRandomValues(new Uint32Array(4)).join("-");
     void sendBatch(files, group);
   }
+  const resetDemo = (workspace: string) =>
+    confirm({
+      title: "Reset demo runs?",
+      body: (
+        <p>
+          Start a fresh demo for everyone using this workspace. The queue and
+          metrics will start empty, with the original purchase orders and rules.
+          Previous records stay in the database but leave this view. No invoices
+          will run automatically.
+        </p>
+      ),
+      label: "Reset demo runs",
+      apply: async () => {
+        submitting(true);
+        try {
+          await run(async () => {
+            await api("/demo/reset", { workspace });
+            setDelivery(null);
+            open(1);
+            setToast("Demo reset. All samples are ready to queue again.");
+          });
+        } finally {
+          submitting(false);
+        }
+      },
+    });
   const queueSet = (names: string[]) =>
     confirm({
       title: "Queue " + names.length + " synthetic invoices?",
@@ -147,6 +173,7 @@ export function useIntake({
     upload,
     invoices,
     queueSet,
+    resetDemo,
     sendBatch,
   };
 }

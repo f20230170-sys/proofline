@@ -56,6 +56,7 @@ function App() {
     upload,
     invoices,
     queueSet,
+    resetDemo,
     sendBatch,
   } = useIntake(workspace);
   if (e instanceof SignInRequired) return <SignIn demo={e.demo} />;
@@ -121,6 +122,7 @@ function App() {
             invoices,
             delivery,
             queueSet,
+            resetDemo,
             sendBatch,
             setDelivery,
           }}

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import {
+  RotateCcw,
   UploadCloud,
   FileText,
   Play,
@@ -57,6 +58,7 @@ export function Intake({
   setDelivery,
   sendBatch,
   queueSet,
+  resetDemo,
   staff,
   sample,
   jobs,
@@ -110,6 +112,10 @@ export function Intake({
   const batchNames = remaining;
   const allFiles = [...more, ...d.guides].map((x) => x.file as string).sort();
   const disabled = delivery?.busy || busy;
+  const processing = jobs.some((j: any) =>
+    ["QUEUED", "RUNNING"].includes(j.status),
+  );
+  const samplesOnly = jobs.every((j: any) => j.source === "Sample");
   function select(files: FileList | null) {
     const list = Array.from(files || []);
     const issue = list.some((f) => !f.name.toLowerCase().endsWith(".pdf"))
@@ -336,7 +342,25 @@ export function Intake({
               Queue remaining ({batchNames.length})
             </button>
           )}
+          {!staff && jobs.length > 0 && (
+            <button
+              type="button"
+              className="outline"
+              disabled={disabled || processing || !samplesOnly}
+              onClick={() => resetDemo(d.access.org)}
+            >
+              <RotateCcw size={16} aria-hidden="true" />
+              Reset demo runs
+            </button>
+          )}
         </div>
+        {!staff && jobs.length > 0 && (!samplesOnly || processing) && (
+          <small role="status">
+            {!samplesOnly
+              ? "Reset is unavailable because this workspace includes uploaded invoices."
+              : "Reset will be available when invoice processing finishes."}
+          </small>
+        )}
 
         <div className="guideRows">
           {guides.map((x) => {

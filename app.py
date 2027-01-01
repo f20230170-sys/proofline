@@ -12,7 +12,7 @@ from pathlib import Path
 
 import httpx
 import pymupdf as fitz
-from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, UploadFile
+from fastapi import APIRouter, Body, Depends, FastAPI, Header, HTTPException, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -46,7 +46,7 @@ from invoice_views import first_decision_ms as first_decision_ms
 from register_input import read_register, validated_register
 from rules import decide, matching_evidence, num
 from rules import suggest as suggest
-from storage import migrate, provision
+from storage import active_demo, create_demo, migrate, provision
 
 base = Path(__file__).parent
 
@@ -103,11 +103,14 @@ def allrows(c, q, **p):
     return [dict(i) for i in sql(c, q, **p).mappings()]
 
 
-def lock(c):
+def lock(c, *, system=False):
     if pg:
         sql(c, "SELECT pg_advisory_xact_lock(60512)")
     else:
         sql(c, "BEGIN IMMEDIATE")
+    # A request that waited behind a reset must not write to the archived run.
+    if not system and current.get().role == "demo" and org() != active_demo(c):
+        raise HTTPException(409, "The demo changed. Refresh and try again.")
 
 
 def read(c, i):
@@ -241,26 +244,30 @@ def init():
     if records and os.getenv("NOTIFY_URL"):
         raise RuntimeError("Shared notification URL disabled in named workspaces")
     with db.begin() as c:
-        lock(c)
+        lock(c, system=True)
         migrate(c)
         provision(c, records)
-        for company in sorted({user.org for user in records} or {LOCAL.org}):
+        for company in sorted({user.org for user in records} or {active_demo(c)}):
             with acting_as(LOCAL.model_copy(update={"org": company})):
-                policy.seed(c, org())
-                if sql(c, "select count(*) from settings where org=:org").scalar():
-                    continue
-                sql(
-                    c,
-                    "insert into settings(id,body,org) values(1,:b,:org)",
-                    b=json.dumps({"tolerance": "2", "version": 1, "changes": []}),
-                )
-                register(
-                    c,
-                    list(
-                        csv.reader((root / "procurement.csv").read_text().splitlines())
-                    )[1:],
-                )
+                seed_workspace(c)
     directory = records
+
+
+def seed_workspace(c):
+    policy.seed(c, org())
+    if sql(c, "select count(*) from settings where org=:org").scalar():
+        return
+    sql(
+        c,
+        "insert into settings(id,body,org) values(1,:b,:org)",
+        b=json.dumps({"tolerance": "2", "version": 1, "changes": []}),
+    )
+    register(
+        c,
+        list(
+            csv.reader((root / "procurement.csv").read_text().splitlines())
+        )[1:],
+    )
 
 
 def submit(raw, name, key=None, source="Upload"):
@@ -320,11 +327,15 @@ def enqueue(raw, name, key, source, *, intake_ref=None):
     return i, False
 
 
+def active_companies(c):
+    return {member.org for member in directory} or {active_demo(c)}
+
+
 def claim():
     with db.begin() as c:
-        lock(c)
+        lock(c, system=True)
         # A worker may serve the configured companies, never a dormant ledger.
-        allowed = sorted({member.org for member in directory} or {LOCAL.org})
+        allowed = sorted(active_companies(c))
         job = c.execute(
             text("""select id,org from jobs where org in :allowed and
             (status='QUEUED' or (status='RUNNING' and modified<:cut))
@@ -433,6 +444,11 @@ def dispatch(url):
     """Deliver pending outcomes at least once; receivers deduplicate the stable ID."""
     if directory:
         raise RuntimeError("No shared notification sink in company mode")
+    with acting_as(demo_actor()):
+        deliver_events(url)
+
+
+def deliver_events(url):
     with db.begin() as c:
         events = allrows(
             c,
@@ -487,8 +503,8 @@ def dispatch(url):
 
 def pulse():
     with db.begin() as c:
-        lock(c)
-        for company in sorted({member.org for member in directory} or {LOCAL.org}):
+        lock(c, system=True)
+        for company in sorted(active_companies(c)):
             automation_local.heartbeat(c, company, time.time())
 
 
@@ -556,9 +572,16 @@ async def protect_response(request, call_next):
     return response
 
 
+def demo_actor():
+    with db.connect() as c:
+        return LOCAL.model_copy(update={"org": active_demo(c)})
+
+
 async def auth(x_workspace_key: str = Header("")):
     # The async dependency binds context before FastAPI dispatches sync handlers.
     user = authenticate(x_workspace_key, directory)
+    if not directory:
+        user = await asyncio.to_thread(demo_actor)
     with acting_as(user):
         yield user
 
@@ -576,10 +599,9 @@ def health():
 @app.get("/ready")
 def ready():
     # Deliberately disclose no queue, workspace, host or provider information.
-    companies = {member.org for member in directory} or {LOCAL.org}
     try:
         with db.begin() as c:
-            available = automation_local.workers_ready(c, companies, time.time())
+            available = automation_local.workers_ready(c, active_companies(c), time.time())
     except SQLAlchemyError:
         available = False
     return JSONResponse(
@@ -666,6 +688,27 @@ def guided_document(name: str):
     if name not in guided.CASES:
         raise HTTPException(404)
     return Response(guided.render(name), media_type="application/pdf")
+
+
+@api.post("/demo/reset")
+def reset_demo(workspace: str = Body(embed=True), x_manager_key: str = Header("")):
+    actor = current.get()
+    if directory or actor.role != "demo":
+        raise HTTPException(403, "Reset is only available in the local demo.")
+    actor.require_manager(x_manager_key)
+    with db.begin() as c:
+        lock(c)
+        if workspace != org():
+            raise HTTPException(409, "This demo has already been reset. Refresh the page.")
+        rows = jobs(c)
+        if not rows or any(row.get("source") != "Sample" for row in rows):
+            raise HTTPException(409, "Only a sample-only demo can be reset.")
+        if any(row["status"] in ("QUEUED", "RUNNING") for row in rows):
+            raise HTTPException(409, "Wait for processing to finish before resetting.")
+        # Receipts and approvals are immutable. Open a new ledger, never truncate.
+        with acting_as(LOCAL.model_copy(update={"org": create_demo(c)})):
+            seed_workspace(c)
+    return {"reset": True}
 
 
 @api.post("/samples/{name}", status_code=202)
