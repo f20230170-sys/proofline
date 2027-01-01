@@ -1,0 +1,107 @@
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@keyframes blink {
+  50% {
+    opacity: 0.54;
+  }
+}
+@keyframes scan {
+  from {
+    top: 0;
+  }
+  to {
+    top: 100%;
+  }
+}
+@keyframes flow {
+  to {
+    background-position: 12px 0;
+  }
+}
+@keyframes field {
+  from {
+    background: #377bf266;
+  }
+}
+button,
+input,
+select,
+textarea,
+summary,
+.btn {
+  transition:
+    background 0.15s,
+    border-color 0.16s,
+    color 0.15s,
+    transform 0.15s;
+}
+aside {
+  transition: transform 0.22s var(--ease);
+}
+article,
+.popover,
+dialog,
+.toast,
+details[open] > :not(summary),
+.node-detail,
+.decision,
+.verdict,
+.viewer img,
+.metric strong {
+  animation: enter 0.21s var(--ease);
+}
+.metric {
+  animation: enter 0.22s var(--ease) backwards;
+}
+.metric:nth-child(n + 3) {
+  animation-delay: 35ms;
+}
+.metric:nth-child(n + 5) {
+  animation-delay: 70ms;
+}
+.scanline {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 1px;
+  background: var(--blue);
+  box-shadow: 0 0 10px #80aaff;
+  animation: scan 2.5s ease-in-out infinite;
+}
+.orbit circle,
+.shafts span {
+  transition:
+    stroke-dasharray 0.32s,
+    height 0.3s,
+    stroke-dashoffset 0.32s;
+}
+.loading i,
+.running span {
+  animation: blink 1.25s ease-in-out infinite;
+}
+.running span {
+  background: var(--blue);
+}
+.node[aria-pressed="true"]:before {
+  animation: flow 0.85s linear 2;
+}
+.readout b,
+.fact[aria-pressed="true"] {
+  animation: field 0.45s;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *:before,
+  *:after {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+  .scanline {
+    display: none;
+  }
+}

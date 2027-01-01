@@ -20,11 +20,22 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr
       - run: pip install -r requirements-dev.txt
       - run: python -m pytest -q
+      - run: psql "postgresql://postgres:local@localhost:5432/proof_test" -v ON_ERROR_STOP=1 -c "CREATE EXTENSION IF NOT EXISTS vector"
       - run: TEST_DATABASE_URL=postgresql+psycopg://postgres:local@localhost:5432/proof_test python -m pytest -q
       - run: cd web && npm ci && npm run build
       - run: python -m playwright install --with-deps chromium
       - run: |
+          psql "postgresql://postgres:local@localhost:5432/postgres" -v ON_ERROR_STOP=1 -c "CREATE DATABASE proof_browser"
+          export DATABASE_URL=postgresql+psycopg://postgres:local@localhost:5432/proof_browser
           python -m uvicorn app:app --port 8301 &
           curl --retry 15 --retry-connrefused --retry-delay 1 -fsS http://localhost:8301/health
           python tests/browser.py
-      - run: docker compose build
+      - name: Validate all local stacks and exercise the lightweight ledger
+        run: |
+          export PROOFLINE_DB_PASSWORD=ci_disposable
+          export PROOFLINE_ADMIN_PASSWORD=ci_bootstrap
+          docker compose config --quiet
+          docker compose -f compose.yaml -f compose.evaluation.yaml config --quiet
+          bash deploy.sh lightweight up
+          bash deploy.sh lightweight smoke
+          bash deploy.sh lightweight down

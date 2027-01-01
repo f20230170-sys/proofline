@@ -1,11 +1,75 @@
 vendor_id,vendor,status,po,po_status,currency,sku,description,quantity,price,prior_qty,prior_net
-V001,Dell Technologies,Approved,PO-101,Open,INR,LAT5440,Latitude 5440 Notebook,10,50000,4,200000
-V001,Dell Technologies,Approved,PO-102,Open,INR,LAT5430,Latitude 5430 Notebook,10,50000,0,0
-V002,Atlas Office,Approved,PO-202,Open,INR,DESK,Standing desk,10,10000,0,0
-V003,Northstar Systems,Approved,PO-303,Open,INR,LAP,Business laptop,1,50000,0,0
-V003,Northstar Systems,Approved,PO-303,Open,INR,MON,Monitor,1,10000,0,0
-V003,Northstar Systems,Approved,PO-303,Open,INR,KEY,Keyboard,1,2000,0,0
-V004,Juniper Print,Approved,PO-404,Open,INR,INK,Print cartridge,20,2500,0,0
-V005,Paper Kite,Suspended,PO-505,Open,INR,PEN,Ink pen,10,100,0,0
-V006,Horizon Supply,Approved,PO-606,Open,INR,BOX,Shipping box,100,100,0,0
-V007,Olive Works,Approved,PO-707,Open,INR,LAMP,Task lamp,10,1000,0,0
+V021,Kaveri Fibre,Approved,PO-8101,Open,INR,C6,Cat6 cable drum,10,4600,4,18400
+V022,Oriel Safety,Approved,PO-8201,Open,INR,G40,Nitrile gloves,50,320,0,0
+V022,Oriel Safety,Approved,PO-8202,Open,INR,G41,Nitrile gloves,30,320,0,0
+V022,Oriel Safety,Approved,PO-8203,Open,INR,VIS,Clear face shield,40,525,0,0
+V022,Oriel Safety,Approved,PO-8204,Open,INR,EAR,Disposable ear plugs,40,550,0,0
+V022,Oriel Safety,Approved,PO-8205,Open,INR,BOT,Rain boots,40,550,0,0
+V022,Oriel Safety,Approved,PO-8206,Open,INR,MSK,Respirator mask,40,550,0,0
+V022,Oriel Safety,Approved,PO-8207,Open,INR,HAT,Yellow hard hat,40,550,0,0
+V022,Oriel Safety,Approved,PO-8208,Open,INR,KIT,Site safety kit,40,550,0,0
+V029,Frostline Labs,Approved,PO-8901,Open,INR,D1,Portable SSD drive,60,5800,0,0
+V029,Frostline Labs,Approved,PO-8902,Open,INR,D2,Optical scanner,12,5800,0,0
+V029,Frostline Labs,Approved,PO-8903,Open,INR,D3,Desktop data hub,16,5800,0,0
+V029,Frostline Labs,Approved,PO-8904,Open,INR,D4,Bluetooth speaker,12,5800,0,0
+V029,Frostline Labs,Approved,PO-8905,Open,INR,D5,Pocket barcode scanner,18,5800,0,0
+V029,Frostline Labs,Approved,PO-8906,Open,INR,D6,Display cable reel,16,5800,0,0
+V029,Frostline Labs,Approved,PO-8907,Open,INR,D7,Acoustic foam panel,40,5800,0,0
+V029,Frostline Labs,Approved,PO-8908,Open,INR,D8,Table microphone,22,5800,0,0
+V029,Frostline Labs,Approved,PO-8909,Open,INR,D9,Wireless headset,25,5800,0,0
+V029,Frostline Labs,Approved,PO-6101,Open,INR,ARR,Solar panel array,4,285000,0,0
+V029,Frostline Labs,Approved,PO-7501,Open,INR,FAN,Ceiling fan,6,3700,0,0
+V029,Frostline Labs,Approved,PO-9301,Open,INR,FRM,Aluminium frame,35,1460,0,0
+V029,Frostline Labs,Approved,PO-9701,Open,INR,CAP,Capacitor,100,110,0,0
+V029,Frostline Labs,Approved,PO-9801,Open,INR,LED,Track spotlight,8,2450,0,0
+V029,Frostline Labs,Approved,PO-9901,Open,INR,SUB,Team licence,50,1000,0,0
+V029,Frostline Labs,Approved,PO-6907,Open,INR,PSU,Power unit,9,500,0,0
+V030,Myna Services,Approved,PO-9001,Open,INR,JB,Office cleaning service,20,2900,0,0
+V030,Myna Services,Approved,PO-9002,Open,INR,GS,Office security patrol,20,2900,0,0
+V030,Myna Services,Approved,PO-9003,Open,INR,AS,Electrical safety checks,20,2900,0,0
+V030,Myna Services,Approved,PO-9004,Open,INR,GD,Garden maintenance,20,2900,0,0
+V030,Myna Services,Approved,PO-9005,Open,INR,PC,Paper stationery delivery,20,2900,0,0
+V030,Myna Services,Approved,PO-9006,Open,INR,VN,Vehicle rental,20,2900,0,0
+V030,Myna Services,Approved,PO-9007,Open,INR,TR,Document shredding,20,2900,0,0
+V030,Myna Services,Approved,PO-9008,Open,INR,CR,Meeting room rental,20,2900,0,0
+V023,Delta Studios,Approved,PO-8301,Open,INR,ARM,Monitor arm,15,1900,0,0
+V023,Delta Studios,Approved,PO-8301,Open,INR,MAT,Desk mat,15,1100,0,0
+V024,Kite Foundry,Approved,PO-8401,Open,INR,BOLT,Steel anchor bolt,200,125,0,0
+V025,Harbour Press,Approved,PO-8501,Open,INR,PAD,Grid notepad,80,65,0,0
+V026,Sora Ceramics,Approved,PO-8601,Open,INR,MUG,Stoneware mug,45,360,0,0
+V027,Vela Textiles,Approved,PO-8701,Open,INR,LIN,Cotton table linen,18,1200,0,0
+V028,Cedar Audio,Approved,PO-8801,Open,INR,MIC,Studio microphone,4,2850,0,0
+V031,Coral Books,Approved,PO-9101,Open,INR,MAP,Road atlas,27,230,0,0
+V031,Coral Books,Approved,PO-9101,Open,INR,PEN,Graphite pencil,70,15,0,0
+V032,Mango Kiln,Suspended,PO-9201,Open,INR,POT,Garden planter,18,370,0,0
+V033,Silver Arc,Approved,PO-9401,Closed,INR,SLV,Insulated sleeve,90,440,0,0
+V034,Reef Imports,Approved,PO-9501,Open,INR,WAX,Wax seal,38,250,0,0
+V035,Opal Glass,Approved,PO-9601,Open,INR,JAR,Glass jar,10,110,0,0
+V040,Pine Paper,Approved,PO-7101,Open,INR,RIM,A4 paper ream,45,280,0,0
+V041,River Stone,Approved,PO-7201,Open,INR,TIL,Floor tile,51,350,0,0
+V042,Civic Signs,Approved,PO-7301,Open,INR,SIG,Exit sign,15,425,0,0
+V043,Prism Works,Approved,PO-7401,Open,INR,INK,UV pigment,40,500,0,0
+V045,Banyan Tools,Approved,PO-7601,Open,INR,KIT2,Socket set,12,1600,5,10800
+V046,Saltbox Craft,Approved,PO-7701,Open,INR,LID,Spare lid,60,80,0,0
+V046,Saltbox Craft,Approved,PO-7701,Open,INR,TIN,Tea caddy,100,215,0,0
+V047,Wren Freight,Approved,PO-7801,Open,INR,PAL,Wood pallet,30,1400,0,0
+V048,Clearwave IT,Approved,PO-7901,Open,INR,RTR,Edge router,5,8200,0,0
+V048,Clearwave IT,Approved,PO-7902,Open,INR,SWT,Network switch,8,4200,0,0
+V050,Willow Forms,Approved,PO-6201,Open,INR,ENV,Window envelope,950,40,0,0
+V051,Flint Equip,Approved,PO-6301,Open,INR,VAC,Industrial vacuum,8,19000,0,0
+V052,Summit Boot Co,Approved,PO-6401,Open,INR,BOOT,Waterproof boots,52,1700,0,0
+V053,East Bay Labels,Approved,PO-6501,Open,INR,TAG,Barcode roll,73,310,0,0
+V054,Amber Forge,Approved,PO-6601,Open,INR,KEY,Brass key,100,75,0,0
+V055,Coda Telecom,Approved,PO-6701,Open,INR,SIM,Data plan,40,615,0,0
+V056,Anchor Supply,Approved,PO-6801,Open,INR,CUP,Steel cup,100,185,0,0
+V057,Dawn Light,Approved,PO-6901,Open,INR,SUN,Solar lantern,45,1630,0,0
+V058,Azure Plumbing,Approved,PO-5101,Open,INR,PIP,Drain pipe,120,220,0,0
+V059,Rail Yard,Approved,PO-5201,Open,INR,TRK,Track pad,65,650,0,0
+V060,Ember Kitchens,Approved,PO-5301,Open,INR,WOK,Iron wok,34,950,0,0
+V061,Wave Studio,Approved,PO-5401,Open,INR,POD,Podcast editing,50,1300,0,0
+V062,Fern Garden,Approved,PO-5501,Open,INR,SOIL,Potting mix,20,280,0,0
+V063,Mosaic Arts,Approved,PO-5601,Open,INR,EAS,Wooden easel,9,1680,0,0
+V064,Rook Care,Approved,PO-5701,Open,INR,GEL,Hand cleanser,30,310,0,0
+V065,Hearth Craft,Approved,PO-5801,Open,INR,CLY,Pottery clay,48,150,0,0
+V066,Vale Transit,Approved,PO-5901,Open,INR,BUS,Shuttle trip,100,2500,0,0
+V067,Terra Mills,Approved,PO-6001,Open,INR,OAT,Oat flour,55,90,0,0

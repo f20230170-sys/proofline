@@ -1,5 +1,7 @@
 .venv/
 .env
+.env.*
+!.env.example
 web/node_modules/
 web/dist/
 __pycache__/
@@ -9,3 +11,6 @@ __pycache__/
 .ruff_cache/
 *.log
 .DS_Store
+.demo/
+
+.venv-ocr/

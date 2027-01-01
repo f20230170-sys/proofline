@@ -1,0 +1,209 @@
+{
+  "date": "2026-12-27",
+  "code": "f2eb66544aab177291b8219716831a7f5f38f312",
+  "environment": "Linux; Python 3.12.16; one worker; fresh temporary SQLite per arm; synthetic text PDFs only",
+  "measurements": [
+    {
+      "suite": "quay-v1",
+      "manifest": "d5ec97a34540a2619abb004db85c828aa78eedb910866a119d5d962a5ed7dbed",
+      "candidate": "local",
+      "scope": "offline-local-only",
+      "promotable": true,
+      "runs": {
+        "cold": {
+          "metrics": {
+            "decisions": {
+              "hits": 14,
+              "total": 14
+            },
+            "approved_recall": {
+              "hits": 6,
+              "total": 6
+            },
+            "false_approvals": {
+              "hits": 0,
+              "total": 8
+            },
+            "fields": {
+              "hits": 131,
+              "total": 132
+            },
+            "orders": {
+              "hits": 14,
+              "total": 14
+            },
+            "review": {
+              "hits": 7,
+              "total": 14
+            },
+            "cache_hits": {
+              "hits": 0,
+              "total": 14
+            },
+            "failed_jobs": {
+              "hits": 0,
+              "total": 14
+            }
+          },
+          "blocks": [],
+          "provider_calls": 0,
+          "calls_avoided_vs_live": null,
+          "provider_usd_per_invoice": 0,
+          "latency_ms": {
+            "median": 14.24,
+            "p95": 25.63
+          }
+        },
+        "warm": {
+          "metrics": {
+            "decisions": {
+              "hits": 14,
+              "total": 14
+            },
+            "approved_recall": {
+              "hits": 6,
+              "total": 6
+            },
+            "false_approvals": {
+              "hits": 0,
+              "total": 8
+            },
+            "fields": {
+              "hits": 131,
+              "total": 132
+            },
+            "orders": {
+              "hits": 14,
+              "total": 14
+            },
+            "review": {
+              "hits": 7,
+              "total": 14
+            },
+            "cache_hits": {
+              "hits": 12,
+              "total": 14
+            },
+            "failed_jobs": {
+              "hits": 0,
+              "total": 14
+            }
+          },
+          "blocks": [],
+          "provider_calls": 0,
+          "calls_avoided_vs_live": null,
+          "provider_usd_per_invoice": 0,
+          "latency_ms": {
+            "median": 9.35,
+            "p95": 14.63
+          }
+        }
+      }
+    },
+    {
+      "suite": "quay-v1",
+      "manifest": "d5ec97a34540a2619abb004db85c828aa78eedb910866a119d5d962a5ed7dbed",
+      "candidate": "drop-total",
+      "scope": "offline-local-only",
+      "promotable": false,
+      "runs": {
+        "cold": {
+          "metrics": {
+            "decisions": {
+              "hits": 7,
+              "total": 14
+            },
+            "approved_recall": {
+              "hits": 0,
+              "total": 6
+            },
+            "false_approvals": {
+              "hits": 0,
+              "total": 8
+            },
+            "fields": {
+              "hits": 117,
+              "total": 132
+            },
+            "orders": {
+              "hits": 14,
+              "total": 14
+            },
+            "review": {
+              "hits": 14,
+              "total": 14
+            },
+            "cache_hits": {
+              "hits": 0,
+              "total": 14
+            },
+            "failed_jobs": {
+              "hits": 0,
+              "total": 14
+            }
+          },
+          "blocks": [
+            "approved_recall",
+            "decisions",
+            "fields"
+          ],
+          "provider_calls": 0,
+          "calls_avoided_vs_live": null,
+          "provider_usd_per_invoice": 0,
+          "latency_ms": {
+            "median": 18.3,
+            "p95": 39.58
+          }
+        },
+        "warm": {
+          "metrics": {
+            "decisions": {
+              "hits": 7,
+              "total": 14
+            },
+            "approved_recall": {
+              "hits": 0,
+              "total": 6
+            },
+            "false_approvals": {
+              "hits": 0,
+              "total": 8
+            },
+            "fields": {
+              "hits": 117,
+              "total": 132
+            },
+            "orders": {
+              "hits": 14,
+              "total": 14
+            },
+            "review": {
+              "hits": 14,
+              "total": 14
+            },
+            "cache_hits": {
+              "hits": 12,
+              "total": 14
+            },
+            "failed_jobs": {
+              "hits": 0,
+              "total": 14
+            }
+          },
+          "blocks": [
+            "approved_recall",
+            "decisions",
+            "fields"
+          ],
+          "provider_calls": 0,
+          "calls_avoided_vs_live": null,
+          "provider_usd_per_invoice": 0,
+          "latency_ms": {
+            "median": 10.97,
+            "p95": 69.79
+          }
+        }
+      }
+    }
+  ]
+}

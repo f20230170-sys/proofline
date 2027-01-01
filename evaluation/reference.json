@@ -1,0 +1,182 @@
+{
+  "manifest": "d061ac030915d913be43807ec010770b8e7faacb5eb659e578320ffd0ab7dc4b",
+  "candidate": "local",
+  "runs": {
+    "cold": [
+      {
+        "case": "H01",
+        "decision": "APPROVED",
+        "missed": [],
+        "po_correct": true
+      },
+      {
+        "case": "H02",
+        "decision": "APPROVED",
+        "missed": [],
+        "po_correct": true
+      },
+      {
+        "case": "H03",
+        "decision": "REVIEW",
+        "missed": [],
+        "po_correct": true
+      },
+      {
+        "case": "H04",
+        "decision": "REJECTED",
+        "missed": [],
+        "po_correct": true
+      },
+      {
+        "case": "H05",
+        "decision": "APPROVED",
+        "missed": [],
+        "po_correct": true
+      },
+      {
+        "case": "H06",
+        "decision": "REVIEW",
+        "missed": [],
+        "po_correct": true
+      },
+      {
+        "case": "H07",
+        "decision": "REVIEW",
+        "missed": [],
+        "po_correct": true
+      },
+      {
+        "case": "H08",
+        "decision": "REVIEW",
+        "missed": [],
+        "po_correct": true
+      },
+      {
+        "case": "H09",
+        "decision": "APPROVED",
+        "missed": [],
+        "po_correct": true
+      },
+      {
+        "case": "H10",
+        "decision": "REVIEW",
+        "missed": [
+          "date"
+        ],
+        "po_correct": true
+      },
+      {
+        "case": "H11",
+        "decision": "REVIEW",
+        "missed": [],
+        "po_correct": true
+      },
+      {
+        "case": "H12",
+        "decision": "APPROVED",
+        "missed": [],
+        "po_correct": true
+      },
+      {
+        "case": "H13",
+        "decision": "REVIEW",
+        "missed": [],
+        "po_correct": true
+      },
+      {
+        "case": "H14",
+        "decision": "APPROVED",
+        "missed": [],
+        "po_correct": true
+      }
+    ],
+    "warm": [
+      {
+        "case": "H01",
+        "decision": "APPROVED",
+        "missed": [],
+        "po_correct": true
+      },
+      {
+        "case": "H02",
+        "decision": "APPROVED",
+        "missed": [],
+        "po_correct": true
+      },
+      {
+        "case": "H03",
+        "decision": "REVIEW",
+        "missed": [],
+        "po_correct": true
+      },
+      {
+        "case": "H04",
+        "decision": "REJECTED",
+        "missed": [],
+        "po_correct": true
+      },
+      {
+        "case": "H05",
+        "decision": "APPROVED",
+        "missed": [],
+        "po_correct": true
+      },
+      {
+        "case": "H06",
+        "decision": "REVIEW",
+        "missed": [],
+        "po_correct": true
+      },
+      {
+        "case": "H07",
+        "decision": "REVIEW",
+        "missed": [],
+        "po_correct": true
+      },
+      {
+        "case": "H08",
+        "decision": "REVIEW",
+        "missed": [],
+        "po_correct": true
+      },
+      {
+        "case": "H09",
+        "decision": "APPROVED",
+        "missed": [],
+        "po_correct": true
+      },
+      {
+        "case": "H10",
+        "decision": "REVIEW",
+        "missed": [
+          "date"
+        ],
+        "po_correct": true
+      },
+      {
+        "case": "H11",
+        "decision": "REVIEW",
+        "missed": [],
+        "po_correct": true
+      },
+      {
+        "case": "H12",
+        "decision": "APPROVED",
+        "missed": [],
+        "po_correct": true
+      },
+      {
+        "case": "H13",
+        "decision": "REVIEW",
+        "missed": [],
+        "po_correct": true
+      },
+      {
+        "case": "H14",
+        "decision": "APPROVED",
+        "missed": [],
+        "po_correct": true
+      }
+    ]
+  }
+}

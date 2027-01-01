@@ -1,0 +1,45 @@
+file,group,title,hint
+17-transposed-letters.pdf,Order search,Transposed letters,Compare RapidFuzz suggestions for the misspelling.
+18-headset-dispatch.pdf,Order search,Headset dispatch,An implied match among competing orders.
+19-service-paraphrase.pdf,Order search,Service paraphrase,Locate the office cleaning service without a printed PO.
+20-portable-storage.pdf,Order search,Portable storage,Find a travel SSD by description.
+21-records-destruction.pdf,Order search,Records destruction,Find the service for destroying confidential paper.
+22-head-protection.pdf,Order search,Head protection,Compare safety helmets with the other open orders.
+23-meeting-facilities.pdf,Order search,Meeting facilities,Several services have equal rates.
+24-no-related-order.pdf,Order search,No related order,A closest result is not proof of a sale.
+25-two-lines.pdf,Order search,Two lines,Check both the stationery and reference book.
+26-recurring-service.pdf,Order search,Recurring service,Look for a unique service without a PO.
+27-suspended-vendor.pdf,Supplier checks,Suspended vendor,An open order cannot override supplier suspension.
+28-closed-order.pdf,Supplier checks,Closed order,Vendor is approved but order is closed.
+29-inclusive-tax.pdf,Supplier checks,Inclusive tax,Reconstruct the net from the tax-inclusive amount.
+30-currency-mismatch.pdf,Supplier checks,Currency mismatch,Confirm invoice currency and page labels.
+31-component-supply.pdf,Supplier checks,Component supply,Check the item against the correct contract.
+32-fixture-installation.pdf,Supplier checks,Fixture installation,"Verify price, net and invoice tax."
+33-metal-goods.pdf,Supplier checks,Metal goods,Check the matching order and units.
+34-software-seats.pdf,Amounts and terms,Software seats,This is the fifth bill from the same supplier.
+35-wrong-extension.pdf,Amounts and terms,Wrong extension,Recalculate quantity times price.
+36-at-tolerance.pdf,Amounts and terms,At tolerance,Exactly two percent above the agreed rate.
+37-zero-tax.pdf,Amounts and terms,Zero tax,Compare gross and net on a zero-rated supply.
+38-tax-discrepancy.pdf,Amounts and terms,Tax discrepancy,Tax and total do not agree with the rate.
+39-fit-out.pdf,Amounts and terms,Fit-out,Check cumulative spend separately from tax.
+40-packaging.pdf,Amounts and terms,Packaging,Check the quantity and discount deadline.
+41-freight.pdf,Amounts and terms,Freight,Check the agreed net for eleven pallets.
+42-split-allocation.pdf,Amounts and terms,Split allocation,Reconcile each line to a different order.
+43-defocus.pdf,Scans,Defocus,Compare the blurred reference and original page.
+44-sideways-scan.pdf,Scans,Sideways scan,Check detected orientation and order.
+45-faded-carbon.pdf,Scans,Faded carbon,Compare the recovered line with the source.
+46-fax-copy.pdf,Scans,Fax copy,Look for compression around the invoice number.
+47-soft-implied-po.pdf,Scans,Soft implied PO,No order printed. Verify the uncertain source before matching.
+48-high-value-outlier.pdf,Risk and revisions,High-value outlier,Review the unusually large exposure against prior invoices.
+49-prior-usage.pdf,Risk and revisions,Prior usage,Check the remaining quantity and net independently.
+50-lookalike-number.pdf,Risk and revisions,Lookalike number,Compare the final letter with the earlier digit.
+51-reprint-of-3.pdf,Risk and revisions,Reprint of 3,Run 03 first. Same supplier and business key; compare layouts.
+52-reprint-of-12.pdf,Risk and revisions,Reprint of 12,Run 12 first. Same supplier and business key; compare layouts.
+53-reprint-of-25.pdf,Risk and revisions,Reprint of 25,Run 25 first. Same supplier and business key; compare layouts.
+54-reprint-of-34.pdf,Risk and revisions,Reprint of 34,Run 34 first. Same supplier and business key; compare layouts.
+55-plumbing.pdf,Purchases,Plumbing,Inspect the quantities and remaining open value.
+56-rail-spares.pdf,Purchases,Rail spares,Inspect the quantities and remaining open value.
+57-implied-power-supply.pdf,Purchases,Implied power supply,Inspect the quantities and remaining open value.
+58-studio-services.pdf,Purchases,Studio services,Inspect the quantities and remaining open value.
+59-growing-media.pdf,Purchases,Growing media,Inspect the quantities and remaining open value.
+60-food-supplies.pdf,Purchases,Food supplies,Inspect the quantities and remaining open value.

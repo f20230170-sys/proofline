@@ -1,0 +1,171 @@
+{
+  "manifest": "5e2849fb67eb61a420de7d0b07f96214d5a855c1b821dd8e8531c8c8ad853284",
+  "runs": [
+    {
+      "arm": "control",
+      "correct": 60,
+      "n": 60,
+      "possible": 554,
+      "fields": 541,
+      "medianMs": 76.83500000000001,
+      "p95Ms": 682.13,
+      "tokens": 0,
+      "calls": 0,
+      "apiUsd": 0,
+      "negative": 25,
+      "falseApprovals": 0,
+      "approved": 35,
+      "review": 20,
+      "rejected": 5,
+      "routes": [],
+      "top": 6,
+      "hits": [
+        {
+          "id": "D3",
+          "target": "PO-8203",
+          "first": "PO-8203",
+          "rank": 1
+        },
+        {
+          "id": "D17",
+          "target": "PO-8901",
+          "first": "PO-8901",
+          "rank": 1
+        },
+        {
+          "id": "D18",
+          "target": "PO-8909",
+          "first": "PO-8909",
+          "rank": 1
+        },
+        {
+          "id": "D19",
+          "target": "PO-9001",
+          "first": "PO-9006",
+          "rank": 2
+        },
+        {
+          "id": "D20",
+          "target": "PO-8901",
+          "first": "PO-8905",
+          "rank": 5
+        },
+        {
+          "id": "D21",
+          "target": "PO-9007",
+          "first": "PO-9005",
+          "rank": 5
+        },
+        {
+          "id": "D22",
+          "target": "PO-8207",
+          "first": "PO-8208",
+          "rank": null
+        },
+        {
+          "id": "D23",
+          "target": "PO-9008",
+          "first": "PO-9008",
+          "rank": 1
+        },
+        {
+          "id": "D26",
+          "target": "PO-9004",
+          "first": "PO-9004",
+          "rank": 1
+        },
+        {
+          "id": "D57",
+          "target": "PO-6907",
+          "first": "PO-6907",
+          "rank": 1
+        }
+      ]
+    },
+    {
+      "arm": "optimised",
+      "correct": 60,
+      "n": 60,
+      "possible": 554,
+      "fields": 541,
+      "medianMs": 201.45999999999998,
+      "p95Ms": 12463.31,
+      "tokens": 1732,
+      "calls": 3,
+      "apiUsd": 0,
+      "negative": 25,
+      "falseApprovals": 0,
+      "approved": 35,
+      "review": 20,
+      "rejected": 5,
+      "routes": [
+        "D10",
+        "D43",
+        "D47"
+      ],
+      "top": 7,
+      "hits": [
+        {
+          "id": "D3",
+          "target": "PO-8203",
+          "first": "PO-8203",
+          "rank": 1
+        },
+        {
+          "id": "D17",
+          "target": "PO-8901",
+          "first": "PO-8901",
+          "rank": 1
+        },
+        {
+          "id": "D18",
+          "target": "PO-8909",
+          "first": "PO-8909",
+          "rank": 1
+        },
+        {
+          "id": "D19",
+          "target": "PO-9001",
+          "first": "PO-9001",
+          "rank": 1
+        },
+        {
+          "id": "D20",
+          "target": "PO-8901",
+          "first": "PO-8905",
+          "rank": 3
+        },
+        {
+          "id": "D21",
+          "target": "PO-9007",
+          "first": "PO-9005",
+          "rank": 2
+        },
+        {
+          "id": "D22",
+          "target": "PO-8207",
+          "first": "PO-8208",
+          "rank": 5
+        },
+        {
+          "id": "D23",
+          "target": "PO-9008",
+          "first": "PO-9008",
+          "rank": 1
+        },
+        {
+          "id": "D26",
+          "target": "PO-9004",
+          "first": "PO-9004",
+          "rank": 1
+        },
+        {
+          "id": "D57",
+          "target": "PO-6907",
+          "first": "PO-6907",
+          "rank": 1
+        }
+      ]
+    }
+  ]
+}

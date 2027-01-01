@@ -2,128 +2,136 @@
 
 import os
 import statistics
-from datetime import date, timedelta
-from decimal import Decimal
-from functools import lru_cache
 
-from rapidfuzz.fuzz import token_set_ratio
+from sqlalchemy import text
 
-from rules import norm, num
-
-POLICIES = [
-    (
-        "AP-01 §1",
-        "Purchase order",
-        "Confirm an open order for this supplier. Request a PO reference if several candidates remain.",
-    ),
-    (
-        "AP-01 §2",
-        "Remaining PO balance",
-        "Obtain a documented PO amendment before increasing the available balance.",
-    ),
-    (
-        "AP-01 §3",
-        "Product identity",
-        "Request an itemised breakdown. For a kit, verify each component against the approved order.",
-    ),
-    (
-        "AP-01 §4",
-        "Unit price",
-        "Compare the discrepancy to the active price rule. Ask for a corrected invoice or an amended order.",
-    ),
-    (
-        "AP-01 §5",
-        "Duplicate & revision",
-        "Request an explicit revision reference. Check the original was rejected before reprocessing.",
-    ),
-    (
-        "AP-01 §6",
-        "Invoice date",
-        "Request a dated copy from the supplier. Do not infer an invoice date from an email.",
-    ),
-    (
-        "AP-01 §7",
-        "Source evidence",
-        "Validate every extracted value against the original PDF before rechecking.",
-    ),
-    (
-        "AP-01 §8",
-        "Tax and gross",
-        "Confirm whether tax is included. Request tax breakdown if the totals conflict.",
-    ),
-    (
-        "AP-01 §9",
-        "Available quantity",
-        "Compare prior allocations with quantities authorised on the PO.",
-    ),
-]
+from rules import eligible, norm, num
+from semantic import scores, worker
 
 
-@lru_cache(maxsize=1)
 def encoder():
-    from sentence_transformers import SentenceTransformer
-
-    return SentenceTransformer(
-        os.getenv("EMBED_MODEL", "sentence-transformers/all-MiniLM-L6-v2"), device="cpu"
-    )
+    return worker
 
 
-def rank(c, pg, d, candidates):
-    if not candidates or os.getenv("EMBEDDINGS") != "1":
-        return candidates
+def rank(c, pg, d, options, org):
+    """Compare the full eligible vocabulary, never just the fuzzy top five."""
+    if not options or os.getenv("EMBEDDINGS") != "1":
+        return options
     query = " ".join(i["description"] for i in d["items"])
-    vectors = encoder().encode(
-        [query] + [r["description"] for r in candidates], normalize_embeddings=True
+    similarity, backend = scores(
+        c, org, "po", query, [r["description"] for r in options], encoder()
     )
-    if pg:
-        from sqlalchemy import text
+    return [
+        dict(o, cosine=similarity[o["description"]], backend=backend)
+        if o["description"] in similarity
+        else o
+        for o in options
+    ]
 
-        c.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
-        c.execute(
-            text(
-                "CREATE TABLE IF NOT EXISTS vec_cache (label text primary key, embedding vector)"
+
+def pool(c, org, vendor, d, options):
+    """Intersect the scoped SQL projection with the live register, including text."""
+    query = text("""select l.po,l.sku,l.description,l.qty_left
+        from po_orders h join po_lines l on l.po=h.po and l.org=h.org
+        where h.org=:org and h.vendor_id=:vendor and h.currency=:currency
+        and h.po_status='Open' and h.status='Approved' order by l.ref""")
+    from rules import capacity
+
+    keys = {
+        (po, sku, body)
+        for po, sku, body, left in c.execute(
+            query, dict(org=org, vendor=vendor, currency=d["currency"])
+        )
+        if capacity(left) > 0
+    }
+    return [p for p in options if (p["po"], p["sku"], p["description"]) in keys]
+
+
+def fuse(d, rows):
+    """Reciprocal rank fusion, with deterministic identity ahead of any score."""
+
+    def identity(row):
+        return row["po"], row["sku"]
+
+    def positions(key):
+        ordered = sorted(
+            (row for row in rows if key in row), key=lambda r: (-r[key], identity(r))
+        )
+        # Equal evidence gets equal credit even if SQL order changes.
+        return {r[key]: i for i, r in reversed(list(enumerate(ordered, 1)))}
+
+    lexical = positions("score")
+    dense = positions("cosine")
+    result = []
+    for row in rows:
+        score = 1 / (60 + lexical[row["score"]])
+        if "cosine" in row:
+            score += 1 / (60 + dense[row["cosine"]])
+        result.append(
+            dict(
+                row,
+                exact=any(eligible(i, row) for i in d["items"]),
+                fusion=round(score, 8),
             )
         )
-        for k, r in enumerate(candidates):
-            c.execute(
-                text(
-                    "INSERT INTO vec_cache values (:n,cast(:v as vector)) ON CONFLICT(label) DO UPDATE SET embedding=excluded.embedding"
-                ),
-                {"n": r["description"], "v": str(vectors[k + 1].tolist())},
-            )
-            r["cosine"] = round(
-                c.execute(
-                    text(
-                        "SELECT 1 - (embedding <=> cast(:v as vector)) FROM vec_cache where label=:n"
-                    ),
-                    {"n": r["description"], "v": str(vectors[0].tolist())},
-                ).scalar(),
-                4,
-            )
-    else:
-        for k, r in enumerate(candidates):
-            r["cosine"] = round(float(vectors[k + 1] @ vectors[0]), 4)
-    return sorted(candidates, key=lambda r: -r["cosine"])
+    ordered = sorted(
+        result,
+        key=lambda r: (
+            not r["exact"],
+            -r["fusion"],
+            -r.get("cosine", -2),
+            -r["score"],
+            identity(r),
+        ),
+    )
+    shortlist = ordered[:5]
+    # A high-cosine synonym can rank last lexically, especially with repeated
+    # fuzzy ties. Reserve one non-exact slot without removing a literal match.
+    if dense and not shortlist[-1]["exact"]:
+        top = max(dense)
+        leaders = [row for row in ordered if row.get("cosine") == top]
+        if top >= 0.70 and len(leaders) == 1 and leaders[0] not in shortlist:
+            shortlist[-1] = leaders[0]
+    return shortlist
+
+
+def promote(rows, advice):
+    """Promote only within the same exact tier; interpret indices before display sorting."""
+
+    def key(row):
+        chosen = bool(
+            advice and (row["po"], row["sku"]) == (advice["po"], advice["sku"])
+        )
+        return not row["exact"], not chosen
+
+    return sorted(rows, key=key)
 
 
 def insights(ex, decision, hist):
     d = ex["data"]
     alerts = []
     guidance = []
-    terms = {}
     previous = [
-        float(num(h["total"]))
+        num(h["total"])
         for h in hist
-        if norm(h["name"]) == norm(d["name"])
+        if (
+            h["vendor_key"] == decision["vendor_key"]
+            if h.get("vendor_key") and decision.get("vendor_key")
+            else norm(h["name"]) == norm(d["name"])
+        )
         and h["status"] == "APPROVED"
         and h["currency"] == d["currency"]
     ]
+    baseline = dict(samples=len(previous))
     if len(previous) >= 5:
         median = statistics.median(previous)
         mad = statistics.median(abs(v - median) for v in previous)
-        if abs(float(num(d["total"])) - median) > max(4 * mad, median * 0.5):
+        bound = max(4 * mad, median / 2)
+        baseline.update(median=str(median), mad=str(mad), deviation_limit=str(bound))
+        baseline["flagged"] = abs(num(d["total"]) - median) > bound
+        if baseline["flagged"]:
             alerts.append("Amount outside historical range")
-    if not d["po"]:
+    if not d["po"] and not any(i.get("po") for i in d.get("items", [])):
         alerts.append("Missing explicit PO")
     if any(
         "duplicate" in c["label"].lower() and not c["ok"] for c in decision["checks"]
@@ -131,26 +139,11 @@ def insights(ex, decision, hist):
         alerts.append("Duplicate or revision")
     if ex["errors"]:
         alerts.append("Verify extraction")
-    for ch in decision["checks"]:
-        if not ch["ok"]:
-            best = max(POLICIES, key=lambda p: token_set_ratio(ch["label"], p[1]))
-            if best[1] == ch["label"] and best not in guidance:
-                guidance.append(best)
-    if d["terms"] == "2/10 Net 30":
-        try:
-            day = date.fromisoformat(d["date"])
-            terms = {
-                "due": str(day + timedelta(days=30)),
-                "deadline": str(day + timedelta(days=10)),
-                "potential": str(round(num(d["total"]) * Decimal(".02"), 2)),
-            }
-        except ValueError:
-            pass
     return dict(
         alerts=alerts,
+        amount_baseline=baseline,
         priority=min(
             100, len(alerts) * 20 + 10 * sum(not c["ok"] for c in decision["checks"])
         ),
         guidance=guidance,
-        terms=terms,
     )

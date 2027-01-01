@@ -4,15 +4,16 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
+from ledger_factory import cases, pdf
 
 import app as a
 from extract import extract
-from generate import pdf, root
+from generate import root
 from rules import decide
 
 
 def raw(n):
-    return next(root.glob(f"{n:02}-*.pdf")).read_bytes()
+    return pdf(**next(v for k, v in cases.items() if k.startswith(f"{n:02}-")))
 
 
 def process(n):
@@ -66,7 +67,11 @@ def test_tax(store):
 def test_scan(store):
     r = process(9)
     assert r["ex"]["pages"][0]["method"] == "OCR"
-    assert r["status"] == "APPROVED"
+    vendor = r["ex"]["sources"]["vendor"]
+    assert vendor["value"] == "V006" and vendor["confidence"] >= 50, vendor
+    assert not vendor["soft"] and not r["ex"]["calls"]
+    assert r["status"] == "APPROVED", r["reason"]
+    assert len(r["alloc"]) == 1
 
 
 def test_partial(store):

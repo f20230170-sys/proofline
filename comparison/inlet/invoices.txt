@@ -1,0 +1,219 @@
+MILL    /    Receivables
+Invoice No: IM-330
+Vendor ID: V711
+Currency: INR
+Invoice Date: 2026-12-01
+PO: PO-711
+Vendor: Inlet Mill
+SKU | Description | Qty | Unit price | Net
+Item: BOLT | Anchor bolt | 10 | 50 | 500
+Subtotal: 500
+Tax rate: 18%
+Tax: 90
+Total: 590
+---
+SUPPLIER INVOICE    /    Inlet Mill
+Vendor ID: V711
+Currency: INR
+Invoice Date: 2026-12-02
+Vendor: Inlet Mill
+Invoice No: IM-349
+SKU | Description | Qty | Unit price | Net
+Item: RING | Steel ring | 3 | 100 | 300
+Subtotal: 300
+Tax rate: 18%
+Tax: 54
+Total: 354
+---
+SUPPLIER INVOICE    /    Ridge Paper
+Currency: INR
+Invoice Date: 2026-12-03
+Vendor: Ridge Paper
+Invoice No: RP-112
+Vendor ID: V723
+SKU | Description | Qty | Unit price | Net
+Item: ROLL | Paper roll | 2 | 200 | 400
+Subtotal: 400
+Tax rate: 18%
+Tax: 72
+Total: 472
+---
+PAPER    |    Invoice
+Invoice Date: 2026-12-04
+PO: PO-723
+Vendor: Ridge Paper
+Invoice No: RP-123
+Vendor ID: V723
+Currency: INR
+SKU | Description | Qty | Unit price | Net
+Item: ROLL | Paper roll | 5 | 200 | 1000
+Subtotal: 1000
+Tax rate: 18%
+Tax: 180
+Total: 1180
+---
+LAB / Sales
+Vendor: Dune Lab
+Invoice No: DL-310
+Vendor ID: V731
+Currency: INR
+PO: PO-731
+SKU | Description | Qty | Unit price | Net
+Item: RACK | Tube rack | 2 | 500 | 1000
+Subtotal: 1000
+Tax rate: 18%
+Tax: 180
+Total: 1180
+---
+SUPPLIER INVOICE    /    Port Textile
+Vendor: Port Textile
+Invoice No: PT-245
+Vendor ID: V758
+Currency: INR
+Invoice Date: 2026-12-06
+PO: PO-758
+SKU | Description | Qty | Unit price | Net
+Item: MAT | Floor mat | 2 | 400 | 800
+Subtotal: 800
+Tax rate: 18%
+Tax: 144
+Total: 944
+---
+SALES INVOICE
+Invoice No: DL-315
+Vendor ID: V731
+Currency: INR
+Invoice Date: 2026-12-07
+PO: PO-731
+Vendor: Dune Lab
+SKU | Description | Qty | Unit price | Net
+Item: RACK | Tube rack | 2 | 550 | 1100
+Subtotal: 1100
+Tax rate: 18%
+Tax: 198
+Total: 1298
+---
+SUPPLIER INVOICE    /    Pearl Depot
+Currency: INR
+Invoice Date: 2026-12-08
+Vendor: Pearl Depot
+Invoice No: PD-511
+Vendor ID: V744
+SKU | Description | Qty | Unit price | Net
+Item: BOX | Storage box | 4 | 250 | 1000
+Subtotal: 1000
+Tax rate: 18%
+Tax: 180
+Total: 1180
+---
+SUPPLIER INVOICE    /    Inlet Mill
+Currency: INR
+Invoice Date: 2026-12-01
+PO: PO-711
+Vendor: Inlet Mill
+Invoice No: IM-330
+Vendor ID: V711
+SKU | Description | Qty | Unit price | Net
+Item: BOLT | Anchor bolt | 10 | 50 | 500
+Subtotal: 500
+Tax rate: 18%
+Tax: 90
+Total: 590
+---
+SUPPLIER INVOICE    /    Dune Lab
+Invoice Date: 2026-12-10
+PO: PO-731
+Vendor: Dune Lab
+Invoice No: DL-320
+Vendor ID: V731
+Currency: INR
+SKU | Description | Qty | Unit price | Net
+Item: RACK | Tube rack | 3 | 500 | 1500
+Subtotal: 1500
+Tax rate: 18%
+Tax: 270
+Total: 1770
+---
+SUPPLIER INVOICE    /    Inlet Mill
+PO: PO-712
+Vendor: Inlet Mill
+Invoice No: IM-352
+Vendor ID: V711
+Currency: INR
+Invoice Date: 2026-12-11
+SKU | Description | Qty | Unit price | Net
+Item: RING | Steel ring | 13 | 100 | 1300
+Subtotal: 1300
+Tax rate: 18%
+Tax: 234
+Total: 1534
+---
+SUPPLIER INVOICE    /    Pearl Depot
+Vendor: Pearl Depot
+Invoice No: PD-580
+Vendor ID: V744
+Currency: INR
+Invoice Date: 2026-12-12
+PO: PO-744
+SKU | Description | Qty | Unit price | Net
+Item: TRAY | Desk tray | 4 | 150 | 600
+Subtotal: 600
+Tax rate: 18%
+Tax: 108
+Total: 708
+---
+Customer statement - Invoice
+Invoice No: RP-149
+Vendor ID: V723
+Currency: INR
+Invoice Date: 2026-12-13
+PO: PO-724
+Vendor: Ridge Paper
+SKU | Description | Qty | Unit price | Net
+Item: ROLL | Paper roll | 3 | 200 | 600
+Subtotal: 600
+Tax rate: 18%
+Tax: 108
+Total: 709
+---
+SUPPLIER INVOICE    /    Pearl Depot
+Vendor ID: V744
+Currency: INR
+Invoice Date: 2026-12-14
+PO: PO-744
+Vendor: Pearl Depot
+Invoice No: PD-585
+SKU | Description | Qty | Unit price | Net
+Item: TRAY | Desk tray | 2 | 150 | 300
+Subtotal: 300
+Tax rate: 18%
+Tax: 54
+Total: 354
+---
+Dispatch copy
+Currency: INR
+Invoice Date: 2026-12-10
+PO: PO-731
+Vendor: Dune Lab
+Invoice No: DL-320
+Vendor ID: V731
+SKU | Description | Qty | Unit price | Net
+Item: RACK | Tube rack | 3 | 500 | 1500
+Subtotal: 1500
+Tax rate: 18%
+Tax: 270
+Total: 1770
+---
+SUPPLIER INVOICE    /    Inlet Mill
+Invoice Date: 2026-12-16
+PO: PO-711
+Vendor: Inlet Mill
+Invoice No: IM-397
+Vendor ID: V711
+Currency: INR
+SKU | Description | Qty | Unit price | Net
+Item: BOLT | Anchor bolt | 15 | 50 | 750
+Subtotal: 750
+Tax rate: 18%
+Tax: 135
+Total: 885

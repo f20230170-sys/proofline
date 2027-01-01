@@ -1,0 +1,9 @@
+vendor_id,vendor,status,po,po_status,currency,sku,description,quantity,price,prior_qty,prior_net
+V731,Pebble Quay,Approved,PO-731,Open,INR,TRAY,Sorting tray,10,200,2,400
+V731,Pebble Quay,Approved,PO-732,Open,INR,MAT,Desk mat,20,250,0,0
+V761,Juniper Fold,Approved,PO-761,Open,INR,RULER,Steel ruler,30,60,3,180
+V790,Linen Arbor,Approved,PO-790,Open,INR,LABEL,Label roll,10,300,0,0
+V790,Linen Arbor,Approved,PO-791,Open,INR,LABEL,Label roll,10,300,0,0
+V817,Ochre Post,Approved,PO-817,Closed,INR,CARD,Blank card,100,5,0,0
+V878,Reed Harbour,Approved,PO-878,Open,INR,STAND,Menu stand,25,400,0,0
+V945,Fir Weave,Approved,PO-945,Open,INR,TOTE,Canvas tote,12,750,0,0

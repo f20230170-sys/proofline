@@ -1,0 +1,61 @@
+case,decision,orders,vendor,number,date,currency,total,items,basis
+D1,APPROVED,PO-8101,V021,KF-840,2026-10-01,INR,32568.00,C6:6:4600:27600,Four drums already received. Only six remain.
+D2,REVIEW,,V022,OS-114,2026-10-02,INR,2643.20,?:7:320:2240,Two open glove orders have identical descriptions and prices.
+D3,APPROVED,PO-8203,V022,OS-125,2026-10-03,INR,3097.50,?:5:525:2625,Only one open order fits the face shield.
+D4,APPROVED,PO-8301,V023,DS-044,2026-10-04,INR,7080.00,ARM+MAT:2:3000:6000,Allocate two arms and two mats separately.
+D5,REVIEW,PO-8301,V023,DS-050,2026-10-05,INR,3540.00,?:1:3000:3000,Require component detail and a verified revision.
+D6,REJECTED,PO-8101,V021,KF-840,2026-10-01,INR,32568.00,C6:6:4600:27600,Run 01 first. Same supplier and business key; compare layouts.
+D7,REVIEW,PO-8401,V024,KT-709,2026-10-07,INR,3091.60,BOLT:20:131:2620,Quoted price exceeds the contract by 4.8 percent.
+D8,APPROVED,PO-8401,V024,KT-713,2026-10-08,INR,2950.00,BOLT:20:125:2500,New shipment billed at the contracted rate.
+D9,APPROVED,PO-8501,V025,HP-193,2026-10-09,INR,920.40,PAD:12:65:780,Verify the original image and OCR evidence.
+D10,REVIEW,PO-8601,V026,,,INR,,MUG:4:360:1440,"Check for the missing date, number and total."
+D11,REVIEW,PO-8101,V021,KF-854,2026-10-11,INR,5428.00,C6:1:4600:4600,01 uses the last six drums. Do not allocate again.
+D12,APPROVED,PO-8701,V027,VT-431,2026-10-12,INR,7560.00,LIN:6:1200:7200,Reconcile 12 to 14 against the 18 ordered units.
+D13,APPROVED,PO-8701,V027,VT-432,2026-10-13,INR,10080.00,LIN:8:1200:9600,Reconcile 12 to 14 against the 18 ordered units.
+D14,APPROVED,PO-8701,V027,VT-433,2026-10-14,INR,5040.00,LIN:4:1200:4800,Reconcile 12 to 14 against the 18 ordered units.
+D15,APPROVED,PO-8801,V028,CA-901,2026-10-15,INR,10089.00,MIC:3:2850:8550,Two claims use all four units. Inspect the posting receipts.
+D16,APPROVED,PO-8801,V028,CA-902,2026-10-16,INR,3363.00,MIC:1:2850:2850,Two claims use all four units. Inspect the posting receipts.
+D17,REVIEW,PO-8901,V029,FL-084,2026-10-17,INR,13688.00,?:2:5800:11600,Compare RapidFuzz suggestions for the misspelling.
+D18,APPROVED,PO-8909,V029,FL-163,2026-10-18,INR,6844.00,?:1:5800:5800,An implied match among competing orders.
+D19,REVIEW,PO-9001,V030,MY-551,2026-10-19,INR,13688.00,?:4:2900:11600,Locate the office cleaning service without a printed PO.
+D20,REVIEW,PO-8901,V029,FL-288,2026-10-20,INR,20532.00,?:3:5800:17400,Find a travel SSD by description.
+D21,REVIEW,PO-9007,V030,MY-563,2026-10-21,INR,6844.00,?:2:2900:5800,Find the service for destroying confidential paper.
+D22,REVIEW,PO-8207,V022,OS-152,2026-10-22,INR,3894.00,?:6:550:3300,Compare safety helmets with the other open orders.
+D23,APPROVED,PO-9008,V030,MY-588,2026-10-23,INR,3422.00,CR:1:2900:2900,Several services have equal rates.
+D24,REVIEW,,V029,FL-325,2026-10-24,INR,6844.00,?:1:5800:5800,A closest result is not proof of a sale.
+D25,APPROVED,PO-9101,V031,CB-601,2026-10-25,INR,359.90,MAP:1:230:230 PEN:5:15:75,Check both the stationery and reference book.
+D26,APPROVED,PO-9004,V030,MY-612,2026-11-01,INR,6844.00,?:2:2900:5800,Look for a unique service without a PO.
+D27,REVIEW,PO-9201,V032,MK-053,2026-11-02,INR,873.20,POT:2:370:740,An open order cannot override supplier suspension.
+D28,REVIEW,PO-9401,V033,SA-413,2026-11-03,INR,1557.60,SLV:3:440:1320,Vendor is approved but order is closed.
+D29,APPROVED,PO-9501,V034,RI-621,2026-11-04,INR,1770.00,WAX:6:250:1500,Reconstruct the net from the tax-inclusive amount.
+D30,REVIEW,PO-9601,V035,OG-832,2026-11-05,USD,519.20,JAR:4:110:440,Confirm invoice currency and page labels.
+D31,APPROVED,PO-9701,V029,FL-651,2026-11-06,INR,1168.20,CAP:9:110:990,Check the item against the correct contract.
+D32,APPROVED,PO-9801,V029,FL-671,2026-11-07,INR,5488.00,LED:2:2450:4900,"Verify price, net and invoice tax."
+D33,APPROVED,PO-9301,V029,FL-730,2026-11-08,INR,5168.40,FRM:3:1460:4380,Check the matching order and units.
+D34,APPROVED,PO-9901,V029,FL-653,2026-11-09,INR,5900.00,SUB:5:1000:5000,This is the fifth bill from the same supplier.
+D35,REVIEW,PO-7101,V040,PP-081,2026-11-10,INR,2336.40,RIM:7:280:1980,Recalculate quantity times price.
+D36,APPROVED,PO-7201,V041,RS-462,2026-11-11,INR,3791.34,TIL:9:357:3213,Exactly two percent above the agreed rate.
+D37,APPROVED,PO-7301,V042,CS-949,2026-11-12,INR,1275.00,SIG:3:425:1275,Compare gross and net on a zero-rated supply.
+D38,REVIEW,PO-7401,V043,PW-543,2026-11-13,INR,1310.00,INK:2:500:1000,Tax and total do not agree with the rate.
+D39,APPROVED,PO-7501,V029,FL-698,2026-11-14,INR,4366.00,FAN:1:3700:3700,Check cumulative spend separately from tax.
+D40,APPROVED,PO-7701,V046,SC-770,2026-11-15,INR,7611.00,TIN:30:215:6450,Check the quantity and discount deadline.
+D41,APPROVED,PO-7801,V047,WF-433,2026-11-16,INR,18172.00,PAL:11:1400:15400,Check the agreed net for eleven pallets.
+D42,APPROVED,PO-7901 PO-7902,V048,CW-709,2026-11-17,INR,19588.00,RTR:1:8200:8200:PO-7901 SWT:2:4200:8400:PO-7902,Reconcile each line to a different order.
+D43,REVIEW,PO-6201,V050,WF-376,2026-11-18,INR,1180.00,ENV:25:40:1000,Compare the blurred reference and original page.
+D44,APPROVED,PO-6301,V051,FE-110,2026-11-19,INR,22420.00,VAC:1:19000:19000,Check detected orientation and order.
+D45,APPROVED,PO-6401,V052,SB-415,2026-11-20,INR,6018.00,BOOT:3:1700:5100,Compare the recovered line with the source.
+D46,APPROVED,PO-6501,V053,EB-173,2026-11-21,INR,2926.40,TAG:8:310:2480,Look for compression around the invoice number.
+D47,REVIEW,PO-8204,V022,OS-193,2026-11-22,INR,2596.00,?:4:550:2200,No order printed. Verify the uncertain source before matching.
+D48,REVIEW,PO-6101,V029,FL-777,2026-11-23,INR,1008900.00,ARR:3:285000:855000,Review the unusually large exposure against prior invoices.
+D49,APPROVED,PO-7601,V045,BT-409,2026-11-24,INR,7552.00,KIT2:4:1600:6400,Check the remaining quantity and net independently.
+D50,REVIEW,PO-8101,V021,KF-84O,2026-11-25,INR,5428.00,C6:1:4600:4600,Compare the final letter with the earlier digit.
+D51,REJECTED,PO-8203,V022,OS-125,2026-10-03,INR,3097.50,?:5:525:2625,Run 03 first. Same supplier and business key; compare layouts.
+D52,REJECTED,PO-8701,V027,VT-431,2026-10-12,INR,7560.00,LIN:6:1200:7200,Run 12 first. Same supplier and business key; compare layouts.
+D53,REJECTED,PO-9101,V031,CB-601,2026-10-25,INR,359.90,MAP:1:230:230 PEN:5:15:75,Run 25 first. Same supplier and business key; compare layouts.
+D54,REJECTED,PO-9901,V029,FL-653,2026-11-09,INR,5900.00,SUB:5:1000:5000,Run 34 first. Same supplier and business key; compare layouts.
+D55,APPROVED,PO-5101,V058,AP-53,2026-12-05,INR,2076.80,PIP:8:220:1760,Inspect the quantities and remaining open value.
+D56,APPROVED,PO-5201,V059,RY-378,2026-12-06,INR,9971.00,TRK:13:650:8450,Inspect the quantities and remaining open value.
+D57,APPROVED,PO-6907,V029,FL-332,2026-12-07,INR,5310.00,PSU:9:500:4500,Inspect the quantities and remaining open value.
+D58,APPROVED,PO-5401,V061,WS-716,2026-12-08,INR,4602.00,POD:3:1300:3900,Inspect the quantities and remaining open value.
+D59,APPROVED,PO-5501,V062,FG-369,2026-12-09,INR,2312.80,SOIL:7:280:1960,Inspect the quantities and remaining open value.
+D60,APPROVED,PO-6001,V067,TM-451,2026-12-10,INR,2655.00,OAT:25:90:2250,Inspect the quantities and remaining open value.

@@ -1,11 +1,11 @@
 import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
+from ledger_factory import pdf
 from test_core import process, raw
 
 import app
 from extract import extract
-from generate import pdf
 from rules import decide
 
 

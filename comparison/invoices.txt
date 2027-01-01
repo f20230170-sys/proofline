@@ -1,0 +1,204 @@
+MARLIN WORKS     /    Accounts
+Invoice No: MW-381
+Vendor ID: V641
+Vendor: Marlin Works
+Invoice Date: 2026-11-20
+Currency: INR
+PO: PO-641
+SKU / Description / Quantity / Unit Price / Net
+Item: REEL | Cable reel | 4 | 500 | 2000
+Subtotal: 2000
+Tax rate: 18%
+Tax: 360
+Total: 2360
+---
+SALES INVOICE     /    hardware
+Vendor: Marlin Works
+Invoice No: MW-394
+Invoice Date: 2026-11-21
+Vendor ID: V641
+Currency: INR
+SKU / Description / Quantity / Unit Price / Net
+Item: HOOK | Wall hook | 8 | 100 | 800
+Subtotal: 800
+Tax: 144
+Tax rate: 18%
+Total: 944
+---
+Silver Elm   /   stationery
+Invoice Date: 2026-11-22
+Vendor ID: V653
+Vendor: Silver Elm
+Currency: INR
+Invoice No: SE-182
+SKU / Description / Quantity / Unit Price / Net
+Item: PAD | Writing pad | 10 | 50 | 500
+Subtotal: 500.00
+Tax rate: 18%
+Tax: 90.00
+Total: 590.00
+---
+Tern Studio   /   Furniture
+Invoice No: TS-977
+PO: PO-668
+Currency: INR
+Invoice Date: 2026-11-23
+Vendor: Tern Studio
+Vendor ID: V668
+SKU / Description / Quantity / Unit Price / Net
+Item: DESK | Office desk | 1 | 2100 | 2100
+Subtotal: 2100
+Tax rate: 18%
+Tax: 378
+Total: 2478
+---
+INVOICE    /    SILVER ELM
+Vendor ID: V653
+Invoice Date: 2026-11-24
+Invoice No: SE-190
+Vendor: Silver Elm
+PO: PO-653
+Currency: INR
+SKU / Description / Quantity / Unit Price / Net
+Item: PAD | Writing pad | 12 | 50 | 600
+Subtotal: 600
+Tax rate: 18%
+Tax: 108
+Total: 707
+---
+MARLIN WORKS    /    Shipping supplies
+Vendor: Marlin Works
+Invoice No: MW-401
+Vendor ID: V641
+Bill date: 2026-11-25
+Currency: INR
+PO: PO-641
+SKU / Description / Quantity / Unit Price / Net
+Item: REEL | Cable reel | 2 | 500 | 1000
+Subtotal: 1000
+Tax rate: 18%
+Tax: 180
+Total: 1180
+---
+Tern Studio     /     INVOICE
+Vendor ID: V668
+Vendor: Tern Studio
+Invoice No: TS-983
+Invoice Date: 2026-11-26
+PO: PO-668
+Currency: INR
+SKU / Description / Quantity / Unit Price / Net
+Item: DESK | Office desk | 2 | 2000 | 4000
+Subtotal: 4000
+Tax rate: 18%
+Tax: 720
+Total: 4720
+---
+INVOICE    /    Customer copy
+Vendor: Marlin Works
+Invoice No: MW-381
+Currency: INR
+PO: PO-641
+Invoice Date: 2026-11-20
+Vendor ID: V641
+SKU / Description / Quantity / Unit Price / Net
+Item: REEL | Cable reel | 4 | 500.00 | 2000.00
+Subtotal: 2000.00
+Tax: 360.00
+Tax rate: 18%
+Total: 2360.00
+---
+Tern Studio   /    Replacement desk
+Vendor: Tern Studio
+Vendor ID: V668
+PO: PO-668
+Currency: INR
+Invoice No: TS-991
+Invoice Date: 2026-11-27
+Item: DESK | Office desk | 1 | 2000 | 2000
+Subtotal: 2000
+Tax rate: 18%
+Tax: 360
+Total: 2360
+---
+SUPPLIER INVOICE    /    Tools
+Vendor: Melrose Tools
+Vendor ID: V681
+Invoice No: MT-531
+PO: PO-681
+Invoice Date: 2026-12-01
+Currency: INR
+SKU | Description | Qty | Unit price | Net
+Item: SAW | Hand saw | 5 | 300 | 1500
+Subtotal: 1500
+Tax rate: 18%
+Tax: 270
+Total: 1770
+---
+SUPPLIER INVOICE    /    Workshop
+Invoice Date: 2026-12-02
+Invoice No: MT-534
+Vendor: Melrose Tools
+Vendor ID: V681
+Currency: INR
+SKU / Description / Qty / Unit price / Net
+Item: FILE | Flat file | 7 | 100 | 700
+Subtotal: 700
+Tax rate: 18%
+Tax: 126
+Total: 826
+---
+Supplier invoice    /    Paper
+Vendor: Solar Paper
+Invoice No: SP-265
+Vendor ID: V692
+Invoice Date: 2026-12-03
+Currency: INR
+SKU | Description | Qty | Unit price | Net
+Item: CARD | Index card | 10 | 10 | 100
+Subtotal: 100
+Tax rate: 18%
+Tax: 18
+Total: 118
+---
+Supplier invoice   /   Copy
+Invoice Date: 2026-12-01
+Vendor ID: V681
+Invoice No: MT-531
+Vendor: Melrose Tools
+Currency: INR
+PO: PO-681
+SKU / Description / Qty / Unit price / Net
+Item: SAW | Hand saw | 5 | 300 | 1500
+Subtotal: 1500.00
+Tax rate: 18%
+Tax: 270.00
+Total: 1770.00
+---
+Supplier invoice    /    Tools
+Vendor ID: V681
+Vendor: Melrose Tools
+Invoice Date: 2026-12-04
+Invoice No: MT-556
+PO: PO-681
+Currency: INR
+SKU / Description / Qty / Unit price / Net
+Item: SAW | Hand saw | 16 | 300 | 4800
+Subtotal: 4800
+Tax rate: 18%
+Tax: 864
+Total: 5664
+---
+SUPPLIER INVOICE   /   Solar Paper
+Vendor ID: V692
+Vendor: Solar Paper
+Invoice No: SP-266
+Invoice Date: 2026-12-05
+PO: PO-692
+Currency: INR
+SKU / Description / Qty / Unit price / Net
+Item: CARD | Index card | 20 | 10 | 200
+Subtotal: 200
+Tax rate: 18%
+Tax: 36
+Total: 236

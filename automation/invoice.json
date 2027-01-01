@@ -1,1 +1,152 @@
-{"name":"Proofline • email intake","active":false,"settings":{"executionOrder":"v1"},"nodes":[{"id":"a","name":"AP mailbox","type":"n8n-nodes-base.emailReadImap","typeVersion":2,"position":[0,0],"parameters":{"format":"resolved","options":{},"downloadAttachments":true}},{"id":"b","name":"Each PDF","type":"n8n-nodes-base.code","typeVersion":2,"position":[230,0],"parameters":{"jsCode":"return $input.all().flatMap(i=>Object.entries(i.binary||{}).filter(([k,v])=>v.mimeType==='application/pdf').map(([k,v])=>({json:{id:(i.json.messageId||$execution.id)+'-'+k},binary:{file:v}})))"}},{"id":"c","name":"Submit to Proofline","type":"n8n-nodes-base.httpRequest","typeVersion":4.2,"position":[460,0],"parameters":{"method":"POST","url":"http://api:8000/api/v1/invoices","sendHeaders":true,"headerParameters":{"parameters":[{"name":"Idempotency-Key","value":"={{ $json.id }}"},{"name":"X-Source","value":"Email"}]},"sendBody":true,"contentType":"multipart-form-data","bodyParameters":{"parameters":[{"parameterType":"formBinaryData","name":"file","inputDataFieldName":"file"}]}}}],"connections":{"AP mailbox":{"main":[[{"node":"Each PDF","type":"main","index":0}]]},"Each PDF":{"main":[[{"node":"Submit to Proofline","type":"main","index":0}]]}}}
+{
+  "name": "Proofline • email intake",
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "none",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false
+  },
+  "nodes": [
+    {
+      "id": "a",
+      "name": "AP mailbox",
+      "type": "n8n-nodes-base.emailReadImap",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "format": "resolved",
+        "options": {},
+        "downloadAttachments": true,
+        "postProcessAction": "nothing"
+      }
+    },
+    {
+      "id": "b",
+      "name": "Each attachment",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        230,
+        0
+      ],
+      "parameters": {
+        "jsCode": "return $input.all().flatMap((item, index) => {\n  const messageId = item.json.messageId || item.json.headers?.['message-id'];\n  return Object.entries(item.binary || {}).map(([slot, file]) => ({\n    json: { messageId: typeof messageId === 'string' ? messageId.trim() : '', attachmentId: slot },\n    binary: { file },\n    pairedItem: { item: index }\n  }));\n});"
+      }
+    },
+    {
+      "id": "c",
+      "name": "Submit to Proofline",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        460,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://api:8000/api/v1/intake/email",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "message_id",
+              "value": "={{ $json.messageId }}"
+            },
+            {
+              "name": "attachment_ids",
+              "value": "={{ $json.attachmentId }}"
+            },
+            {
+              "parameterType": "formBinaryData",
+              "name": "files",
+              "inputDataFieldName": "file"
+            }
+          ]
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "d",
+      "name": "Attachment counts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        700,
+        -80
+      ],
+      "parameters": {
+        "jsCode": "const counts = { ACCEPTED: 0, REUSED: 0, INVALID: 0, CONFLICT: 0 };\nfor (const item of $input.all()) {\n  const rows = item.json.results;\n  if (!Array.isArray(rows) || rows.length !== 1 || !Object.keys(counts).includes(rows[0].receipt)) {\n    throw new Error('Unknown attachment receipt: replay the source message');\n  }\n  counts[rows[0].receipt]++;\n}\nreturn [{ json: { ...counts, needsAttention: counts.INVALID + counts.CONFLICT } }];"
+      }
+    },
+    {
+      "id": "e",
+      "name": "Replay from retained mailbox",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        700,
+        120
+      ],
+      "parameters": {
+        "errorMessage": "Incomplete intake. Replay the retained message with original Message-ID and slots."
+      }
+    }
+  ],
+  "connections": {
+    "AP mailbox": {
+      "main": [
+        [
+          {
+            "node": "Each attachment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Each attachment": {
+      "main": [
+        [
+          {
+            "node": "Submit to Proofline",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Submit to Proofline": {
+      "main": [
+        [
+          {
+            "node": "Attachment counts",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Replay from retained mailbox",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

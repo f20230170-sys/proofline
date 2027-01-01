@@ -1,0 +1,46 @@
+{
+  "suite": "quay-v13",
+  "manifest": "34867d2b8e1d6e5991d6b6a022048a4bd2423d04074400a0aff837824aa978cb",
+  "rows": [
+    {
+      "reader": "local",
+      "mode": "cold",
+      "metrics": [
+        "14/14",
+        "131/132",
+        "0/8",
+        "7/14"
+      ]
+    },
+    {
+      "reader": "local",
+      "mode": "warm",
+      "metrics": [
+        "14/14",
+        "131/132",
+        "0/8",
+        "7/14"
+      ]
+    },
+    {
+      "reader": "drop-total",
+      "mode": "cold",
+      "metrics": [
+        "7/14",
+        "117/132",
+        "0/8",
+        "14/14"
+      ]
+    },
+    {
+      "reader": "drop-total",
+      "mode": "warm",
+      "metrics": [
+        "7/14",
+        "117/132",
+        "0/8",
+        "14/14"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "manifest": "a0d23bfaeadd07f6f8a23d02b6f51ab39d6fc2cae43eed7b45da32175d5b05fb",
+  "n": 15,
+  "hits": [
+    "M10",
+    "M11",
+    "M12",
+    "M13",
+    "M14",
+    "M15"
+  ],
+  "empty": {
+    "medianMs": 26.39,
+    "p95Ms": 441.26
+  },
+  "seeded": {
+    "medianMs": 22.53,
+    "p95Ms": 346.81
+  },
+  "sameDecisions": true
+}

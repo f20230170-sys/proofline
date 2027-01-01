@@ -1,50 +1,9 @@
-"""Run the local demo in a private temporary store. Explicitly disable external inference."""
+"""Run the active PDF pack offline, in order, on an isolated ledger."""
 
-import json
-import os
-import statistics
-import tempfile
-import time
+import sys
 
-for k in [
-    "OPENAI_API_KEY",
-    "TYPESAFE_API_KEY",
-    "EMBEDDINGS",
-    "NOTIFY_URL",
-    "LANGSMITH_TRACING",
-    "LANGCHAIN_TRACING_V2",
-]:
-    os.environ.pop(k, None)
-with tempfile.TemporaryDirectory() as t:
-    os.environ["DATABASE_URL"] = "sqlite:///" + t + "/test.db"
-    import app
+from comparison.__main__ import main
 
-    app.init()
-    expected = "ARA A R X R R A R R A A R A R".replace(" ", "")
-    results = []
-    for n, code in enumerate(expected, 1):
-        path = next(app.root.glob(f"{n:02}*.pdf"))
-        start = time.monotonic()
-        job = app.submit(path.read_bytes(), path.name)
-        app.process(app.claim())
-        r = app.detail(job)
-        results.append(
-            dict(
-                document=path.name,
-                expected={"A": "APPROVED", "X": "REJECTED", "R": "REVIEW"}[code],
-                actual=r["status"],
-                ms=round((time.monotonic() - start) * 1000),
-            )
-        )
-    app.db.dispose()
-    print(
-        json.dumps(
-            dict(
-                mode="local templates + OCR, sequential 01 through 16, no human edits",
-                cases=results,
-                correct=sum(r["actual"] == r["expected"] for r in results),
-                median_ms=statistics.median(r["ms"] for r in results),
-            ),
-            indent=2,
-        )
-    )
+if __name__ == "__main__":
+    sys.argv = ["benchmark", "--suite", "dock", "--arms", "control"]
+    main()

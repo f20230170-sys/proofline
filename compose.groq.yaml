@@ -1,0 +1,57 @@
+# Standalone, loopback-only synthetic demo. Do not merge with compose.yaml.
+name: proofline-groq
+services:
+  db:
+    extends:
+      file: compose.yaml
+      service: db
+  api:
+    build:
+      context: .
+      args: {LOCAL_AI: "1"}
+    environment:
+      DATABASE_URL: postgresql+psycopg://proof:${PROOFLINE_DB_PASSWORD:?Use bash groq.sh up}@db:5432/proof
+      EXTERNAL_WORKER: "0"
+      PROOFLINE_READER: groq
+      PROOFLINE_READER_BUDGET: "1"
+      PROOFLINE_OCR: tesseract
+      EMBEDDINGS: "1"
+      PROOFLINE_DECIDE_DIR: /opt/cpu/decide
+      PROOFLINE_BGE_DIR: /opt/cpu/bge
+      HF_HUB_OFFLINE: "1"
+      OMP_NUM_THREADS: "2"
+      OPENBLAS_NUM_THREADS: "1"
+    secrets: [groq_key]
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        GROQ_API_KEY="$$(cat /run/secrets/groq_key)"
+        test -n "$$GROQ_API_KEY" || { echo "Missing Groq key" >&2; exit 1; }
+        export GROQ_API_KEY
+        exec python -m uvicorn app:app --no-access-log --host 0.0.0.0 --port 8000
+    ports: ["127.0.0.1:8001:8000"]
+    volumes:
+      - type: bind
+        source: ${PROOFLINE_DECIDE_DIR:-${HOME}/.cache/proofline-cpu/decide}
+        target: /opt/cpu/decide
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${PROOFLINE_BGE_DIR:-${HOME}/.cache/proofline-bge/bge}
+        target: /opt/cpu/bge
+        read_only: true
+        bind: {create_host_path: false}
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/ready',timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+secrets:
+  groq_key:
+    environment: GROQ_API_KEY
+volumes:
+  nameddata: {}

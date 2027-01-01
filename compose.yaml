@@ -1,13 +1,33 @@
 x-app: &app
-  build: .
+  build:
+    context: .
+    args: {LOCAL_AI: "1"}
   environment:
-    DATABASE_URL: postgresql+psycopg://proof:proof_local@db:5432/proof
+    DATABASE_URL: postgresql+psycopg://proof:${PROOFLINE_DB_PASSWORD:?Run bash deploy.sh recommended up}@db:5432/proof
     EXTERNAL_WORKER: "1"
-    OPENAI_API_KEY: ${OPENAI_API_KEY:-}
-    TYPESAFE_API_KEY: ${TYPESAFE_API_KEY:-}
-    WORKSPACE_KEY: ${WORKSPACE_KEY:-}
-    MANAGER_KEY: ${MANAGER_KEY:-}
-    NOTIFY_URL: ${NOTIFY_URL:-}
+    PROOFLINE_DEPLOYMENT: recommended
+    PROOFLINE_ACCESS_FILE: /run/secrets/people
+    PROOFLINE_READER: nuextract3
+    PROOFLINE_READER_BUDGET: "1"
+    PROOFLINE_OCR: tesseract
+    EMBEDDINGS: "1"
+    PROOFLINE_DECIDE_DIR: /opt/cpu/decide
+    PROOFLINE_BGE_DIR: /opt/cpu/bge
+    HF_HUB_OFFLINE: "1"
+    OMP_NUM_THREADS: "2"
+    OPENBLAS_NUM_THREADS: "1"
+  secrets: [people]
+  volumes:
+    - type: bind
+      source: ${PROOFLINE_DECIDE_DIR:-${HOME}/.cache/proofline-cpu/decide}
+      target: /opt/cpu/decide
+      read_only: true
+      bind: {create_host_path: false}
+    - type: bind
+      source: ${PROOFLINE_BGE_DIR:-${HOME}/.cache/proofline-bge/bge}
+      target: /opt/cpu/bge
+      read_only: true
+      bind: {create_host_path: false}
   depends_on:
     db:
       condition: service_healthy
@@ -15,15 +35,19 @@ services:
   db:
     image: pgvector/pgvector:pg16
     environment:
-      POSTGRES_USER: proof
-      POSTGRES_PASSWORD: proof_local
+      POSTGRES_USER: bootstrap
+      POSTGRES_PASSWORD: ${PROOFLINE_ADMIN_PASSWORD:?Use deploy.sh}
+      PROOFLINE_DB_PASSWORD: ${PROOFLINE_DB_PASSWORD:?Use deploy.sh}
       POSTGRES_DB: proof
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U proof -d proof"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U bootstrap -d proof"]
       interval: 3s
       timeout: 3s
       retries: 20
-    volumes: [proofdata:/var/lib/postgresql/data]
+    volumes:
+      - nameddata:/var/lib/postgresql/data
+      - ./migrations/enable_vector.sql:/docker-entrypoint-initdb.d/01-vector.sql:ro
+      - ./migrations/local_user.sql:/docker-entrypoint-initdb.d/02-local-user.sql:ro
   api:
     <<: *app
     ports: ["127.0.0.1:8000:8000"]
@@ -32,10 +56,37 @@ services:
       interval: 4s
       timeout: 4s
       retries: 15
+  ollama:
+    image: ollama/ollama:${PROOFLINE_OLLAMA_VERSION:-0.40.26}
+    environment:
+      OLLAMA_HOST: 127.0.0.1:11434
+      OLLAMA_NO_CLOUD: "1"
+      OLLAMA_MODELS: /models
+      OLLAMA_NUM_PARALLEL: "1"
+      OLLAMA_KEEP_ALIVE: 3m
+    volumes:
+      - type: bind
+        source: ${OLLAMA_MODELS:-${HOME}/.ollama/models}/blobs
+        target: /models/blobs
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${OLLAMA_MODELS:-${HOME}/.ollama/models}/manifests
+        target: /models/manifests
+        read_only: true
+        bind: {create_host_path: false}
   worker:
     <<: *app
+    network_mode: service:ollama
+    healthcheck:
+      test: ["CMD", "python", "-c", "import httpx; httpx.get('http://api:8000/ready', trust_env=False).raise_for_status()"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
     command: ["python","app.py"]
     depends_on:
+      ollama:
+        condition: service_started
       api:
         condition: service_healthy
   n8n:
@@ -43,6 +94,9 @@ services:
     image: docker.n8n.io/n8nio/n8n:2
     ports: ["127.0.0.1:5678:5678"]
     volumes: [n8ndata:/home/node/.n8n]
+secrets:
+  people:
+    file: ${PROOFLINE_PEOPLE:-./.demo/recommended.people.json}
 volumes:
-  proofdata: {}
+  nameddata: {}
   n8ndata: {}
