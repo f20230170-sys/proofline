@@ -8,6 +8,9 @@ model-assisted invoice in review. Missing evidence still needs independent resol
 
 ## Groq
 
+For a separate opt-in container setup, see [Groq on Docker](DEPLOYMENT.md#groq-on-docker).
+The three local-only profiles do not accept hosted keys.
+
 For an opt-in hosted **text** reader instead of local NuExtract, use the normal
 PostgreSQL startup, not the isolated demo flags or local-only Compose profiles.
 Use synthetic files only. Select a dedicated ledger, not a production database.

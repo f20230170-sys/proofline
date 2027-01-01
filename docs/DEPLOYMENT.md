@@ -1,10 +1,10 @@
 # Phase 6.5 · Local deployment and verification
 
 For the native PostgreSQL review use `bash run.sh --demo` (see [prerequisites](../README.md)).
-Normal `bash run.sh` without flags uses persistent PostgreSQL and is the only launcher
-for the [opt-in Groq reader](LOCAL_READING.md#groq). Existing Compose profiles are
+Normal `bash run.sh` without flags uses persistent PostgreSQL and is the native launcher
+for the [opt-in Groq reader](LOCAL_READING.md#groq). See [Groq on Docker](#groq-on-docker) for the separate opt-in stack. The three offline Compose profiles are
 local-only and never forward hosted reader keys. Use **lightweight** only for the
-legacy SQLite compatibility walkthrough. For the full advisory path switch to **recommended**. For reader comparisons reserve **evaluation** for a separate ledger. All examples are for synthetic data on one trusted machine. These stacks use disposable local sign-in. Do not put a public tunnel in front of them.
+legacy SQLite compatibility walkthrough. For the full advisory path switch to **recommended**. For reader comparisons reserve **evaluation** for a separate ledger. All examples are for synthetic data on one trusted machine. The three offline stacks use disposable local sign-in. Do not put a public tunnel in front of them.
 
 | Mode | Runtime | Models and route | What it demonstrates |
 | --- | --- | --- | --- |
@@ -77,3 +77,28 @@ One Linux x86-64 run per profile, starting uvicorn and where applicable a separa
 These checks used local processes. Docker Engine was unavailable. No container build, Compose service start, resource measurement inside containers, native Mac run or public deployment is implied. CI is configured to validate the Compose inputs and exercise lightweight on the next eligible run. For the other two, record host architecture, available memory, image versions, preflight, cold and warm timings, stats and the four outcomes separately. The local mobile scan, Ollama text/image and live pgvector retrieval probes are separate checks.
 
 Separate offline probes used the installed mobile reader on one synthetic scan (review, zero generative calls) and GLiNER + BGE with pgvector on a fresh restricted-role database using the deployment SQL. The integration test returned the expected top citation for six of six synthetic queries. This is a compatibility check, not independent accuracy evidence. YAML parsing and a CLI stub checked service layouts and command selection without a Docker daemon.
+
+## Groq on Docker
+
+Use this standalone stack only on your own Mac, never for public hosting. It runs
+the demo identity on loopback with the worker inside the API, Tesseract, GLiNER,
+BGE and a separate persistent PostgreSQL database. No Ollama, named logins or
+access to the native ledger. The [Groq data and cost boundary](LOCAL_READING.md#groq)
+applies: eligible invoices can send printed values to Groq and may incur charges.
+
+Use the same shell as your native run, with GROQ_API_KEY exported and the two
+[model snapshots](RETRIEVAL.md) installed. Do not paste secrets in chat, save
+them in the repository or pass them as command arguments.
+
+~~~bash
+bash groq.sh up
+bash groq.sh check
+bash groq.sh stats
+bash groq.sh down
+~~~
+
+Open http://127.0.0.1:8001 after startup. The check verifies worker readiness,
+OCR and model files without calling Groq or submitting invoices. Stats shows
+current container usage, not peak memory. Keep the ignored .demo/groq.env
+database credentials with the corresponding volume. Down retains the volume.
+The API reads the Groq key from a runtime Compose secret, not a build argument.
