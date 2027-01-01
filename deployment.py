@@ -26,6 +26,7 @@ def validate(records, dialect):
         os.getenv(k)
         for k in (
             "OPENAI_API_KEY",
+            "GROQ_API_KEY",
             "TYPESAFE_API_KEY",
             "NOTIFY_URL",
             "LANGSMITH_API_KEY",

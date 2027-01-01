@@ -1,3 +1,5 @@
+import { isInvoiceReader } from "../utils/language";
+
 export function Coverage({ rows, open }: any) {
   const lanes: [string, (x: any) => boolean][] = [
     [
@@ -6,11 +8,8 @@ export function Coverage({ rows, open }: any) {
     ],
     ["Text read from scans", (x) => !x.cached && x.insights.ocr],
     [
-      "NuExtract reader used",
-      (x) =>
-        x.calls.some((c: any) =>
-          ["nuextract3", "nuextract3-image"].includes(c.model),
-        ),
+      "Generative reader used",
+      (x) => x.calls.some(isInvoiceReader),
     ],
     ["Reused a prior reading", (x) => x.cached],
     [

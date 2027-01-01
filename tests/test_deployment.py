@@ -54,6 +54,10 @@ def test_profiles_require_identity_and_no_providers_by_default(store, monkeypatc
     deployment.validate([app.LOCAL], "sqlite")
     with pytest.raises(RuntimeError):
         deployment.validate([app.LOCAL], "postgresql")
+    with monkeypatch.context() as patch:
+        patch.setenv("GROQ_API_KEY", "synthetic")
+        with pytest.raises(RuntimeError, match="external"):
+            deployment.validate([app.LOCAL], "sqlite")
     monkeypatch.setenv("OPENAI_API_KEY", "synthetic")
     with pytest.raises(RuntimeError, match="external"):
         deployment.validate([app.LOCAL], "sqlite")

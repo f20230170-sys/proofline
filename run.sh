@@ -14,7 +14,7 @@ case "${1:-}" in
     # Set isolation BEFORE importing app, pytest or any model adapter.
     unset PROOFLINE_DEPLOYMENT PROOFLINE_ENABLE_JEV
     unset PROOFLINE_PROBE_PID WORKSPACE_KEY MANAGER_KEY
-    unset TEST_DATABASE_URL DATABASE_URL OPENAI_API_KEY TYPESAFE_API_KEY NOTIFY_URL
+    unset TEST_DATABASE_URL DATABASE_URL GROQ_API_KEY OPENAI_API_KEY TYPESAFE_API_KEY NOTIFY_URL
     unset PROOFLINE_ACCESS_FILE EXTERNAL_WORKER
     unset PROOFLINE_SAFE_TRACING LANGSMITH_API_KEY LANGCHAIN_API_KEY
     unset PROOFLINE_ORDER_LOOKUP PROOFLINE_READER_BUDGET
@@ -52,8 +52,10 @@ if [ ! -r .venv/bin/activate ] || ! .venv/bin/python -m pip --version >/dev/null
 fi
 . .venv/bin/activate
 if [[ ${1:-} == --check* ]]; then
-  # App imports during collection must not even open the default local ledger.
-  export DATABASE_URL=sqlite:///:memory:
+  # Legacy Mac unit checks use an isolated fixture. PostgreSQL creates its own cluster.
+  if [ "$1" != "--check-postgres" ]; then
+    export DATABASE_URL=sqlite:///:memory:
+  fi
   python -c 'import platform, sys
 print(platform.system(), platform.machine(), sys.version.split()[0])
 if sys.version_info[:2] != (3,12):
@@ -62,7 +64,7 @@ if sys.version_info[:2] != (3,12):
   python -m pip check
 fi
 if [ "${1:-}" = --check-postgres ]; then
-  exec python tests/check_postgres.py
+  exec env PYTHONPATH=. python tests/check_postgres.py
 fi
 
 if [ "${1:-}" = --check-models ]; then
@@ -136,14 +138,15 @@ if [ "$#" -eq 1 ]; then
     *) unset PROOFLINE_READER ;;
   esac
   unset PROOFLINE_DEPLOYMENT PROOFLINE_ENABLE_JEV
-  unset PROOFLINE_ACCESS_FILE OPENAI_API_KEY TYPESAFE_API_KEY NOTIFY_URL EXTERNAL_WORKER
+  unset PROOFLINE_ACCESS_FILE GROQ_API_KEY OPENAI_API_KEY TYPESAFE_API_KEY NOTIFY_URL EXTERNAL_WORKER
   unset PROOFLINE_SAFE_TRACING PROOFLINE_ORDER_LOOKUP
   unset LANGSMITH_TRACING LANGCHAIN_TRACING_V2 LANGSMITH_API_KEY LANGCHAIN_API_KEY
   export LANGSMITH_TRACING=false LANGCHAIN_TRACING_V2=false
   mkdir -p .demo
   demo_dir=$(mktemp -d .demo/session.XXXXXXXX)
-  export DATABASE_URL="sqlite:///$demo_dir/proofline.db"
+  unset DATABASE_URL
   if [ "$1" = "--lightweight" ]; then
+    export DATABASE_URL="sqlite:///$demo_dir/proofline.db"
     unset PROOFLINE_DECIDE_DIR PROOFLINE_BGE_DIR
     export PROOFLINE_DEPLOYMENT=lightweight PROOFLINE_OCR=tesseract
     export EMBEDDINGS=0 PROOFLINE_READER=off PROOFLINE_READER_BUDGET=1
@@ -156,12 +159,12 @@ if [ "$#" -eq 1 ]; then
       echo "Individual sign-in: open $PROOFLINE_ACCESS_FILE locally. Do not share its keys."
     fi
   fi
-  echo "Synthetic demo: fresh ledger at $demo_dir/proofline.db; external integrations disabled."
+  if [ "$1" != "--lightweight" ]; then
+    exec python postgres_demo.py "$1"
+  fi
+  echo "Legacy lightweight ledger at $demo_dir/proofline.db; external integrations disabled."
 fi
 if ! command -v tesseract >/dev/null; then echo "Tesseract missing. Install it to enable OCR."; fi
-if [ "${1:-}" = --demo ] && [ "${PROOFLINE_PORTFOLIO:-0}" = 1 ]; then
-  python portfolio_demo.py
-fi
 if [ "${1:-}" = --lightweight ]; then
   exec python -m uvicorn demo_access:walkthrough --factory --no-proxy-headers --no-access-log --host 127.0.0.1 --port 8000
 fi

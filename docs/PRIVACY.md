@@ -39,7 +39,7 @@ real credentials. These modes discard external adapter settings.
   never both. This is not the hosted projection. Loopback only, no network
   proxy or redirects. Disable cloud and debug logs on that daemon. Do not
   enable this on untrusted machines. No automatic downloads or paid fallback.
-- **Hosted reading.** Only the selected hosted benchmark with separate approval
+- **Hosted reading.** Only the selected Groq reader or hosted benchmark with separate approval
   and a key may make one extraction request. It uses at most 32
   whole labelled date, amount, percentage or currency values. Never send a
   rendered page, PDF, full OCR transcript, identity fields or free-form prose.

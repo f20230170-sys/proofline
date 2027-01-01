@@ -1,3 +1,4 @@
+import { isInvoiceReader as reader } from "../utils/language";
 import { usage } from "../utils/usage";
 import { explain, searchName, readerName } from "../utils/language";
 import {
@@ -52,13 +53,6 @@ function Distribution({ title, rows, group, subtitle, kind }: any) {
     </section>
   );
 }
-const reader = (c: any) =>
-  !c.task &&
-  [
-    "nuextract3",
-    "nuextract3-image",
-    ...["gpt-5.4-mini", "gpt-5.4-nano"],
-  ].includes(c.model);
 const named = (c: any) =>
   c.task === "po_comparison"
     ? "Order advice"
@@ -249,7 +243,7 @@ export function Performance({ jobs, open }: any) {
             if (route === "local") return source + " · standard checks only";
             return source + " · " + explain(route);
           }}
-          subtitle="Standard checks read fields without a generative model. NuExtract can help with unclear values. A reading is not an approval. Cached reads are excluded."
+          subtitle="Standard checks read fields without a generative model. The selected reader can suggest unclear values. A reading is not an approval. Cached reads are excluded."
         />
         <Distribution
           rows={matches}
@@ -359,7 +353,7 @@ export function Performance({ jobs, open }: any) {
           </small>
         </div>
         <p>
-          GLiNER recommends orders. NuExtract reads invoice fields. A successful
+          GLiNER recommends orders. The invoice reader suggests field values. A successful
           response does not prove accuracy. Selecting a provider shows all calls
           for its invoices.
         </p>

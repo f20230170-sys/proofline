@@ -1,5 +1,7 @@
 .venv/
 .env
+.env.*
+!.env.example
 web/node_modules/
 web/dist/
 __pycache__/

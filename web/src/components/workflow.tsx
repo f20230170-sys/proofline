@@ -1,4 +1,4 @@
-import { explain, readerName, searchName } from "../utils/language";
+import { explain, isInvoiceReader, readerName, searchName } from "../utils/language";
 import { clean, issues } from "../utils/reviewer";
 import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -153,7 +153,7 @@ export function buildTrace(r: any, events: Entry[]): Stage[] {
     ex.calls?.filter(
       (c: any) =>
         (!c.task && typeof c.status === "number") ||
-        (!c.task && c.model?.startsWith("nuextract")),
+        isInvoiceReader(c),
     ) || [];
   const choices = match?.attempts || [];
   const iddata = [data.vendor, data.name].filter(Boolean).join(" · ");
@@ -414,7 +414,7 @@ export function buildTrace(r: any, events: Entry[]): Stage[] {
       title: "Choose reader",
       icon: GitBranch,
       purpose:
-        "Use the PDF text first. If fields are uncertain, NuExtract can suggest values. Check them against the original before relying on them.",
+        "Use the PDF text first. If fields are uncertain, the selected reader can suggest values. Check them against the original before relying on them.",
       input: read ? readerName(ex.method) : "No route recorded",
       output: ex.cached
         ? "Reused extraction"

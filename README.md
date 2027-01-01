@@ -49,14 +49,24 @@ Optional checks, run **one at a time** after the core check:
   [GLiNER](docs/SYSTEM_ONE.md) and [BGE](docs/RETRIEVAL.md) checkpoints in the
   documented locations, or the directories explicitly exported there. Read
   “Not checked” as missing verification, not a pass. No model installation.
-- `bash run.sh --check-postgres`: optional full regression with locally installed
+- `bash run.sh --check-postgres`: full regression with locally installed
   PostgreSQL tools and matching pgvector. Put their pg_config on PATH first.
   The helper starts a temporary cluster on a random loopback port, checks its
   data directory, creates a test database and extension there and checks all
   planned scenarios. Never pass an existing database URL. No running service
-  required. The demo uses SQLite even if this optional check is unavailable.
+  required. The demo also needs PostgreSQL tools; only the full check requires pgvector.
 
-**First run or clean demo** (starts a new, synthetic local SQLite ledger):
+**First run or clean demo** (temporary PostgreSQL, loopback only):
+
+Install PostgreSQL binaries first. On a Mac with Homebrew, for example:
+
+```bash
+brew install postgresql@16
+export PATH="$(brew --prefix postgresql@16)/bin:$PATH"
+```
+
+No running database service is needed for the temporary demo. Do not run it as root.
+The temporary ledger is discarded on shutdown. Use the persistent setup below to keep data.
 
 ```bash
 bash run.sh --demo
@@ -67,11 +77,20 @@ with npm if the build is missing or the UI entry point or styles are newer. Git 
 The demo disables external providers, automatic model downloads, tracing and notifications
 in the app process. It ignores inherited database and external-worker settings.
 It retains workspace/manager key checks if configured. Never use private documents.
-Each demo directory under `.demo/` is ignored by Git. To continue an existing ledger,
-use `bash run.sh` without the flag and set `DATABASE_URL` to the printed SQLite path
-(`sqlite:///...`); without a URL this instead opens the default `proofline.db`.
-Stop the previous server first with Ctrl+C. Running without the flag respects
-any integration settings already exported in the terminal.
+
+**Persistent ledger** (normal startup, no flag): use a dedicated PostgreSQL database.
+The default is `postgresql+psycopg://localhost/proofline`. With a local PostgreSQL
+service running and an account allowed to create databases, run `createdb -h localhost proofline`
+once, then `bash run.sh`. For a managed database export the backend `DATABASE_URL`
+instead. The driver accepts `postgres://`, `postgresql://` or `postgresql+psycopg://`.
+Do not use the regression database. Set the same URL and reader settings for an external worker.
+Provision the vector extension before first startup if using vector search.
+Migrations initialize a new register; this does not copy an old SQLite ledger.
+Existing SQLite files are untouched. Only the explicitly selected legacy lightweight
+walkthrough still uses SQLite by design. Stop the previous process before switching.
+
+**Optional Groq extraction**: see [setup, data boundary and fallback](docs/LOCAL_READING.md#groq).
+Normal startup respects exported integration settings. Use only synthetic invoices.
 
 In a second terminal:
 
@@ -79,7 +98,7 @@ In a second terminal:
 curl -fsS http://127.0.0.1:8000/health
 ```
 
-Expect `{"database":"sqlite","status":"ok"}`. Open [Overview](http://127.0.0.1:8000)
+Expect `{"database":"postgresql","status":"ok"}`. Open [Overview](http://127.0.0.1:8000)
 or [API docs](http://127.0.0.1:8000/docs). Processing 01 consumes the last six
 units of PO-8101. Try 06 for a duplicate rejection, then 11 for a distinct invoice
 held for insufficient balance. The purchase register is in `samples/procurement.xlsx`
@@ -203,7 +222,7 @@ debiting approvals again. Use a fresh demo if history is unnecessary.
 
 ## Alternative Docker path
 
-For a named, CPU-only local workspace run `bash run.sh --lightweight` or `bash deploy.sh lightweight up`. [Choose a deployment, check the worker and test four synthetic invoices](docs/DEPLOYMENT.md). The larger profiles add PostgreSQL, a separate worker and local advice. Stop one before starting another. Use only synthetic documents and keep the individual keys private. Raw Compose startup now requires prepared settings. Existing volumes are preserved separately.
+For a named, PostgreSQL workspace run `bash run.sh --teams`. For the legacy SQLite version use `bash run.sh --lightweight` or `bash deploy.sh lightweight up`. [Choose a deployment, check the worker and test four synthetic invoices](docs/DEPLOYMENT.md). The larger profiles add PostgreSQL, a separate worker and local advice. Stop one before starting another. Use only synthetic documents and keep the individual keys private. Raw Compose startup now requires prepared settings. Existing volumes are preserved separately.
 
 After editing web/src use Node 24 and `cd web && npm ci && npm run build && cd ..` before starting the server. Production assets are served by FastAPI. The Vite dev server alone does not run the API.
 
@@ -384,7 +403,7 @@ on hold even when a model has a favourite. Explicit orders skip the classifier.
 
 For native runs, explicitly export only the options you intend to use. The local Compose launcher uses dedicated profile settings and does not pass through provider credentials. Never commit keys or enable external integrations without permission.
 
-- `PROOFLINE_READER` is off by default. Use the local arms below or, **only with cost and data approval**, choose the separate `nano` or `mini` benchmark arm plus OPENAI_API_KEY. Hosted readers never receive invoice text or pixels wholesale. A key by itself no longer activates a paid reader. No retries or second extraction provider within an attempt.
+- `PROOFLINE_READER` is off by default. For the hosted demo see [Groq](docs/LOCAL_READING.md#groq). Use the local arms below or, **only with cost and data approval**, choose the separate `nano` or `mini` benchmark arm plus OPENAI_API_KEY. Hosted readers never receive invoice text or pixels wholesale. A key by itself no longer activates a paid reader. No retries or second extraction provider within an attempt.
 - PROOFLINE_ENABLE_JEV=1 plus TYPESAFE_API_KEY enables optional external Jev advice when GLiNER is not configured, unavailable or below threshold. Explicit abstention does not escalate. Product descriptions use per-request token aliases. Local evidence retains the originals. Inspect recorded answers under decision evidence. The application uses deterministic matches for approval. [Phase 4](docs/RETRIEVAL.md) uses explicitly installed BGE for candidate retrieval and evidence. Enable the vector extension before migration 006 for the PostgreSQL index; otherwise use local cosine. No vendor cost or accuracy advantage is claimed.
 - Optional NOTIFY_URL is for an approved local event receiver only. Keep it unset for the demo. Receivers must deduplicate event_id. Use [the local automation guide](docs/AUTOMATION.md) for bounded delivery, recovery and the two inactive n8n templates. No external mail or payments.
 - Tracing is off by default. PROOFLINE_SAFE_TRACING=1 and LANGSMITH_API_KEY together enable optional processing summaries. Never enable automatic graph tracing. Demo and teams startup discard these settings. No hosted service was tested.

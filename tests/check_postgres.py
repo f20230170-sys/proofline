@@ -7,14 +7,12 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from sqlalchemy import create_engine
+
 from temporary_pg import binaries, connection_pool, disposable_pg
 
 
 def verify():
-    if (
-        os.environ.get("TEST_DATABASE_URL")
-        or os.environ.get("DATABASE_URL") != "sqlite:///:memory:"
-    ):
+    if os.environ.get("TEST_DATABASE_URL") or os.environ.get("DATABASE_URL"):
         sys.exit("Use bash run.sh --check-postgres for an isolated environment.")
     tools = binaries()
     if not tools:

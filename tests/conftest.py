@@ -27,6 +27,7 @@ def store(tmp_path, monkeypatch, reference_ledger, request):
         "PROOFLINE_READER",
         "PROOFLINE_OCR",
         "OPENAI_API_KEY",
+        "GROQ_API_KEY",
         "TYPESAFE_API_KEY",
         "PROOFLINE_ENABLE_JEV",
         "PROOFLINE_DEPLOYMENT",

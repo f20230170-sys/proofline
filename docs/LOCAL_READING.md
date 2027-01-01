@@ -6,6 +6,40 @@ An uncertain reading can buy at most one proposal; it never buys permission to p
 Successful corroboration, disagreement, a timeout and malformed JSON all leave a
 model-assisted invoice in review. Missing evidence still needs independent resolution.
 
+## Groq
+
+For an opt-in hosted **text** reader instead of local NuExtract, use the normal
+PostgreSQL startup, not the isolated demo flags or local-only Compose profiles.
+Use synthetic files only. Select a dedicated ledger, not a production database.
+In an interactive Bash terminal, with the backend dependencies installed:
+
+```bash
+export PROOFLINE_READER=groq PROOFLINE_READER_BUDGET=1
+read -rs -p "Groq API key: " GROQ_API_KEY; echo
+export GROQ_API_KEY
+bash run.sh
+```
+
+Alternatively supply those variables to the backend and worker through the host's
+secret settings. Never use a browser variable or commit a key. A .env file is not
+automatically loaded by run.sh. On shutdown, unset GROQ_API_KEY and PROOFLINE_READER.
+A key alone will not enable the reader. No NuExtract or Ollama service is needed in
+this mode. A missing key leaves only the normal local PDF and OCR checks active.
+
+An uncertain reading with eligible evidence can make one request to the fixed Groq
+chat endpoint for `openai/gpt-oss-20b` using strict JSON Schema. Projection is capped
+at 32 labelled dates, currency codes, percentages or amounts. No PDF, page pixels,
+vendor names, identifiers, bank details or free text are intentionally forwarded.
+Even projected values can be sensitive. Review the [privacy boundary](PRIVACY.md)
+before enabling. Usage can be rate-limited or billable; there is no automatic switch
+to another provider. The UI reports token usage if available, not an assumed bill.
+
+A timeout, quota error, malformed output or conflicting suggestion leaves the invoice
+for review. Suggestions cannot approve, consume PO balance or bypass evidence checks.
+A successful suggestion is still subject to the same human review. GLiNER remains
+separate, advisory only. For a keyless contract check run
+`python -m pytest tests/test_groq.py` against a disposable test ledger.
+
 ## Select one reader, not a sequence
 
 Use a native checkout. Defaults are Tesseract and no generative model. Start with
@@ -17,6 +51,7 @@ after changing them. **An API key alone no longer enables hosted extraction.**
 | off (default) | Nothing. Templates and local OCR still work. |
 | nuextract3 | Local Ollama only: bounded digital or OCR text including supplier information. No preview. |
 | nuextract3-image | Local Ollama only: one upright RGB PNG of the whole page. No transcript or other attachment. |
+| groq | Groq GPT-OSS 20B; one hosted request using only the allowlisted printed values below. |
 | nano or mini | Separate opt-in hosted benchmark arms. One projected request to the existing structured GPT adapter; needs an approved key and expense. Not a local fallback. |
 
 `PROOFLINE_READER_BUDGET=0` disables every arm. 1 is the default, legacy 2 is clamped
@@ -108,7 +143,7 @@ in the same shell as the server. This requires ps (procps).
 2. Text: skip empty, truncated or >2,000 UTF-8 bytes; image: only one page,
    0.95 MP target, bounded sides and encoded size. The direct request substitutes
    pixels **for** model input text, not for independent PDF/OCR evidence. It does
-   not turn a guessed amount into a source. Only the hosted benchmark path uses
+   not turn a guessed amount into a source. Only the explicitly selected hosted readers use
    the existing printed-value projection; never send it pixels or full text.
 3. Fixed tag and native /api/chat on 127.0.0.1:11434, no inherited HTTP proxies
    or redirects. One template message (printed labels and typed rows) and one

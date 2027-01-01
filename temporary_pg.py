@@ -1,4 +1,4 @@
-"""Local PostgreSQL process for T085 only. Never accept a server, URL or data directory."""
+"""Disposable loopback PostgreSQL for synthetic demos and regression tests. Never accept a server, URL or data directory."""
 
 import os
 import secrets

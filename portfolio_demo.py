@@ -1,24 +1,25 @@
 """Run the complete teaching portfolio before starting the local demo server."""
 
 import json
-import os
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 
 
-def main():
-    url = os.environ.get("DATABASE_URL", "")
-    if (
-        not url.startswith("sqlite:///.demo/session.")
-        or Path(url.removeprefix("sqlite:///")).exists()
-    ):
-        raise SystemExit(
-            "Use PROOFLINE_PORTFOLIO=1 bash run.sh --demo with a fresh demo database."
-        )
+def main(cluster):
     import app
     import guided
     from comparison.portfolio import coverage
+
+    # Never seed an operator's persistent ledger, even if given a production URL.
+    if app.db.url != cluster.url:
+        raise SystemExit("Portfolio requires a fresh demo cluster.")
+    with app.db.connect() as c:
+        if not cluster.data.samefile(
+            c.exec_driver_sql("SHOW data_directory").scalar_one()
+        ):
+            raise SystemExit("Unexpected demo database.")
+        if c.exec_driver_sql("SELECT to_regclass('jobs')").scalar():
+            raise SystemExit("Portfolio requires an empty ledger.")
 
     app.init()
     names = sorted(app.overview()["samples"]) + [x["file"] for x in guided.catalogue()]
@@ -47,4 +48,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit("Use PROOFLINE_PORTFOLIO=1 bash run.sh --demo.")

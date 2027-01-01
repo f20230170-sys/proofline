@@ -96,6 +96,7 @@ if __name__ == "__main__":
             print(json.dumps({"peak_service_and_direct_children_kib": peak[0] or None}))
 
     os.environ.pop("OPENAI_API_KEY", None)
+    os.environ.pop("GROQ_API_KEY", None)
     os.environ.pop("PROOFLINE_READER_BUDGET", None)
     if sys.argv[1:] == ["mobile"]:
         measure("mobile", scan(), ocr="mobile")

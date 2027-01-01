@@ -1,6 +1,10 @@
 # Phase 6.5 · Local deployment and verification
 
-For the take-home review use **lightweight**. For the full advisory path switch to **recommended**. For reader comparisons reserve **evaluation** for a separate ledger. All examples are for synthetic data on one trusted machine. These stacks use disposable local sign-in. Do not put a public tunnel in front of them.
+For the native PostgreSQL review use `bash run.sh --demo` (see [prerequisites](../README.md)).
+Normal `bash run.sh` without flags uses persistent PostgreSQL and is the only launcher
+for the [opt-in Groq reader](LOCAL_READING.md#groq). Existing Compose profiles are
+local-only and never forward hosted reader keys. Use **lightweight** only for the
+legacy SQLite compatibility walkthrough. For the full advisory path switch to **recommended**. For reader comparisons reserve **evaluation** for a separate ledger. All examples are for synthetic data on one trusted machine. These stacks use disposable local sign-in. Do not put a public tunnel in front of them.
 
 | Mode | Runtime | Models and route | What it demonstrates |
 | --- | --- | --- | --- |

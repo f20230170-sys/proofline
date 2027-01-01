@@ -52,6 +52,7 @@ export function searchName(code?: string, fallback = "Order number lookup") {
 }
 export function readerName(name?: string) {
   if (!name) return "Reader not recorded";
+  if (name === "openai/gpt-oss-20b") return "Groq · GPT-OSS 20B";
   if (/extract3|nu.?extract/i.test(name))
     return "NuExtract" + (/image/i.test(name) ? " · image" : "");
   if (/^local$/i.test(name)) return "Standard field checks";
@@ -59,3 +60,13 @@ export function readerName(name?: string) {
   if (/ocr/i.test(name)) return "Text from a scan";
   return name;
 }
+
+export const isInvoiceReader = (c: any) =>
+  !c.task &&
+  [
+    "nuextract3",
+    "nuextract3-image",
+    "openai/gpt-oss-20b",
+    "gpt-5.4-mini",
+    "gpt-5.4-nano",
+  ].includes(c.model);

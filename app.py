@@ -19,6 +19,7 @@ from fastapi.staticfiles import StaticFiles
 from langsmith import tracing_context
 from prometheus_client import Counter, generate_latest
 from sqlalchemy import bindparam, create_engine, event, text
+from sqlalchemy.engine import make_url
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.exceptions import HTTPException as StarletteError
 
@@ -48,8 +49,20 @@ from rules import suggest as suggest
 from storage import migrate, provision
 
 base = Path(__file__).parent
+
+
+def database_url():
+    # Accept conventional hosting URLs without relying on a second psycopg driver.
+    url = make_url(
+        os.getenv("DATABASE_URL", "postgresql+psycopg://localhost/proofline")
+    )
+    if url.drivername in ("postgres", "postgresql"):
+        return url.set(drivername="postgresql+psycopg")
+    return url
+
+
 db = create_engine(
-    os.getenv("DATABASE_URL", "sqlite:///proofline.db"),
+    database_url(),
     pool_pre_ping=True,
     hide_parameters=True,
 )

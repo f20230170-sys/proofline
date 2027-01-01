@@ -60,6 +60,7 @@ fields = dict(
 )
 
 
+GROQ_MODEL = "openai/gpt-oss-20b"
 MODEL_CHAIN = ("gpt-5.4-nano", "gpt-5.4-mini")
 MODEL_PROMPT = (
     "Return printed values as JSON strings using the listed field names. "
@@ -92,6 +93,8 @@ def reader_chain():
     choice = os.getenv("PROOFLINE_READER", "off").lower()
     if choice in (readers.TEXT, readers.VISION):
         return (choice,)
+    if choice == "groq" and os.getenv("GROQ_API_KEY", "").strip():
+        return (GROQ_MODEL,)
     if choice in ("nano", "mini") and os.getenv("OPENAI_API_KEY"):
         return (MODEL_CHAIN[int(choice == "mini")],)
     return ()
@@ -143,15 +146,26 @@ def model(text, images, model_id, calls):
     prompt = MODEL_PROMPT + printed_values(text)
     # Never forward page pixels, even on retry or direct adapter invocation.
     content = [dict(type="text", text=prompt)]
+    if model_id == GROQ_MODEL:
+        endpoint = "https://api.groq.com/openai/v1/chat/completions"
+        key = os.environ["GROQ_API_KEY"].strip()
+        # The Groq chat endpoint does not need OpenAI's storage option.
+        options = {}
+    elif model_id in MODEL_CHAIN:
+        endpoint = "https://api.openai.com/v1/chat/completions"
+        key = os.environ["OPENAI_API_KEY"]
+        options = {"store": False}
+    else:
+        raise ValueError("Unknown hosted reader")
     start = time.monotonic()
     r = httpx.post(
-        "https://api.openai.com/v1/chat/completions",
-        headers={"Authorization": "Bearer " + os.environ["OPENAI_API_KEY"]},
+        endpoint,
+        headers={"Authorization": "Bearer " + key},
         json=dict(
             model=model_id,
             messages=[dict(role="user", content=content)],
             response_format=response_contract(),
-            store=False,
+            **options,
             max_completion_tokens=1500,
             reasoning_effort="low",
         ),

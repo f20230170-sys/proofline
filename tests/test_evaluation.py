@@ -37,6 +37,7 @@ def test_current_reader_meets_reference_in_both_arms(monkeypatch, tmp_path):
         "TEST_DATABASE_URL",
         "PROOFLINE_ACCESS_FILE",
         "OPENAI_API_KEY",
+        "GROQ_API_KEY",
         "TYPESAFE_API_KEY",
         "NOTIFY_URL",
         "LANGSMITH_API_KEY",

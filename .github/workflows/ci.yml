@@ -25,6 +25,8 @@ jobs:
       - run: cd web && npm ci && npm run build
       - run: python -m playwright install --with-deps chromium
       - run: |
+          psql "postgresql://postgres:local@localhost:5432/postgres" -v ON_ERROR_STOP=1 -c "CREATE DATABASE proof_browser"
+          export DATABASE_URL=postgresql+psycopg://postgres:local@localhost:5432/proof_browser
           python -m uvicorn app:app --port 8301 &
           curl --retry 15 --retry-connrefused --retry-delay 1 -fsS http://localhost:8301/health
           python tests/browser.py

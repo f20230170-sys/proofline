@@ -1,5 +1,12 @@
 # Engineering handoff
 
+## Phase 3 · hosted reader and PostgreSQL default
+
+- Normal startup now uses PostgreSQL (psycopg 3). Native demo and team flags use private temporary PostgreSQL. Existing SQLite data is neither moved nor deleted. The legacy lightweight profile stays isolated.
+- [Groq GPT-OSS 20B](LOCAL_READING.md#groq) is an optional replacement for NuExtract on the projected text route. No provider chaining, automatic access from a credential, or approval authority. The local-only profiles still disable hosted readers.
+- Verified on Linux: 508 passing tests on PostgreSQL 16 with pgvector; 116 scenarios mapped. Offline control replay matched every saved row in both modes before updating only the pinned source fingerprint. The production web build passed. The disposable PostgreSQL demo reached health and readiness and seeded all 60 synthetic invoices (35 approved, 20 review, 5 rejected).
+- No live hosted call or deployment. Remaining: live synthetic Groq smoke with operator consent, container build and on-host memory check with the GLiNER weights loaded. No secrets in frontend, images or version control.
+
 ## Phase 2 · modularization complete
 
 - The API and worker still establish the company scope and inject the live engine. Parsing, matching, checkpoint recovery and the lease fence moved to `invoice_pipeline.py`. Both standalone stages now use the same persistence guard. Posting and the review audit live in `invoice_posting.py`; the caller owns the transaction. No route, policy, schema or approval changes.
