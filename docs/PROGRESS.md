@@ -821,3 +821,7 @@ Do not treat a synthetic key directory as production access management.
 
 - Added the local invoice picker and batch receipts to anonymous intake. Scoped PDF access, bounded parsing and preview, cross-visitor isolation, repeat delivery, optional projected reader and separate localhost preview. Keep real invoices out of this evaluation. No sign-in or public key. No team profile changes.
 - Targeted SQLite test suite passed (85 tests, mocked hosted responses). Ruff on changed Python, shell syntax, production web build and local Chromium single-file and mobile-width two-file submissions passed. Browser used a temporary DB with the deployment URL guard replaced by a fixture. Not a full-suite result; see prior workspace failures. No hosted calls. Docker Compose, real Postgres, Mac Docker Desktop, EC2 and external HTTPS still need operator testing. See [demo runbook](PUBLIC-DEMO.md).
+
+### Local preview · Docker Desktop read-only reader
+
+- Use the shared file-backed secret in the preview rather than an environment secret. Keep the private parent outside Git, avoid passing credentials to builds, recreate the reader after replacement and clean up on down/offline. Nine targeted tests passed (stub CLI, disposable DB, mocked Groq). Real Docker Desktop and live inference not run here.

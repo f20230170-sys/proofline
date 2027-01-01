@@ -117,3 +117,4 @@ T115,Read-only simulation,No ledger mutations,07 simulation with before/after st
 T116,Sensitive traces,Redact and constrain transport,Synthetic canaries; hosted projection with no pixels; loopback-only native text/image tests in tests/test_local_readers.py,Passed,tests/test_privacy.py::test_sensitive_trace_boundaries
 T117,Public demo,Anonymous sample runs are isolated and the private deployment still requires its key,Independent HTTPS cookie jars and synthetic invoices,Passed,tests/test_visitors.py
 T118,Public PDF intake,Scoped consent and visitor-only uploads,Offline PDF processing and retries with independent browsers and mock provider limits,Passed,tests/test_demo_upload.py
+T119,Preview secrets,File mount for the read-only reader,Mocked prompt and export with rotation and cleanup,Passed,tests/test_preview_secret.py
