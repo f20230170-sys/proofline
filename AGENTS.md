@@ -137,5 +137,5 @@ Compare generative baseline, Jev hybrid and optimised cascade on the same held-o
 
 Keep the text-only Proofline wordmark and all workflow stages visible, including unused steps. Preserve source references, reviewer permissions and the distinction between previewing and saving R16. Keep benchmark results separate from workspace metrics.
 
-## Anonymous sample preview
-Use only the separate [public demo](docs/PUBLIC-DEMO.md) profile for anonymous visitors. Preserve private role checks, the isolated template and the writer fence. Never expose a named database or pass provider secrets to this profile. Do not publish a host or incur charges without the operator's approval.
+## Anonymous PDF preview
+Use only the separate [visitor demo](docs/PUBLIC-DEMO.md) for unsigned users. Keep named ledgers isolated. Permit only synthetic PDF uploads, keep permission on the job and separate cache keys by reader choice. No key in the API, web client, logs or tracked settings. Offline is the default. Keep the optional projected reader separate and bounded. Never run hosted tests without explicit approval or deploy from this preview without operator approval.

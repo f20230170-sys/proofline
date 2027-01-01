@@ -1,0 +1,6 @@
+services:
+  groq-reader:
+    image: proofline:preview
+secrets:
+  groq_key: !override
+    environment: GROQ_API_KEY

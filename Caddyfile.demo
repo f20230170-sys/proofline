@@ -1,5 +1,12 @@
 {$DEMO_HOST} {
-    request_body {
+    @uploads {
+        path /api/v1/demo/upload
+    }
+    @other not path /api/v1/demo/upload
+    request_body @uploads {
+        max_size 37MB
+    }
+    request_body @other {
         max_size 32KB
     }
     header {

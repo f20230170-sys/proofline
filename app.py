@@ -8,6 +8,7 @@ import threading
 import time
 import uuid
 from contextlib import asynccontextmanager, contextmanager
+from functools import partial
 from pathlib import Path
 
 import httpx
@@ -31,6 +32,7 @@ from prometheus_client import Counter, generate_latest
 from sqlalchemy import bindparam, create_engine, event, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import SQLAlchemyError
+from starlette.datastructures import UploadFile as PostedFile
 from starlette.exceptions import HTTPException as StarletteError
 
 import automation_local
@@ -121,8 +123,12 @@ def lock(c, *, system=False):
     else:
         sql(c, "BEGIN IMMEDIATE")
     # A request that waited behind a reset must not write to the archived run.
-    if not system and current.get().role == "demo" and not (
-        visitor_demo.live(c, org()) if PUBLIC_DEMO else org() == active_demo(c)
+    if (
+        not system
+        and current.get().role == "demo"
+        and not (
+            visitor_demo.live(c, org()) if PUBLIC_DEMO else org() == active_demo(c)
+        )
     ):
         raise HTTPException(409, "The demo changed. Refresh and try again.")
 
@@ -292,9 +298,7 @@ def seed_workspace(c):
     )
     register(
         c,
-        list(
-            csv.reader((root / "procurement.csv").read_text().splitlines())
-        )[1:],
+        list(csv.reader((root / "procurement.csv").read_text().splitlines()))[1:],
     )
 
 
@@ -302,7 +306,7 @@ def submit(raw, name, key=None, source="Upload"):
     return enqueue(raw, name, key, source)[0]
 
 
-def enqueue(raw, name, key, source, *, intake_ref=None):
+def enqueue(raw, name, key, source, *, intake_ref=None, visitor_reader=None):
     if intake_ref is None and key and key.startswith(intake.PREFIX):
         raise HTTPException(422, "Reserved request key")
     if len(raw) > intake.MAX_FILE or not raw.startswith(b"%PDF-"):
@@ -324,6 +328,11 @@ def enqueue(raw, name, key, source, *, intake_ref=None):
         checks=[],
         reason="Waiting for worker",
     )
+    if PUBLIC_DEMO:
+        # This flag is persisted on the job: retrying it cannot grant new consent.
+        r["demo_reader"] = (
+            "groq" if source == "Sample" or visitor_reader == "groq" else "local"
+        )
     if intake_ref is not None:
         r["intake"] = intake_ref
     trace(r, "PDF received")
@@ -339,6 +348,13 @@ def enqueue(raw, name, key, source, *, intake_ref=None):
                 if read(c, old)["digest"] != digest:
                     raise HTTPException(409, "Request key reused for another PDF")
                 return old, True
+        if (
+            PUBLIC_DEMO
+            and not sql(
+                c, "select 1 from files where org=:org and digest=:d", d=digest
+            ).scalar()
+        ):
+            visitor_demo.check_storage(c, org(), len(raw))
         sql(
             c,
             "insert into files(digest,raw,org) values(:d,:raw,:org) on conflict do nothing",
@@ -618,9 +634,13 @@ async def auth(request: Request, response: Response, x_workspace_key: str = Head
     if PUBLIC_DEMO:
         digest = visitor_demo.entry(request, response, api.prefix)
         start = request.method == "PUT" and request.url.path == api.prefix + "/rules"
-        if request.method == "POST" and request.url.path.startswith(api.prefix + "/samples/"):
+        if request.method == "POST" and request.url.path.startswith(
+            api.prefix + "/samples/"
+        ):
             name = request.path_params.get("name")
-            if name not in guided.CASES and name not in {p.name for p in root.glob("*.pdf")}:
+            if name not in guided.CASES and name not in {
+                p.name for p in root.glob("*.pdf")
+            }:
                 raise HTTPException(404)
             start = True
         company = await asyncio.to_thread(
@@ -650,7 +670,9 @@ def ready():
     # Deliberately disclose no queue, workspace, host or provider information.
     try:
         with db.begin() as c:
-            available = automation_local.workers_ready(c, active_companies(c), time.time())
+            available = automation_local.workers_ready(
+                c, active_companies(c), time.time()
+            )
     except SQLAlchemyError:
         available = False
     return JSONResponse(
@@ -720,7 +742,15 @@ def overview(insights: bool = False):
                 if insights
                 else {}
             ),
-            **({"publicDemo": True} if PUBLIC_DEMO else {}),
+            **(
+                {
+                    "publicDemo": True,
+                    "pdfUploads": True,
+                    "groqReader": bool(reader_chain()),
+                }
+                if PUBLIC_DEMO
+                else {}
+            ),
             access=current.get().model_dump(),
             jobs=items,
             operations=summary,
@@ -749,9 +779,13 @@ def reset_demo(workspace: str = Body(embed=True), x_manager_key: str = Header(""
     with db.begin() as c:
         lock(c)
         if workspace != org():
-            raise HTTPException(409, "This demo has already been reset. Refresh the page.")
+            raise HTTPException(
+                409, "This demo has already been reset. Refresh the page."
+            )
         rows = jobs(c)
-        if not rows or any(row.get("source") != "Sample" for row in rows):
+        if not rows or (
+            not PUBLIC_DEMO and any(row.get("source") != "Sample" for row in rows)
+        ):
             raise HTTPException(409, "Only a sample-only demo can be reset.")
         if any(row["status"] in ("QUEUED", "RUNNING") for row in rows):
             raise HTTPException(409, "Wait for processing to finish before resetting.")
@@ -773,6 +807,62 @@ def sample(name: str):
 
 
 api.include_router(intake.routes(enqueue))
+
+# No other multipart routes are reachable via the public proxy guard.
+demo_files = APIRouter(route_class=intake.LimitedMultipart)
+upload_slots = asyncio.Semaphore(2)
+
+
+@demo_files.post("/demo/upload", status_code=202)
+async def visitor_upload(
+    request: Request, response: Response, idempotency_key: str = Header()
+):
+    if not PUBLIC_DEMO:
+        raise HTTPException(404)
+    intake.identifier(idempotency_key)
+    token = visitor_demo.entry(request, response, api.prefix)
+    if upload_slots.locked():
+        raise HTTPException(429, "Uploads are busy. Please retry shortly.")
+    async with upload_slots:
+        async with request.form(max_files=intake.MAX_PARTS, max_fields=1) as data:
+            files = data.getlist("files")
+            choice = data.get("reader", "local")
+            if choice not in ("local", "groq") or (
+                choice == "groq" and not reader_chain()
+            ):
+                raise HTTPException(422, "Reader unavailable. Submit without Groq.")
+            if not files or any(field not in ("files", "reader") for field in data):
+                raise HTTPException(422, "Choose invoice PDFs only.")
+            for f in files:
+                if (
+                    not isinstance(f, PostedFile)
+                    or not (f.filename or "").lower().endswith(".pdf")
+                    or not f.size
+                    or f.size > intake.MAX_FILE
+                    or await f.read(5) != b"%PDF-"
+                ):
+                    raise HTTPException(
+                        422, "Choose valid PDF invoices up to 12 MB each."
+                    )
+                await f.seek(0)
+
+            def save():
+                company = visitor_demo.resolve(
+                    db, token, True, lock, create_demo, seed_guest
+                )
+                with acting_as(LOCAL.model_copy(update={"org": company})):
+                    return intake.deliver(
+                        partial(enqueue, visitor_reader=choice),
+                        files,
+                        "Upload",
+                        idempotency_key,
+                        [str(n) for n in range(len(files))],
+                    )
+
+            return await asyncio.to_thread(save)
+
+
+api.include_router(demo_files)
 
 
 @api.post("/invoices", status_code=202)
@@ -897,6 +987,16 @@ def preview(i: str, page: int, field: str = ""):
             ).scalar()
         )
     try:
+        if PUBLIC_DEMO and r.get("source") != "Sample":
+            if page < 1:
+                raise ValueError()
+            import demo_pdf
+
+            source = r.get("ex", {}).get("sources", {}).get(field)
+            original = r.get("ex", {}).get("evidence", {}).get(field)
+            return Response(
+                demo_pdf.run(raw, page, source, original), media_type="image/png"
+            )
         doc = fitz.open(stream=raw, filetype="pdf")
         if not 1 <= page <= len(doc):
             raise ValueError()

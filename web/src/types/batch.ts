@@ -1,5 +1,6 @@
 export type Delivery = {
   group: string;
+  reader?: "local" | "groq";
   busy?: boolean;
   files?: File[];
   error?: string;

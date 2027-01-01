@@ -21,6 +21,20 @@ MAX_RUNS = 2000
 MAX_JOBS = 10000
 MAX_PER_RUN = 75
 MAX_PENDING = 120
+MAX_STORAGE = 2_000_000_000
+MAX_SESSION_BYTES = 108_000_000
+MAX_UPLOAD_REQUESTS = 12
+
+
+def reader_allowed():
+    mode = os.getenv("VISITOR_GROQ", "0")
+    selected = os.getenv("PROOFLINE_READER", "off")
+    return (mode == "0" and selected == "off") or (
+        mode == "1"
+        and selected == "groq"
+        and os.getenv("PROOFLINE_PUBLIC_DEMO") == "1"
+        and os.getenv("PROOFLINE_READER_BUDGET", "1") == "1"
+    )
 
 
 def validate(url):
@@ -48,10 +62,10 @@ def validate(url):
                 "PROOFLINE_ENABLE_JEV",
             )
         )
-        or os.getenv("PROOFLINE_READER", "off") != "off"
+        or not reader_allowed()
     ):
         raise RuntimeError(
-            "Use a separate, offline public demo database without credentials"
+            "Use a separate, public demo database without application credentials"
         )
 
 
@@ -94,7 +108,7 @@ def allocate(c, create, seed):
 
 def resolve(db, digest, start, lock, create, seed):
     # Browsing the sample register is free. A visitor gets a private ledger
-    # only when submitting a bundled sample. Serialise competing first posts.
+    # on the first sample, upload or rule save. Serialise competing first posts.
     with db.begin() as c:
         if start:
             lock(c, system=True)
@@ -144,6 +158,21 @@ def check_capacity(c, org):
         raise HTTPException(503, "Demo at capacity. Please try later.")
 
 
+def check_storage(c, org, size):
+    # PostgreSQL length(bytea) measures bytes without fetching the PDFs.
+    total, session = c.execute(
+        text(
+            "select coalesce(sum(length(raw)),0), "
+            "coalesce(sum(case when org=:org then length(raw) else 0 end),0) from files"
+        ),
+        {"org": org},
+    ).one()
+    if session + size > MAX_SESSION_BYTES:
+        raise HTTPException(429, "Demo storage full. Reset your runs before uploading.")
+    if total + size > MAX_STORAGE:
+        raise HTTPException(503, "Demo storage full. Contact the demo owner.")
+
+
 def entry(request, response, prefix):
     token = request.cookies.get(COOKIE, "")
     if not re.fullmatch("[a-f0-9]{64}", token):
@@ -173,6 +202,11 @@ def throttled(request):
     if key not in _counters and len(_counters) > 8192:
         return True
     _counters[key] = _counters.get(key, 0) + 1
+    if request.scope["path"].endswith("/demo/upload"):
+        upload_key = (addr, "upload")
+        _counters[upload_key] = _counters.get(upload_key, 0) + 1
+        if _counters[upload_key] > MAX_UPLOAD_REQUESTS:
+            return True
     return _counters[key] > (600 if key[1] else 100)
 
 
@@ -185,7 +219,16 @@ def guard(request, prefix):
         return JSONResponse({"detail": "Too many requests. Wait a minute."}, 429)
     if method in {"GET", "HEAD"}:
         return None
-    # No multipart, provider configuration, mailbox actions, or procurement writes.
+    # Only this dedicated endpoint accepts multipart; no mailbox or register imports.
+    if path == prefix + "/demo/upload" and method == "POST":
+        if (
+            request.headers.get("sec-fetch-site", "same-origin") != "same-origin"
+            or request.headers.get("content-type", "").split(";")[0].strip()
+            != "multipart/form-data"
+            or not request.headers.get("idempotency-key")
+        ):
+            return JSONResponse({"detail": "Use the invoice upload form."}, 403)
+        return None
     route = path.removeprefix(prefix)
     if not path.startswith(prefix + "/") or not (
         (
@@ -198,7 +241,7 @@ def guard(request, prefix):
         or (method == "PUT" and route == "/rules")
     ):
         return JSONResponse(
-            {"detail": "Use built-in synthetic samples in the public demo."}, 403
+            {"detail": "This action is unavailable in the public demo."}, 403
         )
     if (
         request.headers.get("sec-fetch-site", "same-origin") != "same-origin"

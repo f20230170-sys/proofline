@@ -1,0 +1,41 @@
+# Explicit opt-in only. The web server, API and database do not get the key.
+services:
+  api:
+    environment:
+      PROOFLINE_READER: "groq"
+      PROOFLINE_READER_BUDGET: "1"
+      VISITOR_GROQ: "1"
+    networks: [private, readings]
+    depends_on:
+      groq-reader:
+        condition: service_healthy
+  groq-reader:
+    image: proofline:public
+    restart: unless-stopped
+    command: ["python","-m","uvicorn","groq_bridge:bridge","--no-access-log","--host","0.0.0.0","--port","8090"]
+    networks: [readings, outbound]
+    read_only: true
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    tmpfs: ["/tmp:rw,noexec,nosuid,size=32m"]
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+      HF_HUB_OFFLINE: "1"
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+    secrets: [groq_key]
+    volumes: ["reader_quota:/quota"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health',timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 22
+networks:
+  readings:
+    internal: true
+  outbound: {}
+volumes:
+  reader_quota: {}
+secrets:
+  groq_key:
+    file: ${DEMO_GROQ_FILE:?Run bash public-demo.sh groq}

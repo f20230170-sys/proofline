@@ -18,7 +18,7 @@ from sqlalchemy import Engine
 import order_lookup
 import policy
 import workflow
-from extract import InvalidDocument, cache_key
+from extract import InvalidDocument, cache_key, visitor_file
 from intelligence import fuse, pool, promote
 from rules import capacity, iso, suggest, valid_on
 from supplier import resolve
@@ -73,7 +73,14 @@ class InvoicePipeline:
         with self.db.begin() as c:
             r = self.owned(c, state)
             d = r["digest"]
-            key = cache_key(d)
+            # Anonymous uploads and bundled PDFs never share an extraction,
+            # even when their bytes match. A retry keeps the original consent.
+            upload = (
+                r.get("source") != "Sample"
+                and os.getenv("PROOFLINE_PUBLIC_DEMO") == "1"
+            )
+            mode = "groq" if r.get("demo_reader") == "groq" else "local"
+            key = cache_key("upload:" + mode + ":" + d if upload else d)
             cached = self.sql(
                 c, "select body from cache where org=:org and key_id=:k", k=key
             ).scalar()
@@ -82,7 +89,11 @@ class InvoicePipeline:
                     c, "select raw from files where org=:org and digest=:d", d=d
                 ).scalar()
             )
-        ex = json.loads(cached) if cached else extract(raw)
+        token = visitor_file.set(mode if upload else None)
+        try:
+            ex = json.loads(cached) if cached else extract(raw)
+        finally:
+            visitor_file.reset(token)
         if cached:
             ex.update(calls=[], cached=True)
 

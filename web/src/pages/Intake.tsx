@@ -68,6 +68,7 @@ export function Intake({
   const [chosen, pick] = useState<File[]>([]),
     [drag, hover] = useState(false),
     [fail, error] = useState("");
+  const [allowReader, setReader] = useState(false);
   const [group, pickGroup] = useState("Order search");
   const extra = [
     [
@@ -115,7 +116,8 @@ export function Intake({
   const processing = jobs.some((j: any) =>
     ["QUEUED", "RUNNING"].includes(j.status),
   );
-  const samplesOnly = jobs.every((j: any) => j.source === "Sample");
+  const samplesOnly =
+    d.publicDemo || jobs.every((j: any) => j.source === "Sample");
   function select(files: FileList | null) {
     const list = Array.from(files || []);
     const issue = list.some((f) => !f.name.toLowerCase().endsWith(".pdf"))
@@ -126,50 +128,45 @@ export function Intake({
         ? "Choose up to 10 PDFs, 12 MB each and 36 MB in total."
         : "";
     error(issue);
+    setReader(false);
     pick(issue ? [] : list);
   }
   return (
     <>
-      {d.publicDemo ? (
-        <section>
-          <h3>Choose a sample invoice</h3>
-          <p>
-            Try a case below. This public demo uses synthetic invoices only.
-            Your runs are separate from other visitors’ runs.
-          </p>
-        </section>
-      ) : (
-        <label
-          className={"drop" + (drag ? " dragging" : "")}
-          onDragEnter={() => hover(true)}
-          onDragLeave={() => hover(false)}
-          onDragOver={(e) => e.preventDefault()}
-          onDrop={(e) => {
-            e.preventDefault();
-            hover(false);
-            if (!disabled) select(e.dataTransfer.files);
-          }}
-        >
-          <UploadCloud size={30} />
-          <h3>
-            Drop invoices here or <u>browse files</u>
-          </h3>
-          <span>
-            Up to 10 PDFs · 12 MB and 16 pages each · 36 MB per request
-          </span>
-          <input
-            className="file-picker"
-            type="file"
-            accept=".pdf"
-            multiple
-            disabled={disabled}
-            onChange={(e) => {
-              select(e.currentTarget.files);
-              e.currentTarget.value = "";
-            }}
-          />
-        </label>
+      {d.publicDemo && (
+        <p>
+          Use test invoices only. Other visitors can’t see your runs. Files stay
+          on the demo server after your session ends.
+        </p>
       )}
+      <label
+        className={"drop" + (drag ? " dragging" : "")}
+        onDragEnter={() => hover(true)}
+        onDragLeave={() => hover(false)}
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={(e) => {
+          e.preventDefault();
+          hover(false);
+          if (!disabled) select(e.dataTransfer.files);
+        }}
+      >
+        <UploadCloud size={30} />
+        <h3>
+          Drop invoices here or <u>browse files</u>
+        </h3>
+        <span>Up to 10 PDFs · 12 MB and 16 pages each · 36 MB per request</span>
+        <input
+          className="file-picker"
+          type="file"
+          accept=".pdf"
+          multiple
+          disabled={disabled}
+          onChange={(e) => {
+            select(e.currentTarget.files);
+            e.currentTarget.value = "";
+          }}
+        />
+      </label>
       {fail && <p role="alert">{fail}</p>}
       {chosen.length > 0 && (
         <section>
@@ -195,10 +192,30 @@ export function Intake({
               </button>
             </div>
           ))}
+          {d.publicDemo && d.groqReader && (
+            <label className="row">
+              <input
+                type="checkbox"
+                checked={allowReader}
+                onChange={(e) => setReader(e.currentTarget.checked)}
+                disabled={disabled}
+              />
+              Allow Groq to check dates, currency and amounts if needed. The PDF
+              stays on the demo server.
+            </label>
+          )}
           <button
             disabled={disabled}
             onClick={() => {
-              invoices(chosen);
+              invoices(
+                chosen,
+                d.publicDemo
+                  ? d.groqReader && allowReader
+                    ? "groq"
+                    : "local"
+                  : undefined,
+              );
+              setReader(false);
               pick([]);
             }}
           >
@@ -223,7 +240,9 @@ export function Intake({
               <p>{delivery.error}. Some files may already have arrived.</p>
               <button
                 className="outline"
-                onClick={() => sendBatch(delivery.files!, delivery.group)}
+                onClick={() =>
+                  sendBatch(delivery.files!, delivery.group, delivery.reader)
+                }
               >
                 Retry same batch
               </button>
@@ -261,6 +280,9 @@ export function Intake({
             );
           })}
         </section>
+      )}
+      {d.publicDemo && d.groqReader && (
+        <p>Sample invoices can use Groq when a local read is incomplete.</p>
       )}
       <section className="demos">
         <div className="bar">

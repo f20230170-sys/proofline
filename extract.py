@@ -3,6 +3,7 @@ import json
 import os
 import re
 import time
+from contextvars import ContextVar
 
 import httpx
 import pymupdf as fitz
@@ -86,11 +87,29 @@ def response_contract():
     }
 
 
+# Process-local, reset even if the parser fails. Never switch a worker's
+# provider selection by mutating process-wide environment variables.
+visitor_file = ContextVar("visitor_file", default=None)
+
+
+def guest_groq():
+    return (
+        visitor_file.get() != "local"
+        and os.getenv("PROOFLINE_PUBLIC_DEMO") == "1"
+        and os.getenv("VISITOR_GROQ") == "1"
+        and os.getenv("PROOFLINE_READER") == "groq"
+        and os.getenv("PROOFLINE_READER_BUDGET", "1") == "1"
+        and not os.getenv("GROQ_API_KEY")
+    )
+
+
 def reader_chain():
     """One explicitly selected arm. A credential alone never turns on egress."""
     if os.getenv("PROOFLINE_READER_BUDGET", "1") not in {"1", "2"}:
         return ()
     choice = os.getenv("PROOFLINE_READER", "off").lower()
+    if os.getenv("PROOFLINE_PUBLIC_DEMO") == "1":
+        return (GROQ_MODEL,) if guest_groq() else ()
     if choice in (readers.TEXT, readers.VISION):
         return (choice,)
     if choice == "groq" and os.getenv("GROQ_API_KEY", "").strip():
@@ -128,6 +147,10 @@ class InvalidDocument(ValueError):
 
 
 def read_pdf(raw):
+    if visitor_file.get() is not None:
+        import demo_pdf
+
+        return demo_pdf.run(raw)
     try:
         doc = fitz.open(stream=raw, filetype="pdf")
     except (fitz.FileDataError, RuntimeError, ValueError) as exc:
@@ -143,34 +166,47 @@ def read_pdf(raw):
 
 
 def model(text, images, model_id, calls):
-    prompt = MODEL_PROMPT + printed_values(text)
+    cells = printed_values(text)
+    prompt = MODEL_PROMPT + cells
     # Never forward page pixels, even on retry or direct adapter invocation.
     content = [dict(type="text", text=prompt)]
-    if model_id == GROQ_MODEL:
-        endpoint = "https://api.groq.com/openai/v1/chat/completions"
-        key = os.environ["GROQ_API_KEY"].strip()
-        # The Groq chat endpoint does not need OpenAI's storage option.
-        options = {}
-    elif model_id in MODEL_CHAIN:
-        endpoint = "https://api.openai.com/v1/chat/completions"
-        key = os.environ["OPENAI_API_KEY"]
-        options = {"store": False}
-    else:
-        raise ValueError("Unknown hosted reader")
     start = time.monotonic()
-    r = httpx.post(
-        endpoint,
-        headers={"Authorization": "Bearer " + key},
-        json=dict(
-            model=model_id,
-            messages=[dict(role="user", content=content)],
-            response_format=response_contract(),
-            **options,
-            max_completion_tokens=1500,
-            reasoning_effort="low",
-        ),
-        timeout=55,
-    )
+    if os.getenv("PROOFLINE_PUBLIC_DEMO") == "1":
+        if not guest_groq() or model_id != GROQ_MODEL or cells == "[]":
+            raise ValueError("No public reader configured")
+        # This service has no internet route or hosted credential.
+        r = httpx.post(
+            "http://groq-reader:8090/read",
+            json=json.loads(cells),
+            timeout=52,
+            trust_env=False,
+            follow_redirects=False,
+        )
+    else:
+        if model_id == GROQ_MODEL:
+            endpoint = "https://api.groq.com/openai/v1/chat/completions"
+            key = os.environ["GROQ_API_KEY"].strip()
+            # The Groq chat endpoint does not need OpenAI's storage option.
+            options = {}
+        elif model_id in MODEL_CHAIN:
+            endpoint = "https://api.openai.com/v1/chat/completions"
+            key = os.environ["OPENAI_API_KEY"]
+            options = {"store": False}
+        else:
+            raise ValueError("Unknown hosted reader")
+        r = httpx.post(
+            endpoint,
+            headers={"Authorization": "Bearer " + key},
+            json=dict(
+                model=model_id,
+                messages=[dict(role="user", content=content)],
+                response_format=response_contract(),
+                **options,
+                max_completion_tokens=1500,
+                reasoning_effort="low",
+            ),
+            timeout=55,
+        )
     call = dict(
         model=model_id,
         ms=round((time.monotonic() - start) * 1000),

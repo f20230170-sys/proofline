@@ -82,23 +82,37 @@ export function useIntake({
       submitting(false);
     }
   }
-  async function sendBatch(files: File[], group: string) {
-    setDelivery({ group, files, busy: true });
+  async function sendBatch(
+    files: File[],
+    group: string,
+    reader?: Delivery["reader"],
+  ) {
+    setDelivery({ group, files, reader, busy: true });
     const form = new FormData();
     files.forEach((file) => form.append("files", file));
     try {
-      const { results } = await api("/invoices/batch", form, "POST", group);
+      if (reader) form.append("reader", reader);
+      const { results } = await api(
+        reader ? "/demo/upload" : "/invoices/batch",
+        form,
+        "POST",
+        group,
+      );
       setDelivery({ group, results });
       await refetch();
+      if (reader && results.length === 1 && results[0].id) {
+        setDelivery(null);
+        open(1, results[0].id);
+      }
     } catch (cause) {
       // A lost response does not mean the server rolled back. Keep the same
       // file order and request key until the receipt is acknowledged.
       const message =
         cause instanceof Error ? cause.message : "Upload interrupted";
-      setDelivery({ group, files, error: message });
+      setDelivery({ group, files, reader, error: message });
     }
   }
-  function invoices(input: File[] | null) {
+  function invoices(input: File[] | null, reader?: Delivery["reader"]) {
     const files = Array.from(input || []);
     if (!files.length || delivery?.busy) return;
     if (
@@ -112,9 +126,9 @@ export function useIntake({
     }
     err("");
     setDelivery(null);
-    if (files.length === 1) return upload(files[0]);
+    if (!reader && files.length === 1) return upload(files[0]);
     const group = crypto.getRandomValues(new Uint32Array(4)).join("-");
-    void sendBatch(files, group);
+    void sendBatch(files, group, reader);
   }
   const resetDemo = (workspace: string) =>
     confirm({

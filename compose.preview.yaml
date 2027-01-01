@@ -1,0 +1,7 @@
+# Keep the API/DB private. Replace (do not append to) the public listeners.
+services:
+  api:
+    image: proofline:preview
+  edge:
+    ports: !override ["127.0.0.1:18001:8000"]
+    command: ["caddy", "reverse-proxy", "--from", "http://:8000", "--to", "api:8000"]

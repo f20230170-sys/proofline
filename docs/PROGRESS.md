@@ -816,3 +816,8 @@ Do not treat a synthetic key directory as production access management.
 ## Standalone demo without sign-in
 - Separate offline database, synthetic samples, private browser runs, scoped reset and restricted writes. No credentials or changes to team profiles. See [deployment and stop instructions](PUBLIC-DEMO.md).
 - SQLite: five visitor tests plus deployment and private credential checks (14 passed); web TypeScript/Vite production build passed. The broader workspace suite has the same 15 failures on the unmodified parent (demo lock in named worker and legacy pre-migration tests). No claim of full regression success. Docker, Postgres, live HTTPS, browser and EC2 verification remain with the operator. No public server started by this change.
+
+## Public PDF preview · visitor runs and optional Groq
+
+- Added the local invoice picker and batch receipts to anonymous intake. Scoped PDF access, bounded parsing and preview, cross-visitor isolation, repeat delivery, optional projected reader and separate localhost preview. Keep real invoices out of this evaluation. No sign-in or public key. No team profile changes.
+- Targeted SQLite test suite passed (85 tests, mocked hosted responses). Ruff on changed Python, shell syntax, production web build and local Chromium single-file and mobile-width two-file submissions passed. Browser used a temporary DB with the deployment URL guard replaced by a fixture. Not a full-suite result; see prior workspace failures. No hosted calls. Docker Compose, real Postgres, Mac Docker Desktop, EC2 and external HTTPS still need operator testing. See [demo runbook](PUBLIC-DEMO.md).
