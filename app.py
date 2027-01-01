@@ -12,9 +12,19 @@ from pathlib import Path
 
 import httpx
 import pymupdf as fitz
-from fastapi import APIRouter, Body, Depends, FastAPI, Header, HTTPException, UploadFile
+from fastapi import (
+    APIRouter,
+    Body,
+    Depends,
+    FastAPI,
+    Header,
+    HTTPException,
+    Request,
+    Response,
+    UploadFile,
+)
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse, Response, StreamingResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from langsmith import tracing_context
 from prometheus_client import Counter, generate_latest
@@ -34,6 +44,7 @@ import order_lookup
 import po_lines
 import policy
 import reconciliation
+import visitor_demo
 import workflow
 from access import LOCAL, authenticate, current, load_directory
 from evidence import CATALOG, stamp_checks
@@ -71,6 +82,7 @@ count = Counter("proofline_results", "Decisions", ["status"])
 
 
 directory = ()
+PUBLIC_DEMO = os.getenv("PROOFLINE_PUBLIC_DEMO") == "1"
 diagnostics.protect_logs()
 
 
@@ -109,7 +121,9 @@ def lock(c, *, system=False):
     else:
         sql(c, "BEGIN IMMEDIATE")
     # A request that waited behind a reset must not write to the archived run.
-    if not system and current.get().role == "demo" and org() != active_demo(c):
+    if not system and current.get().role == "demo" and not (
+        visitor_demo.live(c, org()) if PUBLIC_DEMO else org() == active_demo(c)
+    ):
         raise HTTPException(409, "The demo changed. Refresh and try again.")
 
 
@@ -239,7 +253,13 @@ def append_register(c, records, columns):
 def init():
     global directory
     order_lookup.mode()
+    if not PUBLIC_DEMO and db.url.database == "proofline_visitors":
+        raise RuntimeError("The visitor database is reserved for the public demo")
+    if PUBLIC_DEMO:
+        visitor_demo.validate(db.url)
     records = load_directory()
+    if PUBLIC_DEMO and records:
+        raise RuntimeError("The public demo never accepts individual accounts")
     deployment.validate(records, db.dialect.name)
     if records and os.getenv("NOTIFY_URL"):
         raise RuntimeError("Shared notification URL disabled in named workspaces")
@@ -247,10 +267,18 @@ def init():
         lock(c, system=True)
         migrate(c)
         provision(c, records)
-        for company in sorted({user.org for user in records} or {active_demo(c)}):
+        if PUBLIC_DEMO:
+            visitor_demo.prepare(c)
+        default = visitor_demo.SEED if PUBLIC_DEMO else active_demo(c)
+        for company in sorted({user.org for user in records} or {default}):
             with acting_as(LOCAL.model_copy(update={"org": company})):
                 seed_workspace(c)
     directory = records
+
+
+def seed_guest(c, company):
+    with acting_as(LOCAL.model_copy(update={"org": company})):
+        seed_workspace(c)
 
 
 def seed_workspace(c):
@@ -301,6 +329,8 @@ def enqueue(raw, name, key, source, *, intake_ref=None):
     trace(r, "PDF received")
     with db.begin() as c:
         lock(c)
+        if PUBLIC_DEMO:
+            visitor_demo.check_capacity(c, org())
         if key:
             old = sql(
                 c, "select id from jobs where org=:org and request_key=:k", k=key
@@ -328,6 +358,8 @@ def enqueue(raw, name, key, source, *, intake_ref=None):
 
 
 def active_companies(c):
+    if PUBLIC_DEMO:
+        return visitor_demo.active(c)
     return {member.org for member in directory} or {active_demo(c)}
 
 
@@ -559,6 +591,10 @@ async def http_problem(request, exc):
 
 @app.middleware("http")
 async def protect_response(request, call_next):
+    if PUBLIC_DEMO:
+        denied = visitor_demo.guard(request, api.prefix)
+        if denied is not None:
+            return denied
     try:
         response = await call_next(request)
     except Exception:
@@ -577,11 +613,24 @@ def demo_actor():
         return LOCAL.model_copy(update={"org": active_demo(c)})
 
 
-async def auth(x_workspace_key: str = Header("")):
+async def auth(request: Request, response: Response, x_workspace_key: str = Header("")):
     # The async dependency binds context before FastAPI dispatches sync handlers.
-    user = authenticate(x_workspace_key, directory)
-    if not directory:
-        user = await asyncio.to_thread(demo_actor)
+    if PUBLIC_DEMO:
+        digest = visitor_demo.entry(request, response, api.prefix)
+        start = request.method == "PUT" and request.url.path == api.prefix + "/rules"
+        if request.method == "POST" and request.url.path.startswith(api.prefix + "/samples/"):
+            name = request.path_params.get("name")
+            if name not in guided.CASES and name not in {p.name for p in root.glob("*.pdf")}:
+                raise HTTPException(404)
+            start = True
+        company = await asyncio.to_thread(
+            visitor_demo.resolve, db, digest, start, lock, create_demo, seed_guest
+        )
+        user = LOCAL.model_copy(update={"org": company})
+    else:
+        user = authenticate(x_workspace_key, directory)
+        if not directory:
+            user = await asyncio.to_thread(demo_actor)
     with acting_as(user):
         yield user
 
@@ -671,6 +720,7 @@ def overview(insights: bool = False):
                 if insights
                 else {}
             ),
+            **({"publicDemo": True} if PUBLIC_DEMO else {}),
             access=current.get().model_dump(),
             jobs=items,
             operations=summary,
@@ -706,8 +756,10 @@ def reset_demo(workspace: str = Body(embed=True), x_manager_key: str = Header(""
         if any(row["status"] in ("QUEUED", "RUNNING") for row in rows):
             raise HTTPException(409, "Wait for processing to finish before resetting.")
         # Receipts and approvals are immutable. Open a new ledger, never truncate.
-        with acting_as(LOCAL.model_copy(update={"org": create_demo(c)})):
-            seed_workspace(c)
+        if PUBLIC_DEMO:
+            visitor_demo.reset(c, org(), create_demo, seed_guest)
+        else:
+            seed_guest(c, create_demo(c))
     return {"reset": True}
 
 

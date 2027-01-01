@@ -812,3 +812,7 @@ Do not treat a synthetic key directory as production access management.
 - Built with Node 24, TypeScript and Vite. Chromium via Playwright exercised sample submission, evidence selection, navigation, simulation, rejection, revision, ambiguous matching and the review queue. Screenshots in this folder show the actual app.
 - 16 of 16 expected outcomes on the supplied synthetic sequence, independently repeated in a clean Python environment. This measures regression behaviour on known fixtures, not accuracy on new vendor formats.
 - Ruff checks passed. No credentials, third-party calls, publication or outbound email required.
+
+## Standalone demo without sign-in
+- Separate offline database, synthetic samples, private browser runs, scoped reset and restricted writes. No credentials or changes to team profiles. See [deployment and stop instructions](PUBLIC-DEMO.md).
+- SQLite: five visitor tests plus deployment and private credential checks (14 passed); web TypeScript/Vite production build passed. The broader workspace suite has the same 15 failures on the unmodified parent (demo lock in named worker and legacy pre-migration tests). No claim of full regression success. Docker, Postgres, live HTTPS, browser and EC2 verification remain with the operator. No public server started by this change.

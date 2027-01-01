@@ -136,3 +136,6 @@ Compare generative baseline, Jev hybrid and optimised cascade on the same held-o
 ## Reviewer interface
 
 Keep the text-only Proofline wordmark and all workflow stages visible, including unused steps. Preserve source references, reviewer permissions and the distinction between previewing and saving R16. Keep benchmark results separate from workspace metrics.
+
+## Anonymous sample preview
+Use only the separate [public demo](docs/PUBLIC-DEMO.md) profile for anonymous visitors. Preserve private role checks, the isolated template and the writer fence. Never expose a named database or pass provider secrets to this profile. Do not publish a host or incur charges without the operator's approval.

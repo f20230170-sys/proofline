@@ -121,10 +121,10 @@ export function useIntake({
       title: "Reset demo runs?",
       body: (
         <p>
-          Start a fresh demo for everyone using this workspace. The queue and
-          metrics will start empty, with the original purchase orders and rules.
-          Previous records stay in the database but leave this view. No invoices
-          will run automatically.
+          Start a fresh demo in this workspace. The queue and metrics will start
+          empty, with the original purchase orders and rules. Previous records
+          stay in the database but leave this view. No invoices will run
+          automatically.
         </p>
       ),
       label: "Reset demo runs",

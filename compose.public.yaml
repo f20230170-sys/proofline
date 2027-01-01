@@ -1,0 +1,78 @@
+# A separate project, database and network; never extend a private service.
+name: proofline-public
+services:
+  sandbox-db:
+    restart: unless-stopped
+    networks: [private]
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: bootstrap
+      POSTGRES_PASSWORD: ${PROOFLINE_ADMIN_PASSWORD:?Run bash public-demo.sh}
+      PROOFLINE_DB_PASSWORD: ${PROOFLINE_DB_PASSWORD:?Run bash public-demo.sh}
+      POSTGRES_DB: proofline_visitors
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U bootstrap -d proofline_visitors"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    volumes:
+      - visitors:/var/lib/postgresql/data
+      - ./migrations/enable_vector.sql:/docker-entrypoint-initdb.d/01-vector.sql:ro
+      - ./migrations/local_user.sql:/docker-entrypoint-initdb.d/02-local-user.sql:ro
+  api:
+    image: proofline:public
+    restart: unless-stopped
+    networks: [private]
+    environment:
+      DATABASE_URL: postgresql+psycopg://proof:${PROOFLINE_DB_PASSWORD:?Run bash public-demo.sh}@sandbox-db:5432/proofline_visitors
+      PROOFLINE_PUBLIC_DEMO: "1"
+      PROOFLINE_READER: "off"
+      EXTERNAL_WORKER: "0"
+      PROOFLINE_OCR: tesseract
+      EMBEDDINGS: "1"
+      PROOFLINE_DECIDE_DIR: /opt/cpu/decide
+      PROOFLINE_BGE_DIR: /opt/cpu/bge
+      HF_HUB_OFFLINE: "1"
+      OMP_NUM_THREADS: "2"
+      OPENBLAS_NUM_THREADS: "1"
+    command: ["python","-m","uvicorn","app:app","--no-access-log","--limit-concurrency","80","--host","0.0.0.0","--port","8000"]
+    depends_on:
+      sandbox-db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/health',timeout=4)"]
+      interval: 5s
+      timeout: 6s
+      retries: 36
+    volumes:
+      - type: bind
+        source: ${PROOFLINE_DECIDE_DIR:?Set cached model path}
+        target: /opt/cpu/decide
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${PROOFLINE_BGE_DIR:?Set cached model path}
+        target: /opt/cpu/bge
+        read_only: true
+        bind: {create_host_path: false}
+  edge:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    networks: [default, private]
+    environment:
+      DEMO_HOST: ${DEMO_HOST:?Set a public DNS name}
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile.demo:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+      - config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+networks:
+  private:
+    internal: true
+volumes:
+  visitors: {}
+  certificates: {}
+  config: {}

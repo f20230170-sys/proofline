@@ -49,8 +49,8 @@ function Help({ close }: any) {
         </button>
       </div>
       <p>
-        Use Process invoice to submit a PDF. Select a workflow stage to inspect
-        the source and checks. Open the review queue for an exception.
+        Open Process invoice and choose a sample. Select a workflow stage to
+        inspect the source and checks. Open the review queue for an exception.
       </p>
       <p>
         A suggestion can help identify an order. Only recorded financial
@@ -242,7 +242,9 @@ export function AppFrame({
         <Brand />
         <span className="deskLabel">Accounts payable</span>
         <div className="right">
-          <span className="env">{staff ? "Team sandbox" : "Sandbox"}</span>
+          <span className="env">
+            {d.publicDemo ? "Public demo" : staff ? "Team sandbox" : "Sandbox"}
+          </span>
           <Monitor demo={!staff} role={member.role} />
         </div>
         <div className="rail-end">

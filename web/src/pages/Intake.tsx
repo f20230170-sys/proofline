@@ -130,34 +130,46 @@ export function Intake({
   }
   return (
     <>
-      <label
-        className={"drop" + (drag ? " dragging" : "")}
-        onDragEnter={() => hover(true)}
-        onDragLeave={() => hover(false)}
-        onDragOver={(e) => e.preventDefault()}
-        onDrop={(e) => {
-          e.preventDefault();
-          hover(false);
-          if (!disabled) select(e.dataTransfer.files);
-        }}
-      >
-        <UploadCloud size={30} />
-        <h3>
-          Drop invoices here or <u>browse files</u>
-        </h3>
-        <span>Up to 10 PDFs · 12 MB and 16 pages each · 36 MB per request</span>
-        <input
-          className="file-picker"
-          type="file"
-          accept=".pdf"
-          multiple
-          disabled={disabled}
-          onChange={(e) => {
-            select(e.currentTarget.files);
-            e.currentTarget.value = "";
+      {d.publicDemo ? (
+        <section>
+          <h3>Choose a sample invoice</h3>
+          <p>
+            Try a case below. This public demo uses synthetic invoices only.
+            Your runs are separate from other visitors’ runs.
+          </p>
+        </section>
+      ) : (
+        <label
+          className={"drop" + (drag ? " dragging" : "")}
+          onDragEnter={() => hover(true)}
+          onDragLeave={() => hover(false)}
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => {
+            e.preventDefault();
+            hover(false);
+            if (!disabled) select(e.dataTransfer.files);
           }}
-        />
-      </label>
+        >
+          <UploadCloud size={30} />
+          <h3>
+            Drop invoices here or <u>browse files</u>
+          </h3>
+          <span>
+            Up to 10 PDFs · 12 MB and 16 pages each · 36 MB per request
+          </span>
+          <input
+            className="file-picker"
+            type="file"
+            accept=".pdf"
+            multiple
+            disabled={disabled}
+            onChange={(e) => {
+              select(e.currentTarget.files);
+              e.currentTarget.value = "";
+            }}
+          />
+        </label>
+      )}
       {fail && <p role="alert">{fail}</p>}
       {chosen.length > 0 && (
         <section>

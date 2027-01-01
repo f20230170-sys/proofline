@@ -1,0 +1,14 @@
+{$DEMO_HOST} {
+    request_body {
+        max_size 32KB
+    }
+    header {
+        X-Content-Type-Options nosniff
+        X-Frame-Options DENY
+        Referrer-Policy no-referrer
+        X-Robots-Tag "noindex, nofollow"
+    }
+    reverse_proxy api:8000 {
+        header_up X-Real-IP {remote_host}
+    }
+}

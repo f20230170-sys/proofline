@@ -70,7 +70,7 @@ function App() {
   const shared = { d, open, review, jobs, manage, staff, run };
   return (
     <AppFrame {...{ ...shared, page, id, drawer, setDrawer, info, setInfo }}>
-      {manager && (
+      {manager && !d.publicDemo && (
         <Confirm
           close={() => requestManager(false)}
           title="Manager access required"
@@ -145,7 +145,12 @@ function App() {
           key={page}
         />
       )}
-      {page === 4 && <Procurement {...{ d, upload, manage, open, refetch }} />}
+      {page === 4 && (
+        <Procurement
+          {...{ d, upload, open, refetch }}
+          manage={manage && !d.publicDemo}
+        />
+      )}
       {(page === 5 || page === 7) && (
         <Rules
           {...{
